@@ -37,5 +37,13 @@ abstract final class AppHaptics {
   static void medium() => _invoke(HapticFeedback.mediumImpact);
 
   /// Deletions, swipe-to-delete threshold, irreversible/destructive actions.
-  static void heavy() => _invoke(HapticFeedback.heavyImpact);
+  ///
+  /// Uses [HapticFeedback.vibrate] (`LONG_PRESS`) on Android because
+  /// [HapticFeedback.heavyImpact] (`CONTEXT_CLICK`) is silent or imperceptible
+  /// on many Android devices.
+  static void heavy() => _invoke(
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? HapticFeedback.vibrate
+        : HapticFeedback.heavyImpact,
+  );
 }

@@ -24,6 +24,7 @@ class TransactionsScreen extends ConsumerStatefulWidget {
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _monthScrollController = ScrollController();
+  final Set<String> _swipeHapticFiredIds = {};
 
   @override
   void initState() {
@@ -439,9 +440,17 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                     ),
                                     direction: DismissDirection.endToStart,
                                     onUpdate: (details) {
+                                      final expenseId = group.items[i].expense.id;
                                       if (details.reached &&
                                           !details.previousReached) {
-                                        AppHaptics.heavy();
+                                        if (_swipeHapticFiredIds.add(
+                                          expenseId,
+                                        )) {
+                                          AppHaptics.heavy();
+                                        }
+                                      } else if (!details.reached &&
+                                          details.previousReached) {
+                                        _swipeHapticFiredIds.remove(expenseId);
                                       }
                                     },
                                     background: Container(
@@ -459,6 +468,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                     ),
                                     onDismissed: (_) async {
                                       final target = group.items[i].expense;
+                                      if (!_swipeHapticFiredIds.remove(
+                                        target.id,
+                                      )) {
+                                        AppHaptics.heavy();
+                                      }
                                       final repo = ref.read(
                                         expenseRepositoryProvider,
                                       );
