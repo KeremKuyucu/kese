@@ -7,7 +7,7 @@ abstract final class BrandLogoConfig {
   /// `--dart-define-from-file=.env` or `--dart-define=BRANDFETCH_CLIENT_ID=...`.
   static const String brandfetchClientId = String.fromEnvironment(
     'BRANDFETCH_CLIENT_ID',
-    defaultValue: '',
+    defaultValue: '1idEIXPKDI7NjZBHVfP',
   );
 
   /// Returns `true` when a non-empty Brandfetch Client ID is available.

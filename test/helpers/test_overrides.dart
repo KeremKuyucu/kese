@@ -118,6 +118,7 @@ List<Override> buildMockAppOverrides(
       ref.onDispose(repo.dispose);
       return repo;
     }),
+    brandfetchClientIdProvider.overrideWithValue(''),
     brandLogoNetworkImagesEnabledProvider.overrideWithValue(false),
     brandLogoRemoteDataSourceProvider.overrideWithValue(
       const NoopBrandLogoRemoteDataSource(),
