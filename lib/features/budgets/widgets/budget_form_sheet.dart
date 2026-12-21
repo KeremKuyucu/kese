@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/budget.dart';
@@ -110,6 +111,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
   }
 
   void _toggleIncludeCategory(String key) {
+    AppHaptics.selection();
     setState(() {
       if (_categoryFilterMode != CategoryFilterMode.include) {
         _categoryFilterMode = CategoryFilterMode.include;
@@ -126,6 +128,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
   }
 
   void _toggleExcludeCategory(String key) {
+    AppHaptics.selection();
     setState(() {
       if (_categoryFilterMode != CategoryFilterMode.exclude) {
         _categoryFilterMode = CategoryFilterMode.exclude;
@@ -145,6 +148,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) {
       return;
     }
+    AppHaptics.medium();
     setState(() => _saving = true);
 
     final limit = AppFormatters.parseAmount(_amountController.text)!;
@@ -291,6 +295,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                 ],
                 selected: {_budgetType},
                 onSelectionChanged: (values) {
+                  AppHaptics.selection();
                   setState(() => _budgetType = values.first);
                 },
               ),
@@ -371,6 +376,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                             ],
                             onChanged: (value) {
                               if (value != null) {
+                                AppHaptics.selection();
                                 setState(() {
                                   _periodType = value;
                                   if (_periodType == BudgetPeriodType.custom &&
@@ -482,7 +488,10 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                         hex.toLowerCase() == _colorHex.toLowerCase();
 
                     return GestureDetector(
-                      onTap: () => setState(() => _colorHex = hex),
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() => _colorHex = hex);
+                      },
                       child: Container(
                         width: 46,
                         height: 46,
@@ -543,10 +552,13 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                       isSelected:
                           _categoryFilterMode == CategoryFilterMode.all ||
                           _selectedCategories.isEmpty,
-                      onTap: () => setState(() {
-                        _categoryFilterMode = CategoryFilterMode.all;
-                        _selectedCategories.clear();
-                      }),
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() {
+                          _categoryFilterMode = CategoryFilterMode.all;
+                          _selectedCategories.clear();
+                        });
+                      },
                     ),
                     for (final meta in ExpenseCategories.all) ...[
                       const SizedBox(width: 10),

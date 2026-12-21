@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
@@ -99,6 +100,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     if (chosen == null) {
       return;
     }
+    AppHaptics.selection();
     ref
         .read(transactionsFilterProvider.notifier)
         .setCategory(chosen == '__ALL__' ? null : chosen);
@@ -137,6 +139,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       },
     );
     if (chosen != null) {
+      AppHaptics.selection();
       ref.read(transactionsFilterProvider.notifier).setSort(chosen);
     }
   }
@@ -155,6 +158,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
+            AppHaptics.light();
             await ref.read(syncControllerProvider.notifier).syncNow();
           },
           child: CustomScrollView(
@@ -191,7 +195,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     final showYear = month.year != now.year;
 
                     return InkWell(
-                      onTap: () => notifier.selectMonth(month),
+                      onTap: () {
+                        if (!isSelected) {
+                          AppHaptics.selection();
+                        }
+                        notifier.selectMonth(month);
+                      },
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         width: 104,
@@ -304,7 +313,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                               : theme.colorScheme.onSurface,
                         ),
                       ),
-                      onSelected: (_) => notifier.toggleRealCpi(),
+                      onSelected: (_) {
+                        AppHaptics.selection();
+                        notifier.toggleRealCpi();
+                      },
                     ),
                     const SizedBox(width: 8),
                     ActionChip(
@@ -326,6 +338,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         avatar: const Icon(Icons.close_rounded, size: 16),
                         label: const Text('Filtreyi Temizle'),
                         onPressed: () {
+                          AppHaptics.light();
                           _searchController.clear();
                           notifier.clearFilters();
                         },
@@ -360,6 +373,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             ? 'Filtreleri Temizle'
                             : 'Harcama Ekle',
                         onAction: () {
+                          AppHaptics.light();
                           if (data.monthHasAnyExpenses) {
                             _searchController.clear();
                             notifier.clearFilters();
@@ -424,6 +438,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                       'expense_${group.items[i].expense.id}',
                                     ),
                                     direction: DismissDirection.endToStart,
+                                    onUpdate: (details) {
+                                      if (details.reached &&
+                                          !details.previousReached) {
+                                        AppHaptics.heavy();
+                                      }
+                                    },
                                     background: Container(
                                       color: semantic.expense.withValues(
                                         alpha: 0.16,
@@ -455,6 +475,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                           action: SnackBarAction(
                                             label: 'Geri Al',
                                             onPressed: () {
+                                              AppHaptics.light();
                                               repo.addExpense(
                                                 target.copyWith(
                                                   clearDeletedAt: true,
@@ -467,10 +488,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                     },
                                     child: ExpenseTile(
                                       item: group.items[i],
-                                      onTap: () => showExpenseFormSheet(
-                                        context,
-                                        initialExpense: group.items[i].expense,
-                                      ),
+                                      onTap: () {
+                                        AppHaptics.light();
+                                        showExpenseFormSheet(
+                                          context,
+                                          initialExpense:
+                                              group.items[i].expense,
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],

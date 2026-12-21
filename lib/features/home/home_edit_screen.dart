@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_haptics.dart';
 import 'home_providers.dart';
 
 /// Modular layout customizer matching `cashew_home_edit.png`.
@@ -69,7 +70,10 @@ class HomeEditScreen extends ConsumerWidget {
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
               itemCount: enabledItems.length,
-              onReorderItem: notifier.reorderEnabled,
+              onReorderItem: (oldIndex, newIndex) {
+                AppHaptics.selection();
+                notifier.reorderEnabled(oldIndex, newIndex);
+              },
               itemBuilder: (context, index) {
                 final item = enabledItems[index];
                 final canDisable = enabledItems.length > 1;
@@ -97,7 +101,10 @@ class HomeEditScreen extends ConsumerWidget {
                           IconButton(
                             tooltip: '${item.type.labelTr} bölümünü gizle',
                             onPressed: canDisable
-                                ? () => notifier.toggleSection(item.type)
+                                ? () {
+                                    AppHaptics.selection();
+                                    notifier.toggleSection(item.type);
+                                  }
                                 : null,
                             icon: Icon(
                               Icons.remove_circle_rounded,
@@ -157,8 +164,10 @@ class HomeEditScreen extends ConsumerWidget {
                       ),
                       trailing: IconButton(
                         tooltip: '${disabledItems[i].type.labelTr} bölümünü ekle',
-                        onPressed: () =>
-                            notifier.toggleSection(disabledItems[i].type),
+                        onPressed: () {
+                          AppHaptics.selection();
+                          notifier.toggleSection(disabledItems[i].type);
+                        },
                         icon: Icon(
                           Icons.add_circle_rounded,
                           color: semantic.income,

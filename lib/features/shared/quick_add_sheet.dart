@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/app_haptics.dart';
+
 /// Persistent quick-add chooser opened by the shell FloatingActionButton.
 Future<void> showQuickAddSheet(
   BuildContext context, {
@@ -46,6 +48,7 @@ Future<void> showQuickAddSheet(
                 title: 'Harcama Ekle',
                 subtitle: 'Yeni bir gider veya taksitli işlem kaydet',
                 onTap: () {
+                  AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onAddExpense?.call();
                 },
@@ -56,6 +59,7 @@ Future<void> showQuickAddSheet(
                 title: 'Ekstre Yükle & Ayrıştır',
                 subtitle: 'PDF, Excel veya görsel ekstreden toplu harcama al',
                 onTap: () {
+                  AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onImportStatement?.call();
                 },
@@ -66,6 +70,7 @@ Future<void> showQuickAddSheet(
                 title: 'Abonelik Ekle',
                 subtitle: 'Düzenli ödeme veya servis takibi başlat',
                 onTap: () {
+                  AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onAddSubscription?.call();
                 },
@@ -76,6 +81,7 @@ Future<void> showQuickAddSheet(
                 title: 'Bütçe Ekle',
                 subtitle: 'Aylık gider limiti veya tasarruf hedefi tanımla',
                 onTap: () {
+                  AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onAddBudget?.call();
                 },

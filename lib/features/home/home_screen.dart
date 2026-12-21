@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/router/app_router.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import '../auth/auth_providers.dart';
@@ -45,6 +46,7 @@ class HomeScreen extends ConsumerWidget {
             onPressed: syncState.isSyncing
                 ? null
                 : () async {
+                    AppHaptics.light();
                     final result = await ref
                         .read(syncControllerProvider.notifier)
                         .syncNow();
@@ -71,14 +73,19 @@ class HomeScreen extends ConsumerWidget {
               final notifier = ref.read(appThemeProvider.notifier);
               switch (value) {
                 case 'dark':
+                  AppHaptics.selection();
                   notifier.setDark();
                 case 'light':
+                  AppHaptics.selection();
                   notifier.setLight();
                 case 'system':
+                  AppHaptics.selection();
                   notifier.setSystem();
                 case 'dynamic':
+                  AppHaptics.selection();
                   notifier.toggleDynamicColor();
                 case 'logout':
+                  AppHaptics.light();
                   await ref.read(authControllerProvider.notifier).signOut();
               }
             },
@@ -145,6 +152,7 @@ class HomeScreen extends ConsumerWidget {
 
           return RefreshIndicator(
             onRefresh: () async {
+              AppHaptics.light();
               await ref.read(syncControllerProvider.notifier).syncNow();
             },
             child: ListView(
@@ -195,6 +203,7 @@ class HomeScreen extends ConsumerWidget {
         upcomingSubscriptions: stats.upcomingSubscriptions,
         referenceDate: now,
         onMarkPaid: (id) async {
+          AppHaptics.medium();
           await ref.read(subscriptionRepositoryProvider).markAsPaid(id);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(

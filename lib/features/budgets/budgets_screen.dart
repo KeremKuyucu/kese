@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import 'budgets_providers.dart';
@@ -25,6 +26,7 @@ class BudgetsScreen extends ConsumerWidget {
           data: (budgets) {
             return RefreshIndicator(
               onRefresh: () async {
+                AppHaptics.light();
                 await ref.read(syncControllerProvider.notifier).syncNow();
               },
               child: ListView(
@@ -43,7 +45,10 @@ class BudgetsScreen extends ConsumerWidget {
                       IconButton(
                         tooltip: 'Yeni Bütçe Ekle',
                         icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => showBudgetFormSheet(context),
+                        onPressed: () {
+                          AppHaptics.light();
+                          showBudgetFormSheet(context);
+                        },
                       ),
                   ],
                 ),
@@ -51,11 +56,15 @@ class BudgetsScreen extends ConsumerWidget {
                 for (var i = 0; i < budgets.length; i++) ...[
                   BudgetCard(
                     item: budgets[i],
-                    onEdit: () => showBudgetFormSheet(
-                      context,
-                      initialBudget: budgets[i].budget,
-                    ),
+                    onEdit: () {
+                      AppHaptics.light();
+                      showBudgetFormSheet(
+                        context,
+                        initialBudget: budgets[i].budget,
+                      );
+                    },
                     onDelete: () async {
+                      AppHaptics.heavy();
                       final target = budgets[i].budget;
                       await ref
                           .read(budgetRepositoryProvider)
@@ -73,7 +82,10 @@ class BudgetsScreen extends ConsumerWidget {
                 ],
                 // Prominent outlined '+' add card matching cashew_budgets.png
                 InkWell(
-                  onTap: () => showBudgetFormSheet(context),
+                  onTap: () {
+                    AppHaptics.light();
+                    showBudgetFormSheet(context);
+                  },
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     height: 112,

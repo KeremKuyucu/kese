@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import '../../domain/models/subscription.dart';
@@ -69,6 +70,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     if (chosen == null) {
       return;
     }
+    AppHaptics.selection();
     ref
         .read(subscriptionsFilterProvider.notifier)
         .setStatus(
@@ -119,6 +121,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     if (chosen == null) {
       return;
     }
+    AppHaptics.selection();
     ref
         .read(subscriptionsFilterProvider.notifier)
         .setCategory(chosen == '__ALL__' ? null : chosen);
@@ -157,6 +160,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       },
     );
     if (chosen != null) {
+      AppHaptics.selection();
       ref.read(subscriptionsFilterProvider.notifier).setSort(chosen);
     }
   }
@@ -178,6 +182,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
           data: (data) {
             return RefreshIndicator(
               onRefresh: () async {
+                AppHaptics.light();
                 await ref.read(syncControllerProvider.notifier).syncNow();
               },
               child: ListView(
@@ -251,6 +256,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                           avatar: const Icon(Icons.close_rounded, size: 16),
                           label: const Text('Filtreyi Temizle'),
                           onPressed: () {
+                            AppHaptics.light();
                             _searchController.clear();
                             notifier.clearFilters();
                           },
@@ -289,6 +295,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       subscription: data.items[i],
                       referenceDate: now,
                       onMarkPaid: () async {
+                        AppHaptics.medium();
                         final target = data.items[i];
                         await ref
                             .read(subscriptionRepositoryProvider)
@@ -304,6 +311,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                         }
                       },
                       onReactivate: () async {
+                        AppHaptics.medium();
                         final target = data.items[i];
                         await ref
                             .read(subscriptionRepositoryProvider)
@@ -318,11 +326,15 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                           );
                         }
                       },
-                      onEdit: () => showSubscriptionFormSheet(
-                        context,
-                        initialSubscription: data.items[i],
-                      ),
+                      onEdit: () {
+                        AppHaptics.light();
+                        showSubscriptionFormSheet(
+                          context,
+                          initialSubscription: data.items[i],
+                        );
+                      },
                       onDelete: () async {
+                        AppHaptics.heavy();
                         final target = data.items[i];
                         await ref
                             .read(subscriptionRepositoryProvider)

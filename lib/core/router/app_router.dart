@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/utils/app_haptics.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/budgets/budgets_screen.dart';
@@ -196,6 +197,9 @@ class AppShellScaffold extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   void _onDestinationSelected(int index) {
+    if (index != navigationShell.currentIndex) {
+      AppHaptics.selection();
+    }
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
@@ -207,13 +211,16 @@ class AppShellScaffold extends StatelessWidget {
     return Scaffold(
       body: navigationShell,
       floatingActionButton: FloatingActionButton(
-        onPressed: () => showQuickAddSheet(
-          context,
-          onAddExpense: () => showExpenseFormSheet(context),
-          onImportStatement: () => context.push(AppRoutes.statementImport),
-          onAddSubscription: () => showSubscriptionFormSheet(context),
-          onAddBudget: () => showBudgetFormSheet(context),
-        ),
+        onPressed: () {
+          AppHaptics.light();
+          showQuickAddSheet(
+            context,
+            onAddExpense: () => showExpenseFormSheet(context),
+            onImportStatement: () => context.push(AppRoutes.statementImport),
+            onAddSubscription: () => showSubscriptionFormSheet(context),
+            onAddBudget: () => showBudgetFormSheet(context),
+          );
+        },
         tooltip: 'Hızlı Ekle',
         child: const Icon(Icons.add_rounded, size: 28),
       ),

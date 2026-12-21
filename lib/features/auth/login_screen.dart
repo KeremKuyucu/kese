@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/app_haptics.dart';
 import 'auth_providers.dart';
 
 /// Google OAuth sign-in screen styled to match the Cashew AMOLED Material 3 theme.
@@ -93,9 +94,12 @@ class LoginScreen extends ConsumerWidget {
                           FilledButton.icon(
                             onPressed: authState.isLoading
                                 ? null
-                                : () => ref
-                                      .read(authControllerProvider.notifier)
-                                      .signInWithGoogle(),
+                                : () {
+                                    AppHaptics.light();
+                                    ref
+                                        .read(authControllerProvider.notifier)
+                                        .signInWithGoogle();
+                                  },
                             style: FilledButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 15,

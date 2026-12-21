@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/expense.dart';
@@ -90,6 +91,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) {
       return;
     }
+    AppHaptics.medium();
     setState(() => _saving = true);
 
     final amount = AppFormatters.parseAmount(_amountController.text)!;
@@ -136,6 +138,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     if (target == null || _saving) {
       return;
     }
+    AppHaptics.heavy();
     setState(() => _saving = true);
 
     final repo = ref.read(expenseRepositoryProvider);
@@ -153,6 +156,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         action: SnackBarAction(
           label: 'Geri Al',
           onPressed: () {
+            AppHaptics.light();
             repo.addExpense(target.copyWith(clearDeletedAt: true));
           },
         ),
@@ -255,7 +259,10 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                       selected: _category == meta.key,
                       avatar: Icon(meta.icon, size: 16, color: meta.color),
                       label: Text(meta.label),
-                      onSelected: (_) => setState(() => _category = meta.key),
+                      onSelected: (_) {
+                        AppHaptics.selection();
+                        setState(() => _category = meta.key);
+                      },
                     ),
                 ],
               ),

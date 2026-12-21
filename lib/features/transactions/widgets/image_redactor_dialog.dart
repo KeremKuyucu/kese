@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/utils/app_haptics.dart';
+
 /// Metadata-stripped PNG output from the on-device visual redaction tool.
 class RedactedImageResult {
   const RedactedImageResult({
@@ -97,6 +99,7 @@ class _ImageRedactorPageState extends State<_ImageRedactorPage> {
     if (image == null || _exporting) {
       return;
     }
+    AppHaptics.medium();
     setState(() => _exporting = true);
 
     try {
@@ -165,14 +168,20 @@ class _ImageRedactorPageState extends State<_ImageRedactorPage> {
             tooltip: 'Geri Al',
             onPressed: _rects.isEmpty || _exporting
                 ? null
-                : () => setState(() => _rects.removeLast()),
+                : () {
+                    AppHaptics.light();
+                    setState(() => _rects.removeLast());
+                  },
             icon: const Icon(Icons.undo_rounded),
           ),
           IconButton(
             tooltip: 'Temizle',
             onPressed: _rects.isEmpty || _exporting
                 ? null
-                : () => setState(_rects.clear),
+                : () {
+                    AppHaptics.heavy();
+                    setState(_rects.clear);
+                  },
             icon: const Icon(Icons.layers_clear_outlined),
           ),
         ],

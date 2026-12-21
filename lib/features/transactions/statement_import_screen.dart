@@ -9,6 +9,7 @@ import '../../core/constants/categories.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
@@ -219,6 +220,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     if (chosen == null || !mounted) {
       return;
     }
+    AppHaptics.selection();
     setState(() {
       final copy = List<ExtractedExpenseDraft>.from(_drafts);
       copy[index] = copy[index].copyWith(category: chosen);
@@ -227,6 +229,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   }
 
   void _setAllSelected(bool value) {
+    AppHaptics.selection();
     setState(() {
       _drafts = [for (final d in _drafts) d.copyWith(isSelected: value)];
     });
@@ -237,6 +240,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     if (selected.isEmpty || _saving) {
       return;
     }
+    AppHaptics.medium();
     setState(() => _saving = true);
 
     final repo = ref.read(expenseRepositoryProvider);
@@ -632,6 +636,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () {
+          AppHaptics.selection();
           setState(() {
             final copy = List<ExtractedExpenseDraft>.from(_drafts);
             copy[index] = copy[index].copyWith(isSelected: !draft.isSelected);
@@ -646,6 +651,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
               Checkbox(
                 value: draft.isSelected,
                 onChanged: (value) {
+                  AppHaptics.selection();
                   setState(() {
                     final copy = List<ExtractedExpenseDraft>.from(_drafts);
                     copy[index] = copy[index].copyWith(

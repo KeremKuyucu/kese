@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/categories.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/subscription.dart';
@@ -97,6 +98,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) {
       return;
     }
+    AppHaptics.medium();
     setState(() => _saving = true);
 
     final price = AppFormatters.parseAmount(_priceController.text)!;
@@ -239,6 +241,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                 ],
                 selected: {_cycle},
                 onSelectionChanged: (values) {
+                  AppHaptics.selection();
                   setState(() => _cycle = values.first);
                 },
               ),
@@ -260,6 +263,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                 ],
                 selected: {_status},
                 onSelectionChanged: (values) {
+                  AppHaptics.selection();
                   setState(() => _status = values.first);
                 },
               ),
@@ -287,7 +291,10 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                       selected: _category == meta.key,
                       avatar: Icon(meta.icon, size: 16, color: meta.color),
                       label: Text(meta.label),
-                      onSelected: (_) => setState(() => _category = meta.key),
+                      onSelected: (_) {
+                        AppHaptics.selection();
+                        setState(() => _category = meta.key);
+                      },
                     ),
                 ],
               ),
@@ -326,7 +333,10 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Otomatik Yenileme'),
                 value: _autoRenew,
-                onChanged: (value) => setState(() => _autoRenew = value),
+                onChanged: (value) {
+                  AppHaptics.selection();
+                  setState(() => _autoRenew = value);
+                },
               ),
               const SizedBox(height: 16),
               FilledButton(
