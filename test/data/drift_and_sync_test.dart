@@ -3,12 +3,14 @@ import 'package:flutter_finance_tracker/data/local/app_database.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -311,5 +313,48 @@ void main() {
       'index_value': '2684.50',
     });
     expect(cpi.indexValue, 2684.50);
+  });
+
+  test('DriftMerchantLogoRepository supports upsert, getByKey, and searchCached', () async {
+    final logoRepo = DriftMerchantLogoRepository(db: db);
+
+    await logoRepo.upsert(
+      MerchantLogo(
+        normalizedKey: 'turkish coffee co',
+        displayName: 'Turkish Coffee Co',
+        domain: 'turkishcoffee.com',
+        logoUrl: 'https://cdn.brandfetch.io/domain/turkishcoffee.com/icon.png',
+        fallbackLogoUrl:
+            'https://www.google.com/s2/favicons?domain=turkishcoffee.com&sz=128',
+        source: MerchantLogoSource.brandfetchSearch,
+        notFound: false,
+        updatedAt: now,
+      ),
+    );
+    await logoRepo.upsert(
+      MerchantLogo(
+        normalizedKey: 'mahalle kasabi',
+        source: MerchantLogoSource.notFound,
+        notFound: true,
+        updatedAt: now,
+      ),
+    );
+
+    final hit = await logoRepo.getByKey('turkish coffee co');
+    expect(hit, isNotNull);
+    expect(hit!.domain, 'turkishcoffee.com');
+    expect(hit.source, MerchantLogoSource.brandfetchSearch);
+    expect(hit.notFound, isFalse);
+
+    final miss = await logoRepo.getByKey('mahalle kasabi');
+    expect(miss, isNotNull);
+    expect(miss!.notFound, isTrue);
+
+    final searchHits = await logoRepo.searchCached('coffee');
+    expect(searchHits.length, 1);
+    expect(searchHits.first.domain, 'turkishcoffee.com');
+
+    // Negative cache entries must not appear in autocomplete searchCached.
+    expect(await logoRepo.searchCached('mahalle'), isEmpty);
   });
 }

@@ -2640,6 +2640,543 @@ class BudgetEntriesCompanion extends UpdateCompanion<BudgetEntry> {
   }
 }
 
+class $MerchantLogoCacheEntriesTable extends MerchantLogoCacheEntries
+    with TableInfo<$MerchantLogoCacheEntriesTable, MerchantLogoCacheEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MerchantLogoCacheEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _normalizedKeyMeta = const VerificationMeta(
+    'normalizedKey',
+  );
+  @override
+  late final GeneratedColumn<String> normalizedKey = GeneratedColumn<String>(
+    'normalized_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _domainMeta = const VerificationMeta('domain');
+  @override
+  late final GeneratedColumn<String> domain = GeneratedColumn<String>(
+    'domain',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _logoUrlMeta = const VerificationMeta(
+    'logoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> logoUrl = GeneratedColumn<String>(
+    'logo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fallbackLogoUrlMeta = const VerificationMeta(
+    'fallbackLogoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> fallbackLogoUrl = GeneratedColumn<String>(
+    'fallback_logo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('not_found'),
+  );
+  static const VerificationMeta _notFoundMeta = const VerificationMeta(
+    'notFound',
+  );
+  @override
+  late final GeneratedColumn<bool> notFound = GeneratedColumn<bool>(
+    'not_found',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("not_found" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    normalizedKey,
+    displayName,
+    domain,
+    logoUrl,
+    fallbackLogoUrl,
+    source,
+    notFound,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'merchant_logo_cache_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MerchantLogoCacheEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('normalized_key')) {
+      context.handle(
+        _normalizedKeyMeta,
+        normalizedKey.isAcceptableOrUnknown(
+          data['normalized_key']!,
+          _normalizedKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_normalizedKeyMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('domain')) {
+      context.handle(
+        _domainMeta,
+        domain.isAcceptableOrUnknown(data['domain']!, _domainMeta),
+      );
+    }
+    if (data.containsKey('logo_url')) {
+      context.handle(
+        _logoUrlMeta,
+        logoUrl.isAcceptableOrUnknown(data['logo_url']!, _logoUrlMeta),
+      );
+    }
+    if (data.containsKey('fallback_logo_url')) {
+      context.handle(
+        _fallbackLogoUrlMeta,
+        fallbackLogoUrl.isAcceptableOrUnknown(
+          data['fallback_logo_url']!,
+          _fallbackLogoUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('not_found')) {
+      context.handle(
+        _notFoundMeta,
+        notFound.isAcceptableOrUnknown(data['not_found']!, _notFoundMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {normalizedKey};
+  @override
+  MerchantLogoCacheEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MerchantLogoCacheEntry(
+      normalizedKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}normalized_key'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      ),
+      domain: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}domain'],
+      ),
+      logoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logo_url'],
+      ),
+      fallbackLogoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fallback_logo_url'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      notFound: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}not_found'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MerchantLogoCacheEntriesTable createAlias(String alias) {
+    return $MerchantLogoCacheEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class MerchantLogoCacheEntry extends DataClass
+    implements Insertable<MerchantLogoCacheEntry> {
+  final String normalizedKey;
+  final String? displayName;
+  final String? domain;
+  final String? logoUrl;
+  final String? fallbackLogoUrl;
+  final String source;
+  final bool notFound;
+  final DateTime updatedAt;
+  const MerchantLogoCacheEntry({
+    required this.normalizedKey,
+    this.displayName,
+    this.domain,
+    this.logoUrl,
+    this.fallbackLogoUrl,
+    required this.source,
+    required this.notFound,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['normalized_key'] = Variable<String>(normalizedKey);
+    if (!nullToAbsent || displayName != null) {
+      map['display_name'] = Variable<String>(displayName);
+    }
+    if (!nullToAbsent || domain != null) {
+      map['domain'] = Variable<String>(domain);
+    }
+    if (!nullToAbsent || logoUrl != null) {
+      map['logo_url'] = Variable<String>(logoUrl);
+    }
+    if (!nullToAbsent || fallbackLogoUrl != null) {
+      map['fallback_logo_url'] = Variable<String>(fallbackLogoUrl);
+    }
+    map['source'] = Variable<String>(source);
+    map['not_found'] = Variable<bool>(notFound);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  MerchantLogoCacheEntriesCompanion toCompanion(bool nullToAbsent) {
+    return MerchantLogoCacheEntriesCompanion(
+      normalizedKey: Value(normalizedKey),
+      displayName: displayName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(displayName),
+      domain: domain == null && nullToAbsent
+          ? const Value.absent()
+          : Value(domain),
+      logoUrl: logoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(logoUrl),
+      fallbackLogoUrl: fallbackLogoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fallbackLogoUrl),
+      source: Value(source),
+      notFound: Value(notFound),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MerchantLogoCacheEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MerchantLogoCacheEntry(
+      normalizedKey: serializer.fromJson<String>(json['normalizedKey']),
+      displayName: serializer.fromJson<String?>(json['displayName']),
+      domain: serializer.fromJson<String?>(json['domain']),
+      logoUrl: serializer.fromJson<String?>(json['logoUrl']),
+      fallbackLogoUrl: serializer.fromJson<String?>(json['fallbackLogoUrl']),
+      source: serializer.fromJson<String>(json['source']),
+      notFound: serializer.fromJson<bool>(json['notFound']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'normalizedKey': serializer.toJson<String>(normalizedKey),
+      'displayName': serializer.toJson<String?>(displayName),
+      'domain': serializer.toJson<String?>(domain),
+      'logoUrl': serializer.toJson<String?>(logoUrl),
+      'fallbackLogoUrl': serializer.toJson<String?>(fallbackLogoUrl),
+      'source': serializer.toJson<String>(source),
+      'notFound': serializer.toJson<bool>(notFound),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  MerchantLogoCacheEntry copyWith({
+    String? normalizedKey,
+    Value<String?> displayName = const Value.absent(),
+    Value<String?> domain = const Value.absent(),
+    Value<String?> logoUrl = const Value.absent(),
+    Value<String?> fallbackLogoUrl = const Value.absent(),
+    String? source,
+    bool? notFound,
+    DateTime? updatedAt,
+  }) => MerchantLogoCacheEntry(
+    normalizedKey: normalizedKey ?? this.normalizedKey,
+    displayName: displayName.present ? displayName.value : this.displayName,
+    domain: domain.present ? domain.value : this.domain,
+    logoUrl: logoUrl.present ? logoUrl.value : this.logoUrl,
+    fallbackLogoUrl: fallbackLogoUrl.present
+        ? fallbackLogoUrl.value
+        : this.fallbackLogoUrl,
+    source: source ?? this.source,
+    notFound: notFound ?? this.notFound,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MerchantLogoCacheEntry copyWithCompanion(
+    MerchantLogoCacheEntriesCompanion data,
+  ) {
+    return MerchantLogoCacheEntry(
+      normalizedKey: data.normalizedKey.present
+          ? data.normalizedKey.value
+          : this.normalizedKey,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      domain: data.domain.present ? data.domain.value : this.domain,
+      logoUrl: data.logoUrl.present ? data.logoUrl.value : this.logoUrl,
+      fallbackLogoUrl: data.fallbackLogoUrl.present
+          ? data.fallbackLogoUrl.value
+          : this.fallbackLogoUrl,
+      source: data.source.present ? data.source.value : this.source,
+      notFound: data.notFound.present ? data.notFound.value : this.notFound,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MerchantLogoCacheEntry(')
+          ..write('normalizedKey: $normalizedKey, ')
+          ..write('displayName: $displayName, ')
+          ..write('domain: $domain, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('fallbackLogoUrl: $fallbackLogoUrl, ')
+          ..write('source: $source, ')
+          ..write('notFound: $notFound, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    normalizedKey,
+    displayName,
+    domain,
+    logoUrl,
+    fallbackLogoUrl,
+    source,
+    notFound,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MerchantLogoCacheEntry &&
+          other.normalizedKey == this.normalizedKey &&
+          other.displayName == this.displayName &&
+          other.domain == this.domain &&
+          other.logoUrl == this.logoUrl &&
+          other.fallbackLogoUrl == this.fallbackLogoUrl &&
+          other.source == this.source &&
+          other.notFound == this.notFound &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MerchantLogoCacheEntriesCompanion
+    extends UpdateCompanion<MerchantLogoCacheEntry> {
+  final Value<String> normalizedKey;
+  final Value<String?> displayName;
+  final Value<String?> domain;
+  final Value<String?> logoUrl;
+  final Value<String?> fallbackLogoUrl;
+  final Value<String> source;
+  final Value<bool> notFound;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const MerchantLogoCacheEntriesCompanion({
+    this.normalizedKey = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.domain = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.fallbackLogoUrl = const Value.absent(),
+    this.source = const Value.absent(),
+    this.notFound = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MerchantLogoCacheEntriesCompanion.insert({
+    required String normalizedKey,
+    this.displayName = const Value.absent(),
+    this.domain = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.fallbackLogoUrl = const Value.absent(),
+    this.source = const Value.absent(),
+    this.notFound = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : normalizedKey = Value(normalizedKey),
+       updatedAt = Value(updatedAt);
+  static Insertable<MerchantLogoCacheEntry> custom({
+    Expression<String>? normalizedKey,
+    Expression<String>? displayName,
+    Expression<String>? domain,
+    Expression<String>? logoUrl,
+    Expression<String>? fallbackLogoUrl,
+    Expression<String>? source,
+    Expression<bool>? notFound,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (normalizedKey != null) 'normalized_key': normalizedKey,
+      if (displayName != null) 'display_name': displayName,
+      if (domain != null) 'domain': domain,
+      if (logoUrl != null) 'logo_url': logoUrl,
+      if (fallbackLogoUrl != null) 'fallback_logo_url': fallbackLogoUrl,
+      if (source != null) 'source': source,
+      if (notFound != null) 'not_found': notFound,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MerchantLogoCacheEntriesCompanion copyWith({
+    Value<String>? normalizedKey,
+    Value<String?>? displayName,
+    Value<String?>? domain,
+    Value<String?>? logoUrl,
+    Value<String?>? fallbackLogoUrl,
+    Value<String>? source,
+    Value<bool>? notFound,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MerchantLogoCacheEntriesCompanion(
+      normalizedKey: normalizedKey ?? this.normalizedKey,
+      displayName: displayName ?? this.displayName,
+      domain: domain ?? this.domain,
+      logoUrl: logoUrl ?? this.logoUrl,
+      fallbackLogoUrl: fallbackLogoUrl ?? this.fallbackLogoUrl,
+      source: source ?? this.source,
+      notFound: notFound ?? this.notFound,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (normalizedKey.present) {
+      map['normalized_key'] = Variable<String>(normalizedKey.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (domain.present) {
+      map['domain'] = Variable<String>(domain.value);
+    }
+    if (logoUrl.present) {
+      map['logo_url'] = Variable<String>(logoUrl.value);
+    }
+    if (fallbackLogoUrl.present) {
+      map['fallback_logo_url'] = Variable<String>(fallbackLogoUrl.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (notFound.present) {
+      map['not_found'] = Variable<bool>(notFound.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MerchantLogoCacheEntriesCompanion(')
+          ..write('normalizedKey: $normalizedKey, ')
+          ..write('displayName: $displayName, ')
+          ..write('domain: $domain, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('fallbackLogoUrl: $fallbackLogoUrl, ')
+          ..write('source: $source, ')
+          ..write('notFound: $notFound, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2650,6 +3187,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $BudgetEntriesTable budgetEntries = $BudgetEntriesTable(this);
+  late final $MerchantLogoCacheEntriesTable merchantLogoCacheEntries =
+      $MerchantLogoCacheEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2659,6 +3198,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     subscriptionEntries,
     cpiIndexEntries,
     budgetEntries,
+    merchantLogoCacheEntries,
   ];
 }
 
@@ -3998,6 +4538,300 @@ typedef $$BudgetEntriesTableProcessedTableManager =
       BudgetEntry,
       PrefetchHooks Function()
     >;
+typedef $$MerchantLogoCacheEntriesTableCreateCompanionBuilder =
+    MerchantLogoCacheEntriesCompanion Function({
+      required String normalizedKey,
+      Value<String?> displayName,
+      Value<String?> domain,
+      Value<String?> logoUrl,
+      Value<String?> fallbackLogoUrl,
+      Value<String> source,
+      Value<bool> notFound,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MerchantLogoCacheEntriesTableUpdateCompanionBuilder =
+    MerchantLogoCacheEntriesCompanion Function({
+      Value<String> normalizedKey,
+      Value<String?> displayName,
+      Value<String?> domain,
+      Value<String?> logoUrl,
+      Value<String?> fallbackLogoUrl,
+      Value<String> source,
+      Value<bool> notFound,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MerchantLogoCacheEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $MerchantLogoCacheEntriesTable> {
+  $$MerchantLogoCacheEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get normalizedKey => $composableBuilder(
+    column: $table.normalizedKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fallbackLogoUrl => $composableBuilder(
+    column: $table.fallbackLogoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notFound => $composableBuilder(
+    column: $table.notFound,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MerchantLogoCacheEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MerchantLogoCacheEntriesTable> {
+  $$MerchantLogoCacheEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get normalizedKey => $composableBuilder(
+    column: $table.normalizedKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get domain => $composableBuilder(
+    column: $table.domain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fallbackLogoUrl => $composableBuilder(
+    column: $table.fallbackLogoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notFound => $composableBuilder(
+    column: $table.notFound,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MerchantLogoCacheEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MerchantLogoCacheEntriesTable> {
+  $$MerchantLogoCacheEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get normalizedKey => $composableBuilder(
+    column: $table.normalizedKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get domain =>
+      $composableBuilder(column: $table.domain, builder: (column) => column);
+
+  GeneratedColumn<String> get logoUrl =>
+      $composableBuilder(column: $table.logoUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get fallbackLogoUrl => $composableBuilder(
+    column: $table.fallbackLogoUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<bool> get notFound =>
+      $composableBuilder(column: $table.notFound, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MerchantLogoCacheEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MerchantLogoCacheEntriesTable,
+          MerchantLogoCacheEntry,
+          $$MerchantLogoCacheEntriesTableFilterComposer,
+          $$MerchantLogoCacheEntriesTableOrderingComposer,
+          $$MerchantLogoCacheEntriesTableAnnotationComposer,
+          $$MerchantLogoCacheEntriesTableCreateCompanionBuilder,
+          $$MerchantLogoCacheEntriesTableUpdateCompanionBuilder,
+          (
+            MerchantLogoCacheEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $MerchantLogoCacheEntriesTable,
+              MerchantLogoCacheEntry
+            >,
+          ),
+          MerchantLogoCacheEntry,
+          PrefetchHooks Function()
+        > {
+  $$MerchantLogoCacheEntriesTableTableManager(
+    _$AppDatabase db,
+    $MerchantLogoCacheEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MerchantLogoCacheEntriesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$MerchantLogoCacheEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$MerchantLogoCacheEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> normalizedKey = const Value.absent(),
+                Value<String?> displayName = const Value.absent(),
+                Value<String?> domain = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
+                Value<String?> fallbackLogoUrl = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<bool> notFound = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MerchantLogoCacheEntriesCompanion(
+                normalizedKey: normalizedKey,
+                displayName: displayName,
+                domain: domain,
+                logoUrl: logoUrl,
+                fallbackLogoUrl: fallbackLogoUrl,
+                source: source,
+                notFound: notFound,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String normalizedKey,
+                Value<String?> displayName = const Value.absent(),
+                Value<String?> domain = const Value.absent(),
+                Value<String?> logoUrl = const Value.absent(),
+                Value<String?> fallbackLogoUrl = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<bool> notFound = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MerchantLogoCacheEntriesCompanion.insert(
+                normalizedKey: normalizedKey,
+                displayName: displayName,
+                domain: domain,
+                logoUrl: logoUrl,
+                fallbackLogoUrl: fallbackLogoUrl,
+                source: source,
+                notFound: notFound,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $MerchantLogoCacheEntriesTable,
+                    MerchantLogoCacheEntry
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MerchantLogoCacheEntriesTable,
+                    MerchantLogoCacheEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MerchantLogoCacheEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MerchantLogoCacheEntriesTable,
+      MerchantLogoCacheEntry,
+      $$MerchantLogoCacheEntriesTableFilterComposer,
+      $$MerchantLogoCacheEntriesTableOrderingComposer,
+      $$MerchantLogoCacheEntriesTableAnnotationComposer,
+      $$MerchantLogoCacheEntriesTableCreateCompanionBuilder,
+      $$MerchantLogoCacheEntriesTableUpdateCompanionBuilder,
+      (
+        MerchantLogoCacheEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $MerchantLogoCacheEntriesTable,
+          MerchantLogoCacheEntry
+        >,
+      ),
+      MerchantLogoCacheEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4010,4 +4844,9 @@ class $AppDatabaseManager {
       $$CpiIndexEntriesTableTableManager(_db, _db.cpiIndexEntries);
   $$BudgetEntriesTableTableManager get budgetEntries =>
       $$BudgetEntriesTableTableManager(_db, _db.budgetEntries);
+  $$MerchantLogoCacheEntriesTableTableManager get merchantLogoCacheEntries =>
+      $$MerchantLogoCacheEntriesTableTableManager(
+        _db,
+        _db.merchantLogoCacheEntries,
+      );
 }

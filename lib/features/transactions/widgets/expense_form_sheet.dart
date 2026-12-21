@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../config/brand_logo_config.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/merchant_normalizer.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/expense.dart';
+import '../../../domain/models/merchant_logo.dart';
+import '../../merchants/merchant_logo_providers.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 
 /// Opens the create/edit expense modal bottom sheet.
 Future<void> showExpenseFormSheet(
@@ -40,12 +47,21 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   static const Uuid _uuid = Uuid();
 
   final _formKey = GlobalKey<FormState>();
+  final _descFocusNode = FocusNode();
   late final TextEditingController _descController;
   late final TextEditingController _amountController;
   late final TextEditingController _installmentController;
   late String _category;
   late DateTime _selectedDate;
+  late bool _userPickedCategory;
   bool _saving = false;
+
+  Timer? _autocompleteDebounce;
+  List<BrandSuggestion> _suggestions = const [];
+  BrandSuggestion? _selectedSuggestion;
+  bool _loadingRemoteSuggestions = false;
+  bool _suppressNextLookup = false;
+  int _autocompleteSeq = 0;
 
   bool get _isEditing => widget.initialExpense != null;
 
@@ -64,14 +80,128 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     );
     _category = initial?.category ?? ExpenseCategories.all.first.key;
     _selectedDate = initial?.date ?? widget.initialDate ?? DateTime.now();
+    _userPickedCategory = _isEditing;
+
+    _descController.addListener(_onDescriptionChanged);
+    _descFocusNode.addListener(_onDescriptionFocusChanged);
   }
 
   @override
   void dispose() {
+    _autocompleteDebounce?.cancel();
+    _descController.removeListener(_onDescriptionChanged);
+    _descFocusNode.removeListener(_onDescriptionFocusChanged);
+    _descFocusNode.dispose();
     _descController.dispose();
     _amountController.dispose();
     _installmentController.dispose();
     super.dispose();
+  }
+
+  void _onDescriptionFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _onDescriptionChanged() {
+    if (_suppressNextLookup) {
+      _suppressNextLookup = false;
+      return;
+    }
+
+    final text = _descController.text;
+    final trimmed = text.trim();
+
+    if (_selectedSuggestion != null &&
+        MerchantNormalizer.foldTurkish(trimmed) !=
+            MerchantNormalizer.foldTurkish(_selectedSuggestion!.displayName)) {
+      _selectedSuggestion = null;
+    }
+
+    _autocompleteDebounce?.cancel();
+    final seq = ++_autocompleteSeq;
+
+    if (trimmed.length < 2) {
+      if (mounted) {
+        setState(() {
+          _suggestions = const [];
+          _loadingRemoteSuggestions = false;
+        });
+      }
+      return;
+    }
+
+    final service = ref.read(merchantLogoServiceProvider);
+    final clientId = ref.read(brandfetchClientIdProvider);
+
+    // Refresh prefixIcon live preview even before async suggestions arrive.
+    if (mounted) {
+      setState(() {
+        _loadingRemoteSuggestions = BrandLogoConfig.hasClientId(clientId);
+      });
+    }
+
+    unawaited(() async {
+      final local = await service.searchLocalAutocomplete(trimmed, limit: 4);
+      if (!mounted || seq != _autocompleteSeq) return;
+      setState(() {
+        _suggestions = local;
+      });
+    }());
+
+    if (!BrandLogoConfig.hasClientId(clientId)) {
+      return;
+    }
+
+    _autocompleteDebounce = Timer(const Duration(milliseconds: 250), () async {
+      final remote = await service.searchRemoteAutocomplete(trimmed, limit: 4);
+      if (!mounted || seq != _autocompleteSeq) return;
+      final seenDomains = <String>{
+        for (final item in _suggestions) item.domain,
+      };
+      final merged = List<BrandSuggestion>.from(_suggestions);
+      for (final item in remote) {
+        if (merged.length >= 4) break;
+        if (seenDomains.add(item.domain)) {
+          merged.add(item);
+        }
+      }
+      setState(() {
+        _suggestions = merged;
+        _loadingRemoteSuggestions = false;
+      });
+    });
+  }
+
+  void _applySuggestion(BrandSuggestion suggestion) {
+    final previousRaw = _descController.text.trim();
+    _autocompleteDebounce?.cancel();
+    _autocompleteSeq++;
+    _suppressNextLookup = true;
+
+    AppHaptics.selection();
+    setState(() {
+      _selectedSuggestion = suggestion;
+      _suggestions = const [];
+      _loadingRemoteSuggestions = false;
+      _descController.value = TextEditingValue(
+        text: suggestion.displayName,
+        selection: TextSelection.collapsed(
+          offset: suggestion.displayName.length,
+        ),
+      );
+      if (!_isEditing &&
+          !_userPickedCategory &&
+          suggestion.suggestedCategory != null) {
+        _category = suggestion.suggestedCategory!;
+      }
+    });
+
+    unawaited(
+      ref
+          .read(merchantLogoServiceProvider)
+          .cacheSuggestion(suggestion, rawInput: previousRaw),
+    );
   }
 
   Future<void> _pickDate() async {
@@ -95,14 +225,17 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     setState(() => _saving = true);
 
     final amount = AppFormatters.parseAmount(_amountController.text)!;
+    final description = _descController.text.trim();
     final installmentRaw = _installmentController.text.trim();
     final installment = installmentRaw.isEmpty ? null : installmentRaw;
     final now = ref.read(nowProvider);
     final repo = ref.read(expenseRepositoryProvider);
+    final logoService = ref.read(merchantLogoServiceProvider);
+    final pickedSuggestion = _selectedSuggestion;
 
     if (_isEditing) {
       final updated = widget.initialExpense!.copyWith(
-        description: _descController.text.trim(),
+        description: description,
         amount: amount,
         category: _category,
         date: _selectedDate,
@@ -116,7 +249,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       final expense = Expense(
         id: _uuid.v4(),
         date: _selectedDate,
-        description: _descController.text.trim(),
+        description: description,
         amount: amount,
         currency: 'TRY',
         category: _category,
@@ -126,6 +259,14 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         isSynced: false,
       );
       await repo.addExpense(expense);
+    }
+
+    if (pickedSuggestion != null) {
+      unawaited(
+        logoService.cacheSuggestion(pickedSuggestion, rawInput: description),
+      );
+    } else {
+      unawaited(logoService.resolve(description));
     }
 
     if (mounted) {
@@ -202,11 +343,27 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _descController,
+                focusNode: _descFocusNode,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Açıklama',
                   hintText: 'Örn: Migros Haftalık Market',
-                  prefixIcon: Icon(Icons.edit_outlined),
+                  prefixIcon: _descController.text.trim().isEmpty
+                      ? const Icon(Icons.edit_outlined)
+                      : SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: MerchantLogoAvatar(
+                              description: _descController.text,
+                              category: _category,
+                              size: 28,
+                              borderRadius: 8,
+                              domainHint: _selectedSuggestion?.domain,
+                              logoUrlHint: _selectedSuggestion?.logoUrl,
+                            ),
+                          ),
+                        ),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -215,6 +372,15 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                   return null;
                 },
               ),
+              if (_descFocusNode.hasFocus && _suggestions.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _BrandSuggestionsPanel(
+                  suggestions: _suggestions,
+                  loadingRemote: _loadingRemoteSuggestions,
+                  fallbackCategory: _category,
+                  onSelected: _applySuggestion,
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 controller: _amountController,
@@ -261,7 +427,10 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                       label: Text(meta.label),
                       onSelected: (_) {
                         AppHaptics.selection();
-                        setState(() => _category = meta.key);
+                        setState(() {
+                          _userPickedCategory = true;
+                          _category = meta.key;
+                        });
                       },
                     ),
                 ],
@@ -313,6 +482,125 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BrandSuggestionsPanel extends StatelessWidget {
+  const _BrandSuggestionsPanel({
+    required this.suggestions,
+    required this.loadingRemote,
+    required this.fallbackCategory,
+    required this.onSelected,
+  });
+
+  final List<BrandSuggestion> suggestions;
+  final bool loadingRemote;
+  final String fallbackCategory;
+  final ValueChanged<BrandSuggestion> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = context.semanticColors;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: semantic.cardBorder, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < suggestions.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: semantic.cardBorder),
+            InkWell(
+              onTap: () => onSelected(suggestions[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    MerchantLogoAvatar(
+                      description: suggestions[i].displayName,
+                      category:
+                          suggestions[i].suggestedCategory ?? fallbackCategory,
+                      size: 30,
+                      borderRadius: 8,
+                      domainHint: suggestions[i].domain,
+                      logoUrlHint: suggestions[i].logoUrl,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suggestions[i].displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            suggestions[i].domain,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (suggestions[i].suggestedCategory != null) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: 0,
+                        child: Text(
+                          suggestions[i].suggestedCategory!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (loadingRemote)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.travel_explore_rounded,
+                    size: 13,
+                    color: semantic.mutedText,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ek marka önerileri aranıyor...',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

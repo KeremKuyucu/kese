@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import '../../config/supabase_config.dart';
+import '../../core/utils/merchant_normalizer.dart';
 
 /// User-facing exception thrown when statement extraction fails.
 class StatementExtractException implements Exception {
@@ -51,6 +52,10 @@ class ExtractRedactionInfo {
 }
 
 /// Editable draft expense produced by AI statement extraction before saving.
+///
+/// Supports optional `merchant_name` (or `merchantName` / `brand`) and
+/// `merchant_domain` (or `merchantDomain` / `domain`) fields when returned by
+/// `/api/admin/expenses/extract` to improve automatic brand logo resolution.
 @immutable
 class ExtractedExpenseDraft {
   const ExtractedExpenseDraft({
@@ -59,6 +64,8 @@ class ExtractedExpenseDraft {
     required this.amount,
     required this.category,
     this.installment,
+    this.merchantName,
+    this.merchantDomain,
     this.isSelected = true,
     this.isPossibleDuplicate = false,
   });
@@ -68,6 +75,8 @@ class ExtractedExpenseDraft {
   final double amount;
   final String category;
   final String? installment;
+  final String? merchantName;
+  final String? merchantDomain;
   final bool isSelected;
   final bool isPossibleDuplicate;
 
@@ -78,6 +87,8 @@ class ExtractedExpenseDraft {
     String? category,
     String? installment,
     bool clearInstallment = false,
+    String? merchantName,
+    String? merchantDomain,
     bool? isSelected,
     bool? isPossibleDuplicate,
   }) {
@@ -87,6 +98,8 @@ class ExtractedExpenseDraft {
       amount: amount ?? this.amount,
       category: category ?? this.category,
       installment: clearInstallment ? null : (installment ?? this.installment),
+      merchantName: merchantName ?? this.merchantName,
+      merchantDomain: merchantDomain ?? this.merchantDomain,
       isSelected: isSelected ?? this.isSelected,
       isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
     );
@@ -102,6 +115,18 @@ class ExtractedExpenseDraft {
         installmentRaw == null || installmentRaw.trim().isEmpty
         ? null
         : installmentRaw.trim();
+    final rawMerchantName =
+        (json['merchant_name'] ?? json['merchantName'] ?? json['brand'])
+            as String?;
+    final merchantName =
+        rawMerchantName == null || rawMerchantName.trim().isEmpty
+        ? null
+        : rawMerchantName.trim();
+    final rawMerchantDomain =
+        (json['merchant_domain'] ?? json['merchantDomain'] ?? json['domain'])
+            as String?;
+    final merchantDomain = MerchantNormalizer.sanitizeDomain(rawMerchantDomain);
+
     return ExtractedExpenseDraft(
       date: DateTime.parse(json['date'] as String),
       description: (json['description'] as String).trim(),
@@ -110,6 +135,8 @@ class ExtractedExpenseDraft {
           ? (json['category'] as String).trim()
           : 'Diğer',
       installment: installment,
+      merchantName: merchantName,
+      merchantDomain: merchantDomain,
     );
   }
 }

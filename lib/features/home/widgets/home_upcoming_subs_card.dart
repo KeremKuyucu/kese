@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/subscription.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 
 /// Compact summary block for active subscriptions renewing within 7 days.
 class HomeUpcomingSubsCard extends StatelessWidget {
@@ -111,14 +112,13 @@ class _UpcomingSubRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: meta.color.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(meta.icon, color: meta.color, size: 20),
+            MerchantLogoAvatar(
+              description: subscription.name,
+              category: subscription.category,
+              fallbackMeta: meta,
+              domainHint: subscription.url,
+              size: 40,
+              borderRadius: 12,
             ),
             const SizedBox(width: 12),
             Expanded(

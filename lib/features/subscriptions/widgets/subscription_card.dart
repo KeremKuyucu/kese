@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/subscription.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 
 /// Subscription card matching `web_subscriptions.png` with business rule:
 /// cancelled subscriptions display `Yeniden Aktifleştir` instead of `Ödendi`.
@@ -53,14 +54,13 @@ class SubscriptionCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: meta.color.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(meta.icon, color: meta.color, size: 22),
+                MerchantLogoAvatar(
+                  description: subscription.name,
+                  category: subscription.category,
+                  fallbackMeta: meta,
+                  domainHint: subscription.url,
+                  size: 44,
+                  borderRadius: 22,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

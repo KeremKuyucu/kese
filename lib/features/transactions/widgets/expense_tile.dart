@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 import '../transactions_providers.dart';
 
 /// Single expense row inside a day-grouped card.
@@ -22,7 +22,6 @@ class ExpenseTile extends StatelessWidget {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
     final expense = item.expense;
-    final meta = ExpenseCategories.fromKey(expense.category);
 
     return InkWell(
       onTap: onTap,
@@ -30,14 +29,11 @@ class ExpenseTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: meta.color.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(meta.icon, color: meta.color, size: 21),
+            MerchantLogoAvatar(
+              description: expense.description,
+              category: expense.category,
+              size: 42,
+              borderRadius: 12,
             ),
             const SizedBox(width: 12),
             Expanded(

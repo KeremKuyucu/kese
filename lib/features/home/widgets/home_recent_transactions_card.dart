@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/expense.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 
 /// Compact preview of the most recent expenses shown on the Home screen.
 class HomeRecentTransactionsCard extends StatelessWidget {
@@ -76,18 +76,14 @@ class _RecentExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
-    final meta = ExpenseCategories.fromKey(expense.category);
 
     return Row(
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: meta.color.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(meta.icon, color: meta.color, size: 19),
+        MerchantLogoAvatar(
+          description: expense.description,
+          category: expense.category,
+          size: 38,
+          borderRadius: 11,
         ),
         const SizedBox(width: 12),
         Expanded(

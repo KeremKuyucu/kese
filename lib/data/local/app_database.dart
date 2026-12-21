@@ -76,12 +76,28 @@ class BudgetEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Local cache table for automatically resolved merchant logos.
+class MerchantLogoCacheEntries extends Table {
+  TextColumn get normalizedKey => text()();
+  TextColumn get displayName => text().nullable()();
+  TextColumn get domain => text().nullable()();
+  TextColumn get logoUrl => text().nullable()();
+  TextColumn get fallbackLogoUrl => text().nullable()();
+  TextColumn get source => text().withDefault(const Constant('not_found'))();
+  BoolColumn get notFound => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {normalizedKey};
+}
+
 @DriftDatabase(
   tables: [
     ExpenseEntries,
     SubscriptionEntries,
     CpiIndexEntries,
     BudgetEntries,
+    MerchantLogoCacheEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -89,7 +105,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -98,6 +114,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) {
         await m.deleteTable('budget_entries');
         await m.createTable(budgetEntries);
+      }
+      if (from < 3) {
+        await m.createTable(merchantLogoCacheEntries);
       }
     },
   );

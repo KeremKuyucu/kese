@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,9 @@ import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
+import '../merchants/merchant_logo_providers.dart';
+import '../merchants/merchant_logo_service.dart';
+import '../merchants/widgets/merchant_logo_avatar.dart';
 import 'statement_extract_providers.dart';
 import 'statement_extract_service.dart';
 import 'widgets/image_redactor_dialog.dart';
@@ -166,6 +170,18 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
             isSelected: !_matchesExisting(draft, existing),
           ),
       ];
+
+      // Automatically resolve & cache logos for all extracted merchants.
+      unawaited(
+        ref.read(merchantLogoServiceProvider).resolveBatch([
+          for (final draft in annotated)
+            MerchantLookupRequest(
+              description: draft.description,
+              merchantNameHint: draft.merchantName,
+              domainHint: draft.merchantDomain,
+            ),
+        ]),
+      );
 
       if (mounted) {
         setState(() {
@@ -644,11 +660,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           });
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 12, 14, 12),
+          padding: const EdgeInsets.fromLTRB(4, 12, 12, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Checkbox(
+                visualDensity: VisualDensity.compact,
                 value: draft.isSelected,
                 onChanged: (value) {
                   AppHaptics.selection();
@@ -661,6 +678,18 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                   });
                 },
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: MerchantLogoAvatar(
+                  description: draft.description,
+                  category: draft.category,
+                  size: 36,
+                  borderRadius: 10,
+                  merchantNameHint: draft.merchantName,
+                  domainHint: draft.merchantDomain,
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

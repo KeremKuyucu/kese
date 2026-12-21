@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
+import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
+import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import 'in_memory_repositories.dart';
@@ -116,5 +118,12 @@ List<Override> buildMockAppOverrides(
       ref.onDispose(repo.dispose);
       return repo;
     }),
+    brandLogoNetworkImagesEnabledProvider.overrideWithValue(false),
+    brandLogoRemoteDataSourceProvider.overrideWithValue(
+      const NoopBrandLogoRemoteDataSource(),
+    ),
+    merchantLogoRepositoryProvider.overrideWith(
+      (_) => InMemoryMerchantLogoRepository(),
+    ),
   ];
 }

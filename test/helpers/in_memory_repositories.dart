@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 
 /// Reactive in-memory implementation of [ExpenseRepository] for tests.
@@ -366,5 +368,44 @@ class InMemoryCpiRepository implements CpiRepository {
   @override
   void dispose() {
     _controller.close();
+  }
+}
+
+/// In-memory implementation of [MerchantLogoRepository] for tests.
+class InMemoryMerchantLogoRepository implements MerchantLogoRepository {
+  final Map<String, MerchantLogo> _items = {};
+
+  @override
+  Future<MerchantLogo?> getByKey(String normalizedKey) async {
+    return _items[normalizedKey];
+  }
+
+  @override
+  Future<List<MerchantLogo>> searchCached(
+    String foldedQuery, {
+    int limit = 6,
+  }) async {
+    final needle = foldedQuery.trim().toLowerCase();
+    if (needle.isEmpty) return const [];
+    final matches = _items.values.where((logo) {
+      if (logo.notFound || logo.domain == null) return false;
+      final inKey = logo.normalizedKey.contains(needle);
+      final inName = logo.displayName?.toLowerCase().contains(needle) ?? false;
+      return inKey || inName;
+    }).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return matches.take(limit).toList();
+  }
+
+  @override
+  Future<void> upsert(MerchantLogo logo) async {
+    _items[logo.normalizedKey] = logo;
+  }
+
+  @override
+  Future<void> upsertAll(List<MerchantLogo> logos) async {
+    for (final logo in logos) {
+      _items[logo.normalizedKey] = logo;
+    }
   }
 }

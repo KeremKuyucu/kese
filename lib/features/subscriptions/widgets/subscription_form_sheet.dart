@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../config/brand_logo_config.dart';
 import '../../../core/constants/categories.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/merchant_normalizer.dart';
 import '../../../data/providers/repository_providers.dart';
+import '../../../domain/models/merchant_logo.dart';
 import '../../../domain/models/subscription.dart';
+import '../../merchants/merchant_logo_providers.dart';
+import '../../merchants/widgets/merchant_logo_avatar.dart';
 
 /// Opens the create/edit subscription modal bottom sheet.
 Future<void> showSubscriptionFormSheet(
@@ -35,6 +43,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
   static const Uuid _uuid = Uuid();
 
   final _formKey = GlobalKey<FormState>();
+  final _nameFocusNode = FocusNode();
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
   late final TextEditingController _paymentMethodController;
@@ -45,7 +54,15 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
   late String _category;
   late DateTime _renewalDate;
   late bool _autoRenew;
+  late bool _userPickedCategory;
   bool _saving = false;
+
+  Timer? _autocompleteDebounce;
+  List<BrandSuggestion> _suggestions = const [];
+  BrandSuggestion? _selectedSuggestion;
+  bool _loadingRemoteSuggestions = false;
+  bool _suppressNextLookup = false;
+  int _autocompleteSeq = 0;
 
   bool get _isEditing => widget.initialSubscription != null;
 
@@ -69,16 +86,129 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     _category = initial?.category ?? SubscriptionCategories.all.first.key;
     _renewalDate = initial?.renewalDate ?? DateTime.now();
     _autoRenew = initial?.autoRenew ?? true;
+    _userPickedCategory = _isEditing;
+
+    _nameController.addListener(_onNameChanged);
+    _nameFocusNode.addListener(_onNameFocusChanged);
   }
 
   @override
   void dispose() {
+    _autocompleteDebounce?.cancel();
+    _nameController.removeListener(_onNameChanged);
+    _nameFocusNode.removeListener(_onNameFocusChanged);
+    _nameFocusNode.dispose();
     _nameController.dispose();
     _priceController.dispose();
     _paymentMethodController.dispose();
     _urlController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  void _onNameFocusChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _onNameChanged() {
+    if (_suppressNextLookup) {
+      _suppressNextLookup = false;
+      return;
+    }
+
+    final trimmed = _nameController.text.trim();
+    if (_selectedSuggestion != null &&
+        MerchantNormalizer.foldTurkish(trimmed) !=
+            MerchantNormalizer.foldTurkish(_selectedSuggestion!.displayName)) {
+      _selectedSuggestion = null;
+    }
+
+    _autocompleteDebounce?.cancel();
+    final seq = ++_autocompleteSeq;
+
+    if (trimmed.length < 2) {
+      if (mounted) {
+        setState(() {
+          _suggestions = const [];
+          _loadingRemoteSuggestions = false;
+        });
+      }
+      return;
+    }
+
+    final service = ref.read(merchantLogoServiceProvider);
+    final clientId = ref.read(brandfetchClientIdProvider);
+
+    if (mounted) {
+      setState(() {
+        _loadingRemoteSuggestions = BrandLogoConfig.hasClientId(clientId);
+      });
+    }
+
+    unawaited(() async {
+      final local = await service.searchLocalAutocomplete(trimmed, limit: 4);
+      if (!mounted || seq != _autocompleteSeq) return;
+      setState(() {
+        _suggestions = local;
+      });
+    }());
+
+    if (!BrandLogoConfig.hasClientId(clientId)) {
+      return;
+    }
+
+    _autocompleteDebounce = Timer(const Duration(milliseconds: 250), () async {
+      final remote = await service.searchRemoteAutocomplete(trimmed, limit: 4);
+      if (!mounted || seq != _autocompleteSeq) return;
+      final seenDomains = <String>{for (final item in _suggestions) item.domain};
+      final merged = List<BrandSuggestion>.from(_suggestions);
+      for (final item in remote) {
+        if (merged.length >= 4) break;
+        if (seenDomains.add(item.domain)) {
+          merged.add(item);
+        }
+      }
+      setState(() {
+        _suggestions = merged;
+        _loadingRemoteSuggestions = false;
+      });
+    });
+  }
+
+  void _applySuggestion(BrandSuggestion suggestion) {
+    final previousRaw = _nameController.text.trim();
+    _autocompleteDebounce?.cancel();
+    _autocompleteSeq++;
+    _suppressNextLookup = true;
+
+    AppHaptics.selection();
+    setState(() {
+      _selectedSuggestion = suggestion;
+      _suggestions = const [];
+      _loadingRemoteSuggestions = false;
+      _nameController.value = TextEditingValue(
+        text: suggestion.displayName,
+        selection: TextSelection.collapsed(
+          offset: suggestion.displayName.length,
+        ),
+      );
+      if (_urlController.text.trim().isEmpty) {
+        _urlController.text = 'https://${suggestion.domain}';
+      }
+      if (!_isEditing && !_userPickedCategory) {
+        _category = SubscriptionCategories.resolve(
+          category: 'other',
+          serviceName: suggestion.displayName,
+        ).key;
+      }
+    });
+
+    unawaited(
+      ref
+          .read(merchantLogoServiceProvider)
+          .cacheSuggestion(suggestion, rawInput: previousRaw),
+    );
   }
 
   Future<void> _pickRenewalDate() async {
@@ -101,16 +231,19 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     AppHaptics.medium();
     setState(() => _saving = true);
 
+    final name = _nameController.text.trim();
     final price = AppFormatters.parseAmount(_priceController.text)!;
     final paymentMethod = _paymentMethodController.text.trim();
     final url = _urlController.text.trim();
     final notes = _notesController.text.trim();
     final now = ref.read(nowProvider);
     final repo = ref.read(subscriptionRepositoryProvider);
+    final logoService = ref.read(merchantLogoServiceProvider);
+    final pickedSuggestion = _selectedSuggestion;
 
     if (_isEditing) {
       final updated = widget.initialSubscription!.copyWith(
-        name: _nameController.text.trim(),
+        name: name,
         category: _category,
         price: price,
         billingCycle: _cycle,
@@ -130,7 +263,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     } else {
       final subscription = Subscription(
         id: _uuid.v4(),
-        name: _nameController.text.trim(),
+        name: name,
         category: _category,
         price: price,
         currency: 'TRY',
@@ -146,6 +279,19 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
         isSynced: false,
       );
       await repo.addSubscription(subscription);
+    }
+
+    if (pickedSuggestion != null) {
+      unawaited(
+        logoService.cacheSuggestion(pickedSuggestion, rawInput: name),
+      );
+    } else {
+      unawaited(
+        logoService.resolve(
+          name,
+          aiDomainHint: url.isEmpty ? null : url,
+        ),
+      );
     }
 
     if (mounted) {
@@ -190,11 +336,33 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _nameController,
+                focusNode: _nameFocusNode,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Servis Adı',
                   hintText: 'Örn: Spotify',
-                  prefixIcon: Icon(Icons.subscriptions_outlined),
+                  prefixIcon: _nameController.text.trim().isEmpty
+                      ? const Icon(Icons.subscriptions_outlined)
+                      : SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: MerchantLogoAvatar(
+                              description: _nameController.text,
+                              category: _category,
+                              fallbackMeta: SubscriptionCategories.resolve(
+                                category: _category,
+                                serviceName: _nameController.text,
+                              ),
+                              size: 28,
+                              borderRadius: 8,
+                              domainHint: _urlController.text.trim().isNotEmpty
+                                  ? _urlController.text.trim()
+                                  : _selectedSuggestion?.domain,
+                              logoUrlHint: _selectedSuggestion?.logoUrl,
+                            ),
+                          ),
+                        ),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -203,6 +371,14 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                   return null;
                 },
               ),
+              if (_nameFocusNode.hasFocus && _suggestions.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                _SubscriptionSuggestionsPanel(
+                  suggestions: _suggestions,
+                  loadingRemote: _loadingRemoteSuggestions,
+                  onSelected: _applySuggestion,
+                ),
+              ],
               const SizedBox(height: 12),
               TextFormField(
                 controller: _priceController,
@@ -293,7 +469,10 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                       label: Text(meta.label),
                       onSelected: (_) {
                         AppHaptics.selection();
-                        setState(() => _category = meta.key);
+                        setState(() {
+                          _userPickedCategory = true;
+                          _category = meta.key;
+                        });
                       },
                     ),
                 ],
@@ -351,6 +530,111 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SubscriptionSuggestionsPanel extends StatelessWidget {
+  const _SubscriptionSuggestionsPanel({
+    required this.suggestions,
+    required this.loadingRemote,
+    required this.onSelected,
+  });
+
+  final List<BrandSuggestion> suggestions;
+  final bool loadingRemote;
+  final ValueChanged<BrandSuggestion> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final semantic = context.semanticColors;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: semantic.cardBorder, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < suggestions.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: semantic.cardBorder),
+            InkWell(
+              onTap: () => onSelected(suggestions[i]),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    MerchantLogoAvatar(
+                      description: suggestions[i].displayName,
+                      category: 'other',
+                      fallbackMeta: SubscriptionCategories.resolve(
+                        category: 'other',
+                        serviceName: suggestions[i].displayName,
+                      ),
+                      size: 30,
+                      borderRadius: 8,
+                      domainHint: suggestions[i].domain,
+                      logoUrlHint: suggestions[i].logoUrl,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            suggestions[i].displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            suggestions[i].domain,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: semantic.mutedText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (loadingRemote)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.travel_explore_rounded,
+                    size: 13,
+                    color: semantic.mutedText,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ek marka önerileri aranıyor...',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
