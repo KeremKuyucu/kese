@@ -1,0 +1,67 @@
+Language: Turkish
+App Name: Kese: Harcama & Bütçe
+Short Description: Harcamalar, abonelikler, bütçeler ve TÜFE analizi tek sade uygulamada!
+Full Description:
+Kişisel harcamalarını, düzenli aboneliklerini ve aylık bütçelerini karmaşadan uzak, sade ve modern bir Material 3 arayüzüyle tek yerden takip et.
+
+Kese; çevrimdışı öncelikli (offline-first) mimarisi, gerçek enflasyon (TÜFE) dönüşümü ve gizlilik odaklı ekstre ayrıştırma aracıyla günlük finans yönetimini zahmetsiz hale getirir.
+
+ÖNE ÇIKAN ÖZELLİKLER
+
+• Özelleştirilebilir Ana Sayfa & 30 Günlük Grafik
+Son 30 günlük kümülatif harcama eğrisini temiz ve yuvarlanmış eksenlerle tek bakışta gör. Aylık toplam yükünü, en çok harcadığın kategoriyi ve yaklaşan aboneliklerini takip et. Ana Sayfayı Düzenle ekranından bölümleri sürükle-bırak ile sırala veya gizle — düzenin cihazında kalıcı olarak saklanır.
+
+• İşlemler & Nominal / Reel (TÜFE) Dönüşümü
+Harcamalarını günlere göre gruplanmış temiz kartlarda incele, kategori ve tarih/tutar sıralamasıyla anında filtrele. Geçmiş aylardaki harcamalarını tek dokunuşla TÜFE endeksine göre güncel reel karşılığına çevir. Taksitli işlemleri (ör. 3/6) takip et; yanlışlıkla sildiğin kaydı "Geri Al" ile anında kurtar.
+
+• Gizlilik Odaklı AI Ekstre Yükle & Ayrıştır
+PDF, Excel (.xlsx) veya ekran görüntüsü ekstrelerinden toplu harcama içe aktar. Excel ve PDF içindeki kişisel bilgiler (IBAN, kart no, T.C. kimlik, telefon, e-posta, adres) yapay zekaya gönderilmeden önce sansürlenir. Görsellerde cihaz içi karartma editörü açılır ve EXIF meta verileri temizlenir. Olası mükerrer kayıtlar otomatik işaretlenir; yalnızca onayladıkların kaydedilir.
+
+• Abonelik Takibi
+Aktif, duraklatılmış ve iptal edilmiş aboneliklerini aylık sabit maliyet ve yıllık tahmini yük özetleriyle yönet. Yaklaşan yenileme rozetlerini gör, tek dokunuşla "Ödendi" işaretleyerek sonraki yenileme tarihine ilerlet veya iptal edilmiş bir servisi yeniden aktifleştir.
+
+• Esnek Bütçeler & Tasarruf Hedefleri
+Gider limiti veya tasarruf hedefi tanımla. Haftalık, aylık, yıllık ya da özel tarih aralıklı dönemler oluştur. Tüm kategoriler, yalnızca seçilenler veya hariç tutulanlar modlarıyla bütçelerini istediğin gibi özelleştir.
+
+• Çevrimdışı Öncelikli & Güvenli Bulut Senkronizasyonu
+Tüm verilerin yerel SQLite veritabanında tutulur; internet olmadan da ekleme, düzenleme ve silme yapabilirsin. Google hesabınla oturum açtığında değişikliklerin RLS (Row Level Security) korumalı Supabase hesabınla iki yönlü senkronize edilir.
+
+• Modern Material 3 Tasarım
+Koyu, Açık ve Sistem temaları ile Android Dinamik Renk (Material You) desteği. Tüm listelerde aşağı çekerek yenileme (pull-to-refresh) ve tek el kullanımına uygun hızlı ekleme (+ FAB) deneyimi.
+
+Kese ile harcamalarına netlik kazandır, bütçenin kontrolünü eline al!
+
+--------------------------------------------------------------------------------
+
+Language: English (United States)
+App Name: Kese: Expense & Budget
+Short Description: Track expenses, subscriptions, budgets & inflation-adjusted spending in M3.
+Full Description:
+Keep your daily expenses, recurring subscriptions, and monthly budgets organized in one clean, distraction-free Material 3 app.
+
+Kese combines an offline-first architecture, CPI inflation-adjusted spending conversion, and privacy-first statement import to make personal finance effortless.
+
+KEY FEATURES
+
+• Customizable Home & 30-Day Spending Chart
+Monitor your 30-day cumulative spending trend with clean rounded axes, total monthly load, top spending category, and upcoming renewals. Reorder or hide home sections anytime—your layout persists locally on your device.
+
+• Transactions & Nominal / Real (CPI) Toggle
+Browse day-grouped expenses with instant search, category filters, and sorting. Switch between nominal and CPI-adjusted real values with a single tap to compare past spending in today's purchasing power. Track installments (e.g., 3/6) and recover deleted records immediately with Undo.
+
+• Privacy-First AI Statement Import
+Import bulk expenses from PDF, Excel (.xlsx), or statement screenshots. Sensitive identifiers in PDFs and spreadsheets are redacted before AI analysis. Images open in an on-device blackout editor and are re-encoded with metadata stripped. Possible duplicates are flagged automatically before saving.
+
+• Subscription Management
+Track active, paused, and cancelled subscriptions with accurate monthly fixed-cost and yearly projections. See upcoming renewal badges, advance cycles with one tap ("Mark Paid"), or reactivate cancelled services.
+
+• Flexible Budgets & Savings Goals
+Create expense limits or savings targets across weekly, monthly, yearly, or custom date ranges. Apply budgets to all categories, included categories, or excluded categories.
+
+• Offline-First & Secure Cloud Sync
+All data is cached locally in SQLite so adding, editing, and deleting works without an internet connection. Sign in with Google for two-way sync backed by RLS-protected Supabase storage.
+
+• Modern Material 3 Experience
+Dark, Light, and System themes with Material You dynamic colors, pull-to-refresh sync across every tab, and a unified quick-add (+) action.
+
+Take control of your spending with Kese.

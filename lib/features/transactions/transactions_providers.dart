@@ -1,0 +1,309 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/utils/cpi_calculator.dart';
+import '../../data/providers/repository_providers.dart';
+import '../../domain/models/expense.dart';
+
+/// Sort options for the Transactions screen.
+enum ExpenseSort {
+  dateDesc('Tarih: Yeni → Eski', 'Yeni → Eski'),
+  dateAsc('Tarih: Eski → Yeni', 'Eski → Yeni'),
+  amountDesc('Tutar: Yüksek → Düşük', 'Yüksek → Düşük'),
+  amountAsc('Tutar: Düşük → Yüksek', 'Düşük → Yüksek');
+
+  const ExpenseSort(this.labelTr, this.chipLabelTr);
+
+  final String labelTr;
+  final String chipLabelTr;
+}
+
+@immutable
+class TransactionsFilterState {
+  const TransactionsFilterState({
+    required this.selectedMonth,
+    this.searchQuery = '',
+    this.selectedCategory,
+    this.sort = ExpenseSort.dateDesc,
+    this.isRealCpi = false,
+  });
+
+  final DateTime selectedMonth;
+  final String searchQuery;
+  final String? selectedCategory;
+  final ExpenseSort sort;
+  final bool isRealCpi;
+
+  bool get hasActiveFilter =>
+      searchQuery.trim().isNotEmpty || selectedCategory != null;
+
+  TransactionsFilterState copyWith({
+    DateTime? selectedMonth,
+    String? searchQuery,
+    String? selectedCategory,
+    bool clearCategory = false,
+    ExpenseSort? sort,
+    bool? isRealCpi,
+  }) {
+    return TransactionsFilterState(
+      selectedMonth: selectedMonth ?? this.selectedMonth,
+      searchQuery: searchQuery ?? this.searchQuery,
+      selectedCategory: clearCategory
+          ? null
+          : (selectedCategory ?? this.selectedCategory),
+      sort: sort ?? this.sort,
+      isRealCpi: isRealCpi ?? this.isRealCpi,
+    );
+  }
+}
+
+class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
+  @override
+  TransactionsFilterState build() {
+    final now = ref.watch(nowProvider);
+    return TransactionsFilterState(selectedMonth: DateTime(now.year, now.month));
+  }
+
+  void selectMonth(DateTime month) {
+    state = state.copyWith(selectedMonth: DateTime(month.year, month.month));
+  }
+
+  void setSearchQuery(String query) {
+    state = state.copyWith(searchQuery: query);
+  }
+
+  void setCategory(String? category) {
+    if (category == null) {
+      state = state.copyWith(clearCategory: true);
+    } else {
+      state = state.copyWith(selectedCategory: category);
+    }
+  }
+
+  void setSort(ExpenseSort sort) {
+    state = state.copyWith(sort: sort);
+  }
+
+  void toggleRealCpi() {
+    state = state.copyWith(isRealCpi: !state.isRealCpi);
+  }
+
+  void setRealCpi(bool value) {
+    state = state.copyWith(isRealCpi: value);
+  }
+
+  void clearFilters() {
+    state = state.copyWith(searchQuery: '', clearCategory: true);
+  }
+}
+
+final transactionsFilterProvider =
+    NotifierProvider<TransactionsFilterNotifier, TransactionsFilterState>(
+      TransactionsFilterNotifier.new,
+    );
+
+@immutable
+class DisplayedExpense {
+  const DisplayedExpense({
+    required this.expense,
+    required this.displayAmount,
+    required this.isAdjusted,
+  });
+
+  final Expense expense;
+  final double displayAmount;
+  final bool isAdjusted;
+}
+
+@immutable
+class ExpenseDayGroup {
+  const ExpenseDayGroup({
+    required this.date,
+    required this.items,
+    required this.dayTotal,
+  });
+
+  final DateTime date;
+  final List<DisplayedExpense> items;
+  final double dayTotal;
+}
+
+@immutable
+class TransactionsViewData {
+  const TransactionsViewData({
+    required this.items,
+    required this.dayGroups,
+    required this.totalAmount,
+    required this.count,
+    required this.topCategory,
+    required this.topCategoryAmount,
+    required this.basePeriod,
+    required this.monthHasAnyExpenses,
+  });
+
+  final List<DisplayedExpense> items;
+  final List<ExpenseDayGroup> dayGroups;
+  final double totalAmount;
+  final int count;
+  final String? topCategory;
+  final double topCategoryAmount;
+  final String? basePeriod;
+  final bool monthHasAnyExpenses;
+}
+
+final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
+  (ref) {
+    final expensesAsync = ref.watch(expensesStreamProvider);
+    final filter = ref.watch(transactionsFilterProvider);
+    final calculator = ref.watch(cpiCalculatorProvider);
+
+    return expensesAsync.whenData((allExpenses) {
+      final monthExpenses = allExpenses.where(
+        (expense) =>
+            expense.date.year == filter.selectedMonth.year &&
+            expense.date.month == filter.selectedMonth.month,
+      );
+
+      final monthHasAny = monthExpenses.isNotEmpty;
+      final normalizedQuery = filter.searchQuery.trim().toLowerCase();
+
+      final filtered = monthExpenses.where((expense) {
+        if (filter.selectedCategory != null &&
+            expense.category != filter.selectedCategory) {
+          return false;
+        }
+        if (normalizedQuery.isNotEmpty) {
+          final inDesc = expense.description.toLowerCase().contains(
+            normalizedQuery,
+          );
+          final inCat = expense.category.toLowerCase().contains(
+            normalizedQuery,
+          );
+          final inInst =
+              expense.installment?.toLowerCase().contains(normalizedQuery) ??
+              false;
+          if (!inDesc && !inCat && !inInst) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      final targetPeriod = calculator.latestPeriod;
+      final displayed = [
+        for (final expense in filtered)
+          _mapDisplayed(
+            expense: expense,
+            isRealCpi: filter.isRealCpi,
+            targetPeriod: targetPeriod,
+            calculator: calculator,
+          ),
+      ];
+
+      displayed.sort((a, b) {
+        return switch (filter.sort) {
+          ExpenseSort.dateDesc => _compareDateDesc(a, b),
+          ExpenseSort.dateAsc => _compareDateAsc(a, b),
+          ExpenseSort.amountDesc => b.displayAmount.compareTo(a.displayAmount),
+          ExpenseSort.amountAsc => a.displayAmount.compareTo(b.displayAmount),
+        };
+      });
+
+      var totalAmount = 0.0;
+      final categoryTotals = <String, double>{};
+      for (final item in displayed) {
+        totalAmount += item.displayAmount;
+        categoryTotals.update(
+          item.expense.category,
+          (value) => value + item.displayAmount,
+          ifAbsent: () => item.displayAmount,
+        );
+      }
+
+      String? topCategory;
+      var topCategoryAmount = 0.0;
+      for (final entry in categoryTotals.entries) {
+        if (entry.value > topCategoryAmount) {
+          topCategory = entry.key;
+          topCategoryAmount = entry.value;
+        }
+      }
+
+      // Group items by calendar day preserving sort order of groups.
+      final groupsMap = <DateTime, List<DisplayedExpense>>{};
+      for (final item in displayed) {
+        final day = DateTime(
+          item.expense.date.year,
+          item.expense.date.month,
+          item.expense.date.day,
+        );
+        groupsMap.putIfAbsent(day, () => []).add(item);
+      }
+
+      final dayGroups = [
+        for (final entry in groupsMap.entries)
+          ExpenseDayGroup(
+            date: entry.key,
+            items: entry.value,
+            dayTotal: entry.value.fold<double>(
+              0,
+              (sum, item) => sum + item.displayAmount,
+            ),
+          ),
+      ];
+
+      return TransactionsViewData(
+        items: displayed,
+        dayGroups: dayGroups,
+        totalAmount: totalAmount,
+        count: displayed.length,
+        topCategory: topCategory,
+        topCategoryAmount: topCategoryAmount,
+        basePeriod: targetPeriod,
+        monthHasAnyExpenses: monthHasAny,
+      );
+    });
+  },
+);
+
+DisplayedExpense _mapDisplayed({
+  required Expense expense,
+  required bool isRealCpi,
+  required String? targetPeriod,
+  required CpiCalculator calculator,
+}) {
+  if (!isRealCpi) {
+    return DisplayedExpense(
+      expense: expense,
+      displayAmount: expense.amount,
+      isAdjusted: false,
+    );
+  }
+  final real = calculator.toRealAmount(
+    nominalAmount: expense.amount,
+    expenseDate: expense.date,
+    targetPeriod: targetPeriod,
+  );
+  final changed = (real - expense.amount).abs() >= 0.01;
+  return DisplayedExpense(
+    expense: expense,
+    displayAmount: real,
+    isAdjusted: changed,
+  );
+}
+
+int _compareDateDesc(DisplayedExpense a, DisplayedExpense b) {
+  final byDate = b.expense.date.compareTo(a.expense.date);
+  if (byDate != 0) {
+    return byDate;
+  }
+  return b.expense.createdAt.compareTo(a.expense.createdAt);
+}
+
+int _compareDateAsc(DisplayedExpense a, DisplayedExpense b) {
+  final byDate = a.expense.date.compareTo(b.expense.date);
+  if (byDate != 0) {
+    return byDate;
+  }
+  return a.expense.createdAt.compareTo(b.expense.createdAt);
+}

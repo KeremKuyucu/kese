@@ -46,3 +46,16 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Signing & Secrets
+android/key.properties
+android/app/keystore.jks
+*.jks
+*.keystore
+.env
+.env.*
+*service-account*.json
+play-service-account.json
+
+# Python cache
+__pycache__/

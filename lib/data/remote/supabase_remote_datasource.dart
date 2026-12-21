@@ -1,0 +1,145 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/models/budget.dart';
+import '../../domain/models/cpi_index.dart';
+import '../../domain/models/expense.dart';
+import '../../domain/models/subscription.dart';
+
+/// Remote contract matching the live PostgreSQL tables in Supabase.
+abstract class RemoteDataSource {
+  Future<List<Expense>> fetchExpenses();
+  Future<void> upsertExpense(Expense expense);
+  Future<void> deleteExpense(String id);
+
+  Future<List<Subscription>> fetchSubscriptions();
+  Future<void> upsertSubscription(Subscription subscription);
+  Future<void> deleteSubscription(String id);
+
+  Future<List<Budget>> fetchBudgets();
+  Future<void> upsertBudget(Budget budget);
+
+  Future<List<CpiIndex>> fetchCpiIndices();
+}
+
+/// Supabase PostgREST implementation sending only columns present in the live
+/// PostgreSQL schema (`expenses`, `subscriptions`, `cpi_indices`).
+class SupabaseRemoteDataSource implements RemoteDataSource {
+  SupabaseRemoteDataSource(this._client);
+
+  final SupabaseClient _client;
+
+  static String _formatDateOnly(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  @override
+  Future<List<Expense>> fetchExpenses() async {
+    final rows = await _client
+        .from('expenses')
+        .select(
+          'id, date, description, amount, currency, category, installment, created_at',
+        )
+        .order('date', ascending: false);
+    return [
+      for (final row in rows)
+        Expense.fromJson(Map<String, dynamic>.from(row)).copyWith(
+          isSynced: true,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> upsertExpense(Expense expense) async {
+    await _client.from('expenses').upsert({
+      'id': expense.id,
+      'date': _formatDateOnly(expense.date),
+      'description': expense.description,
+      'amount': expense.amount,
+      'currency': expense.currency,
+      'category': expense.category,
+      'installment': expense.installment,
+      'created_at': expense.createdAt.toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteExpense(String id) async {
+    await _client.from('expenses').delete().eq('id', id);
+  }
+
+  @override
+  Future<List<Subscription>> fetchSubscriptions() async {
+    final rows = await _client
+        .from('subscriptions')
+        .select(
+          'id, name, category, price, currency, billing_cycle, renewal_date, status, payment_method, auto_renew, url, notes, created_at, updated_at',
+        )
+        .order('renewal_date', ascending: true);
+    return [
+      for (final row in rows)
+        Subscription.fromJson(Map<String, dynamic>.from(row)).copyWith(
+          isSynced: true,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> upsertSubscription(Subscription subscription) async {
+    await _client.from('subscriptions').upsert({
+      'id': subscription.id,
+      'name': subscription.name,
+      'category': subscription.category,
+      'price': subscription.price,
+      'currency': subscription.currency,
+      'billing_cycle': subscription.billingCycle.dbValue,
+      'renewal_date': _formatDateOnly(subscription.renewalDate),
+      'status': subscription.status.dbValue,
+      'payment_method': subscription.paymentMethod,
+      'auto_renew': subscription.autoRenew,
+      'url': subscription.url,
+      'notes': subscription.notes,
+      'created_at': subscription.createdAt.toUtc().toIso8601String(),
+      'updated_at': subscription.updatedAt.toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteSubscription(String id) async {
+    await _client.from('subscriptions').delete().eq('id', id);
+  }
+
+  @override
+  Future<List<Budget>> fetchBudgets() async {
+    final rows = await _client
+        .from('budgets')
+        .select(
+          'id, name, budget_type, amount_limit, currency, period_type, start_date, end_date, category_filter_mode, categories, color_hex, created_at, updated_at, deleted_at',
+        )
+        .order('created_at', ascending: true);
+    return [
+      for (final row in rows)
+        Budget.fromJson(Map<String, dynamic>.from(row)).copyWith(
+          isSynced: true,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> upsertBudget(Budget budget) async {
+    await _client.from('budgets').upsert(budget.toRemoteJson());
+  }
+
+  @override
+  Future<List<CpiIndex>> fetchCpiIndices() async {
+    final rows = await _client
+        .from('cpi_indices')
+        .select('period, index_value')
+        .order('period', ascending: true);
+    return [
+      for (final row in rows) CpiIndex.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+}

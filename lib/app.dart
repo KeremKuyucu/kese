@@ -1,0 +1,67 @@
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_provider.dart';
+import 'data/sync/sync_service.dart';
+import 'features/auth/auth_providers.dart';
+
+class FinanceTrackerApp extends ConsumerStatefulWidget {
+  const FinanceTrackerApp({super.key});
+
+  @override
+  ConsumerState<FinanceTrackerApp> createState() => _FinanceTrackerAppState();
+}
+
+class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
+  String? _lastSyncedUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final user = ref.read(currentUserProvider);
+      if (user != null) {
+        _lastSyncedUserId = user.id;
+        ref.read(syncControllerProvider.notifier).syncSilently();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authUserStreamProvider, (previous, next) {
+      final user = next.value;
+      if (user != null && user.id != _lastSyncedUserId) {
+        _lastSyncedUserId = user.id;
+        ref.read(syncControllerProvider.notifier).syncSilently();
+      } else if (user == null) {
+        _lastSyncedUserId = null;
+      }
+    });
+
+    final router = ref.watch(goRouterProvider);
+    final themeState = ref.watch(appThemeProvider);
+
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final lightScheme = themeState.useDynamicColor ? lightDynamic : null;
+        final darkScheme = themeState.useDynamicColor ? darkDynamic : null;
+
+        return MaterialApp.router(
+          title: 'Kese',
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('tr', 'TR'),
+          supportedLocales: const [Locale('tr', 'TR')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          themeMode: themeState.mode,
+          theme: AppTheme.light(dynamicScheme: lightScheme),
+          darkTheme: AppTheme.dark(dynamicScheme: darkScheme),
+          routerConfig: router,
+        );
+      },
+    );
+  }
+}

@@ -1,4 +1,4 @@
-package dev.kuyucu.flutter_finance_tracker
+package dev.kuyucu.kese
 
 import io.flutter.embedding.android.FlutterActivity
 

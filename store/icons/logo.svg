@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#181C30"/>
+      <stop offset="100%" stop-color="#0D0F1A"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="wallet" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#A5B4FC"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- Peeking emerald card -->
+  <g transform="translate(512 415) rotate(-7)">
+    <rect x="-190" y="-90" width="380" height="200" rx="44" fill="url(#card)"/>
+  </g>
+  <!-- Main rounded wallet-pouch body -->
+  <rect x="262" y="384" width="500" height="340" rx="68" fill="url(#wallet)"/>
+  <!-- Subtle top stitch highlight -->
+  <line x1="318" y1="434" x2="650" y2="434" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="8" stroke-linecap="round"/>
+  <!-- Clasp flap -->
+  <rect x="584" y="494" width="202" height="120" rx="56" fill="#181C30"/>
+  <!-- Gold coin dot -->
+  <circle cx="646" cy="554" r="30" fill="url(#gold)"/>
+</svg>

@@ -1,0 +1,143 @@
+import 'package:flutter/foundation.dart';
+
+/// Immutable expense domain model matching `public.expenses` plus offline-first
+/// sync metadata (`updatedAt`, `deletedAt`, `isSynced`).
+@immutable
+class Expense {
+  const Expense({
+    required this.id,
+    required this.date,
+    required this.description,
+    required this.amount,
+    this.currency = 'TRY',
+    required this.category,
+    this.installment,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    this.isSynced = false,
+  });
+
+  final String id;
+  final DateTime date;
+  final String description;
+  final double amount;
+  final String currency;
+  final String category;
+
+  /// Optional installment badge such as `'2/6'`.
+  final String? installment;
+
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final bool isSynced;
+
+  bool get isDeleted => deletedAt != null;
+
+  Expense copyWith({
+    String? id,
+    DateTime? date,
+    String? description,
+    double? amount,
+    String? currency,
+    String? category,
+    String? installment,
+    bool clearInstallment = false,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
+    bool? isSynced,
+  }) {
+    return Expense(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      description: description ?? this.description,
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      category: category ?? this.category,
+      installment: clearInstallment ? null : (installment ?? this.installment),
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
+      isSynced: isSynced ?? this.isSynced,
+    );
+  }
+
+  factory Expense.fromJson(Map<String, dynamic> json) {
+    final createdAt = DateTime.parse(json['created_at'] as String);
+    final rawAmount = json['amount'];
+    final amount = rawAmount is num
+        ? rawAmount.toDouble()
+        : double.parse(rawAmount.toString());
+    return Expense(
+      id: json['id'] as String,
+      date: DateTime.parse(json['date'] as String),
+      description: json['description'] as String,
+      amount: amount,
+      currency: (json['currency'] as String?) ?? 'TRY',
+      category: json['category'] as String,
+      installment: json['installment'] as String?,
+      createdAt: createdAt,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'] as String)
+          : createdAt,
+      deletedAt: json['deleted_at'] != null
+          ? DateTime.parse(json['deleted_at'] as String)
+          : null,
+      isSynced: (json['is_synced'] as bool?) ?? false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return {
+      'id': id,
+      'date': '$year-$month-$day',
+      'description': description,
+      'amount': amount,
+      'currency': currency,
+      'category': category,
+      'installment': installment,
+      'created_at': createdAt.toUtc().toIso8601String(),
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+      'deleted_at': deletedAt?.toUtc().toIso8601String(),
+      'is_synced': isSynced,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is Expense &&
+            other.id == id &&
+            other.date == date &&
+            other.description == description &&
+            other.amount == amount &&
+            other.currency == currency &&
+            other.category == category &&
+            other.installment == installment &&
+            other.createdAt == createdAt &&
+            other.updatedAt == updatedAt &&
+            other.deletedAt == deletedAt &&
+            other.isSynced == isSynced);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    date,
+    description,
+    amount,
+    currency,
+    category,
+    installment,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  );
+}

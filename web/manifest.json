@@ -1,11 +1,11 @@
 {
-    "name": "flutter_finance_tracker",
-    "short_name": "flutter_finance_tracker",
+    "name": "Kese: Harcama & Bütçe",
+    "short_name": "Kese",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#141728",
+    "theme_color": "#141728",
+    "description": "Kese: Harcama, abonelik ve bütçe takip uygulaması.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

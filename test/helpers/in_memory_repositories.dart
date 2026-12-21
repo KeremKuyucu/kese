@@ -1,0 +1,370 @@
+import 'dart:async';
+
+import 'package:flutter_finance_tracker/domain/models/budget.dart';
+import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
+import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
+
+/// Reactive in-memory implementation of [ExpenseRepository] for tests.
+class InMemoryExpenseRepository implements ExpenseRepository {
+  InMemoryExpenseRepository({
+    required List<Expense> initialExpenses,
+    DateTime Function()? clock,
+  }) : _items = List<Expense>.from(initialExpenses),
+       _clock = clock ?? DateTime.now;
+
+  final List<Expense> _items;
+  final DateTime Function() _clock;
+  final StreamController<List<Expense>> _controller =
+      StreamController<List<Expense>>.broadcast();
+
+  List<Expense> _activeSnapshot() {
+    final active = _items.where((expense) => !expense.isDeleted).toList()
+      ..sort((a, b) {
+        final byDate = b.date.compareTo(a.date);
+        if (byDate != 0) {
+          return byDate;
+        }
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    return List<Expense>.unmodifiable(active);
+  }
+
+  void _emit() {
+    if (!_controller.isClosed) {
+      _controller.add(_activeSnapshot());
+    }
+  }
+
+  @override
+  Stream<List<Expense>> watchExpenses() {
+    return Stream<List<Expense>>.multi((multi) {
+      multi.add(_activeSnapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onError: multi.addError,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Expense>> getExpenses() async => _activeSnapshot();
+
+  @override
+  Future<Expense?> getExpenseById(String id) async {
+    for (final expense in _items) {
+      if (expense.id == id && !expense.isDeleted) {
+        return expense;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> addExpense(Expense expense) async {
+    final now = _clock();
+    final created = expense.copyWith(
+      createdAt: expense.createdAt,
+      updatedAt: now,
+      clearDeletedAt: true,
+      isSynced: false,
+    );
+    final existingIndex = _items.indexWhere((item) => item.id == expense.id);
+    if (existingIndex == -1) {
+      _items.add(created);
+    } else {
+      _items[existingIndex] = created;
+    }
+    _emit();
+  }
+
+  @override
+  Future<void> updateExpense(Expense expense) async {
+    final index = _items.indexWhere((item) => item.id == expense.id);
+    if (index == -1) {
+      return;
+    }
+    _items[index] = expense.copyWith(updatedAt: _clock(), isSynced: false);
+    _emit();
+  }
+
+  @override
+  Future<void> softDeleteExpense(String id) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final now = _clock();
+    _items[index] = _items[index].copyWith(
+      deletedAt: now,
+      updatedAt: now,
+      isSynced: false,
+    );
+    _emit();
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+/// Reactive in-memory implementation of [SubscriptionRepository] for tests.
+class InMemorySubscriptionRepository implements SubscriptionRepository {
+  InMemorySubscriptionRepository({
+    required List<Subscription> initialSubscriptions,
+    DateTime Function()? clock,
+  }) : _items = List<Subscription>.from(initialSubscriptions),
+       _clock = clock ?? DateTime.now;
+
+  final List<Subscription> _items;
+  final DateTime Function() _clock;
+  final StreamController<List<Subscription>> _controller =
+      StreamController<List<Subscription>>.broadcast();
+
+  List<Subscription> _activeSnapshot() {
+    final active = _items.where((sub) => !sub.isDeleted).toList()
+      ..sort((a, b) => a.renewalDate.compareTo(b.renewalDate));
+    return List<Subscription>.unmodifiable(active);
+  }
+
+  void _emit() {
+    if (!_controller.isClosed) {
+      _controller.add(_activeSnapshot());
+    }
+  }
+
+  @override
+  Stream<List<Subscription>> watchSubscriptions() {
+    return Stream<List<Subscription>>.multi((multi) {
+      multi.add(_activeSnapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onError: multi.addError,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Subscription>> getSubscriptions() async => _activeSnapshot();
+
+  @override
+  Future<Subscription?> getSubscriptionById(String id) async {
+    for (final sub in _items) {
+      if (sub.id == id && !sub.isDeleted) {
+        return sub;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> addSubscription(Subscription subscription) async {
+    final now = _clock();
+    _items.add(
+      subscription.copyWith(
+        updatedAt: now,
+        clearDeletedAt: true,
+        isSynced: false,
+      ),
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> updateSubscription(Subscription subscription) async {
+    final index = _items.indexWhere((item) => item.id == subscription.id);
+    if (index == -1) {
+      return;
+    }
+    _items[index] = subscription.copyWith(updatedAt: _clock(), isSynced: false);
+    _emit();
+  }
+
+  @override
+  Future<void> markAsPaid(String id) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final current = _items[index];
+    final nextDate = current.nextRenewalDate();
+    _items[index] = current.copyWith(
+      renewalDate: nextDate,
+      updatedAt: _clock(),
+      isSynced: false,
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> reactivateSubscription(String id) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final current = _items[index];
+    final now = _clock();
+    final today = DateTime(now.year, now.month, now.day);
+    var renewal = DateTime(
+      current.renewalDate.year,
+      current.renewalDate.month,
+      current.renewalDate.day,
+    );
+    while (renewal.isBefore(today)) {
+      renewal = current.nextRenewalDate(fromDate: renewal);
+    }
+
+    _items[index] = current.copyWith(
+      status: SubscriptionStatus.active,
+      renewalDate: renewal,
+      autoRenew: true,
+      updatedAt: now,
+      isSynced: false,
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> softDeleteSubscription(String id) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final now = _clock();
+    _items[index] = _items[index].copyWith(
+      deletedAt: now,
+      updatedAt: now,
+      isSynced: false,
+    );
+    _emit();
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+/// Reactive in-memory implementation of [BudgetRepository] for tests.
+class InMemoryBudgetRepository implements BudgetRepository {
+  InMemoryBudgetRepository({
+    required List<Budget> initialBudgets,
+    DateTime Function()? clock,
+  }) : _items = List<Budget>.from(initialBudgets),
+       _clock = clock ?? DateTime.now;
+
+  final List<Budget> _items;
+  final DateTime Function() _clock;
+  final StreamController<List<Budget>> _controller =
+      StreamController<List<Budget>>.broadcast();
+
+  List<Budget> _activeSnapshot() {
+    final active = _items.where((budget) => !budget.isDeleted).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return List<Budget>.unmodifiable(active);
+  }
+
+  void _emit() {
+    if (!_controller.isClosed) {
+      _controller.add(_activeSnapshot());
+    }
+  }
+
+  @override
+  Stream<List<Budget>> watchBudgets() {
+    return Stream<List<Budget>>.multi((multi) {
+      multi.add(_activeSnapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onError: multi.addError,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Budget>> getBudgets() async => _activeSnapshot();
+
+  @override
+  Future<void> addBudget(Budget budget) async {
+    final now = _clock();
+    _items.add(
+      budget.copyWith(updatedAt: now, clearDeletedAt: true, isSynced: false),
+    );
+    _emit();
+  }
+
+  @override
+  Future<void> updateBudget(Budget budget) async {
+    final index = _items.indexWhere((item) => item.id == budget.id);
+    if (index == -1) {
+      return;
+    }
+    _items[index] = budget.copyWith(updatedAt: _clock(), isSynced: false);
+    _emit();
+  }
+
+  @override
+  Future<void> softDeleteBudget(String id) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) {
+      return;
+    }
+    final now = _clock();
+    _items[index] = _items[index].copyWith(
+      deletedAt: now,
+      updatedAt: now,
+      isSynced: false,
+    );
+    _emit();
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+/// Reactive in-memory implementation of [CpiRepository] for tests.
+class InMemoryCpiRepository implements CpiRepository {
+  InMemoryCpiRepository({required List<CpiIndex> initialIndices})
+    : _items = List<CpiIndex>.from(initialIndices)
+        ..sort((a, b) => a.period.compareTo(b.period));
+
+  final List<CpiIndex> _items;
+  final StreamController<List<CpiIndex>> _controller =
+      StreamController<List<CpiIndex>>.broadcast();
+
+  List<CpiIndex> _snapshot() => List<CpiIndex>.unmodifiable(_items);
+
+  @override
+  Stream<List<CpiIndex>> watchCpiIndices() {
+    return Stream<List<CpiIndex>>.multi((multi) {
+      multi.add(_snapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onError: multi.addError,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<CpiIndex>> getCpiIndices() async => _snapshot();
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
