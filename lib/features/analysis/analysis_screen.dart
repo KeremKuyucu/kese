@@ -327,9 +327,8 @@ class _MonthsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(fontFeatures: AppTheme.tabularFigures);
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(fontFeatures: AppTheme.tabularFigures);
     final header = style?.copyWith(fontWeight: FontWeight.w700);
 
     Widget cell(String text, TextStyle? style, {bool end = true}) => Padding(
@@ -395,9 +394,8 @@ class _MonthHeader extends StatelessWidget {
         Expanded(
           child: Text(
             AppFormatters.monthYear(month),
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
         IconButton(
@@ -624,61 +622,144 @@ class _CategoriesCard extends StatelessWidget {
                 ),
               ),
             for (final item in categories)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          item.category.icon,
-                          size: 18,
-                          color: semantic.mutedText,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            item.category.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppFormatters.wholeCurrency(item.amount),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: item.amount / categories.first.amount,
-                        minHeight: 8,
-                        color: theme.colorScheme.primary,
-                        backgroundColor: semantic.subtleSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      [
-                        '%${(item.amount / total * 100).round()}',
-                        if (showChange)
-                          _signed(item.amount - item.previousAmount),
-                      ].join(' • '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: semantic.mutedText,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                  ],
-                ),
+              _CategoryRow(
+                item: item,
+                total: total,
+                largest: categories.first.amount,
+                showChange: showChange,
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One category; tapping it shows how it splits into groups.
+class _CategoryRow extends StatefulWidget {
+  const _CategoryRow({
+    required this.item,
+    required this.total,
+    required this.largest,
+    required this.showChange,
+  });
+
+  final CategoryTotal item;
+  final double total;
+  final double largest;
+  final bool showChange;
+
+  @override
+  State<_CategoryRow> createState() => _CategoryRowState();
+}
+
+class _CategoryRowState extends State<_CategoryRow> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    final item = widget.item;
+    final canExpand = item.groups.any((group) => group.$1 != null);
+
+    return InkWell(
+      onTap: canExpand
+          ? () {
+              AppHaptics.selection();
+              setState(() => _expanded = !_expanded);
+            }
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(item.category.icon, size: 18, color: semantic.mutedText),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    item.category.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  AppFormatters.wholeCurrency(item.amount),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+                if (canExpand) ...[
+                  const SizedBox(width: 2),
+                  Icon(
+                    _expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 20,
+                    color: semantic.mutedText,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: item.amount / widget.largest,
+                minHeight: 8,
+                color: theme.colorScheme.primary,
+                backgroundColor: semantic.subtleSurface,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              [
+                '%${(item.amount / widget.total * 100).round()}',
+                if (widget.showChange)
+                  _signed(item.amount - item.previousAmount),
+              ].join(' • '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: semantic.mutedText,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+            if (_expanded)
+              for (final (name, amount) in item.groups)
+                Padding(
+                  padding: const EdgeInsets.only(left: 26, top: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name ?? 'Grupsuz',
+                          style: theme.textTheme.bodySmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '%${(amount / item.amount * 100).round()}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: semantic.mutedText,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        AppFormatters.wholeCurrency(amount),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
           ],
         ),
       ),

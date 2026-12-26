@@ -30,10 +30,6 @@ class FakeAuthService implements AuthService {
   AuthUser? get currentUser => _currentUser;
 
   @override
-  String? get currentAccessToken =>
-      _currentUser == null ? null : 'fake-jwt-token';
-
-  @override
   Stream<AuthUser?> watchAuthUser() {
     return Stream<AuthUser?>.multi((multi) {
       multi.add(_currentUser);

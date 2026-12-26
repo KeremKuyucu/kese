@@ -2,13 +2,16 @@ import 'dart:typed_data';
 
 import 'package:flutter_finance_tracker/app.dart';
 import 'package:flutter_finance_tracker/core/theme/app_theme.dart';
+import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
 import 'package:flutter_finance_tracker/features/merchants/widgets/merchant_logo_avatar.dart';
 import 'package:flutter_finance_tracker/features/subscriptions/widgets/subscription_card.dart';
 import 'package:flutter_finance_tracker/features/subscriptions/widgets/subscription_form_sheet.dart';
-import 'package:flutter_finance_tracker/features/transactions/statement_extract_providers.dart';
-import 'package:flutter_finance_tracker/features/transactions/statement_extract_service.dart';
+import 'package:flutter_finance_tracker/features/transactions/statement_draft.dart';
+import 'package:flutter_finance_tracker/features/transactions/statement_file_picker.dart';
+import 'package:flutter_finance_tracker/features/transactions/statement_reader/local_statement_reader.dart';
 import 'package:flutter_finance_tracker/features/transactions/widgets/expense_form_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,18 +28,17 @@ class _FakeFilePicker implements StatementFilePicker {
   Future<PickedStatementFile?> pickStatementFile() async => file;
 }
 
-class _FakeExtractService implements StatementExtractService {
-  _FakeExtractService(this.response);
-  final StatementExtractResponse response;
+class _FakeReader implements LocalStatementReader {
+  _FakeReader(this.result);
+
+  final StatementReadResult result;
 
   @override
-  Future<StatementExtractResponse> extract({
-    required Uint8List bytes,
-    required String fileName,
-    required String mimeType,
-    String? customRedactTerms,
-    int redactedRegionsCount = 0,
-  }) async => response;
+  Future<StatementReadResult> read(
+    PickedStatementFile file, {
+    required List<Expense> expenses,
+    required List<Income> incomes,
+  }) async => result;
 }
 
 void main() {
@@ -59,7 +61,7 @@ void main() {
               children: [
                 MerchantLogoAvatar(
                   description: 'Ahmet Usta Kasap',
-                  category: 'Pazar / Market',
+                  category: 'Market',
                 ),
                 MerchantLogoAvatar(
                   description: 'Eczane Vitamin & İlaç',
@@ -155,22 +157,22 @@ void main() {
               PickedStatementFile(
                 bytes: Uint8List.fromList([1, 2, 3, 4]),
                 fileName: 'ekstre.pdf',
-                mimeType: 'application/pdf',
               ),
             ),
           ),
-          statementExtractServiceProvider.overrideWithValue(
-            _FakeExtractService(
-              StatementExtractResponse(
-                period: '2026-12',
-                expenses: [
-                  ExtractedExpenseDraft(
+          localStatementReaderProvider.overrideWithValue(
+            _FakeReader(
+              StatementReadResult(
+                period: 'Aralık 2026',
+                bankName: 'İş Bankası',
+                entryCount: 1,
+                drafts: [
+                  StatementDraft(
                     date: refDate,
-                    description: 'POS*TRENDYOL.COM ISTANBUL',
+                    description: 'Trendyol',
+                    bankDescription: 'TRENDYOL.COM ISTANBUL 4016',
                     amount: 550.0,
                     category: 'Alışveriş',
-                    merchantName: 'Trendyol',
-                    merchantDomain: 'trendyol.com',
                   ),
                 ],
               ),
@@ -190,11 +192,9 @@ void main() {
 
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ekstre Yükle & Ayrıştır'));
+      await tester.tap(find.text('Ekstre Yükle'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Dosya seçmek için dokunun'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ekstreyi Ayrıştır'));
       await tester.pumpAndSettle();
 
       expect(find.byType(MerchantLogoAvatar), findsWidgets);

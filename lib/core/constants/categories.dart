@@ -8,12 +8,16 @@ class CategoryMeta {
     required this.label,
     required this.icon,
     required this.color,
+    this.groups = const [],
   });
 
   final String key;
   final String label;
   final IconData icon;
   final Color color;
+
+  /// Names of the narrower groups inside this category.
+  final List<String> groups;
 }
 
 /// Standard expense categories aligned with Turkish finance tracking.
@@ -24,12 +28,14 @@ abstract final class ExpenseCategories {
       label: 'Yeme-İçme',
       icon: Icons.restaurant_rounded,
       color: Color(0xFFFF8A65),
+      groups: ['Restoran', 'Kafe', 'Fırın & Pastane', 'Paket Sipariş'],
     ),
     CategoryMeta(
-      key: 'Pazar / Market',
+      key: 'Market',
       label: 'Pazar / Market',
       icon: Icons.shopping_basket_rounded,
       color: Color(0xFF2E7D32),
+      groups: ['Süpermarket', 'Bakkal', 'Manav & Kasap', 'Kuruyemiş'],
     ),
     CategoryMeta(
       key: 'Giyim',
@@ -42,6 +48,7 @@ abstract final class ExpenseCategories {
       label: 'Ulaşım',
       icon: Icons.directions_transit_rounded,
       color: Color(0xFFC0CA33),
+      groups: ['Toplu Taşıma', 'Taksi', 'Akaryakıt'],
     ),
     CategoryMeta(
       key: 'Alışveriş',
@@ -50,10 +57,11 @@ abstract final class ExpenseCategories {
       color: Color(0xFFC2185B),
     ),
     CategoryMeta(
-      key: 'Faturalar',
+      key: 'Fatura',
       label: 'Faturalar',
       icon: Icons.receipt_long_rounded,
       color: Color(0xFFEF6C00),
+      groups: ['İnternet', 'Telefon', 'Elektrik, Su, Gaz'],
     ),
     CategoryMeta(
       key: 'Ev & Kira',
@@ -66,6 +74,7 @@ abstract final class ExpenseCategories {
       label: 'Sağlık',
       icon: Icons.medical_services_rounded,
       color: Color(0xFFE53935),
+      groups: ['Eczane', 'Hastane'],
     ),
     CategoryMeta(
       key: 'Kişisel Bakım',
@@ -78,6 +87,7 @@ abstract final class ExpenseCategories {
       label: 'Eğlence',
       icon: Icons.movie_rounded,
       color: Color(0xFF8E24AA),
+      groups: ['Müzik', 'Oyun', 'Film & Video'],
     ),
     CategoryMeta(
       key: 'Spor',
@@ -90,6 +100,7 @@ abstract final class ExpenseCategories {
       label: 'Teknoloji',
       icon: Icons.devices_rounded,
       color: Color(0xFF00ACC1),
+      groups: ['Yapay Zeka', 'Yazılım & Bulut', 'Elektronik'],
     ),
     CategoryMeta(
       key: 'Seyahat',
@@ -102,6 +113,20 @@ abstract final class ExpenseCategories {
       label: 'Eğitim',
       icon: Icons.school_rounded,
       color: Color(0xFF3949AB),
+      groups: ['Sınav & Harç', 'Kırtasiye & Kitap', 'Kurs'],
+    ),
+    CategoryMeta(
+      key: 'Finans',
+      label: 'Finans',
+      icon: Icons.account_balance_outlined,
+      color: Color(0xFF8D9EFF),
+      groups: [
+        'Kişiye Transfer',
+        'Hesaba Yükleme',
+        'Yatırım',
+        'Nakit Çekim',
+        'Ücret & Vergi',
+      ],
     ),
     CategoryMeta(
       key: 'Diğer',
@@ -142,7 +167,7 @@ abstract final class ExpenseCategories {
         normalized.contains('pazar') ||
         normalized.contains('bakkal') ||
         normalized.contains('süpermarket')) {
-      return _byKey['pazar / market']!;
+      return _byKey['market']!;
     }
     if (normalized.contains('yemek') ||
         normalized.contains('yeme') ||
@@ -167,7 +192,7 @@ abstract final class ExpenseCategories {
         normalized.contains('internet') ||
         normalized.contains('telefon') ||
         normalized.contains('abonelik')) {
-      return _byKey['faturalar']!;
+      return _byKey['fatura']!;
     }
     if (normalized.contains('kira') ||
         normalized.contains('ev') ||

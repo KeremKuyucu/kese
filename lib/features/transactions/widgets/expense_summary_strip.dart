@@ -144,7 +144,7 @@ class ExpenseSummaryStrip extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      data.topCategory ?? 'Yok',
+                      topMeta?.label ?? 'Yok',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(

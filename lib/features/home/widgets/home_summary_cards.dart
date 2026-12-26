@@ -162,7 +162,7 @@ class HomeSummaryCards extends StatelessWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          stats.topCategory ?? 'Veri yok',
+                          topCategoryMeta?.label ?? 'Veri yok',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(

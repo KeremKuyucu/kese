@@ -1,4 +1,4 @@
-/// Supabase project & statement-extraction API configuration.
+/// Supabase project configuration.
 abstract final class SupabaseConfig {
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
@@ -10,9 +10,4 @@ abstract final class SupabaseConfig {
   );
   static const String redirectUri =
       'dev.kuyucu.kese://login-callback';
-  static const String extractApiUrl = String.fromEnvironment(
-    'EXTRACT_API_URL',
-    defaultValue: 'https://kuyucu.dev/api/admin/expenses/extract',
-  );
-  static const int maxExtractFileSizeBytes = 20 * 1024 * 1024;
 }

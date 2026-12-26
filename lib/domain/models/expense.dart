@@ -11,6 +11,8 @@ class Expense {
     required this.amount,
     this.currency = 'TRY',
     required this.category,
+    this.subcategory,
+    this.bankDescription,
     this.installment,
     this.subscriptionId,
     required this.createdAt,
@@ -25,6 +27,13 @@ class Expense {
   final double amount;
   final String currency;
   final String category;
+
+  /// Narrower group inside [category]. `null` lets the app derive it from the
+  /// name, an empty string means the user wants none.
+  final String? subcategory;
+
+  /// What the bank wrote on the statement; [description] is what is shown.
+  final String? bankDescription;
 
   /// Optional installment badge such as `'2/6'`.
   final String? installment;
@@ -46,6 +55,9 @@ class Expense {
     double? amount,
     String? currency,
     String? category,
+    String? subcategory,
+    bool clearSubcategory = false,
+    String? bankDescription,
     String? installment,
     bool clearInstallment = false,
     String? subscriptionId,
@@ -63,6 +75,8 @@ class Expense {
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
       category: category ?? this.category,
+      subcategory: clearSubcategory ? null : (subcategory ?? this.subcategory),
+      bankDescription: bankDescription ?? this.bankDescription,
       installment: clearInstallment ? null : (installment ?? this.installment),
       subscriptionId: clearSubscriptionId
           ? null
@@ -87,6 +101,8 @@ class Expense {
       amount: amount,
       currency: (json['currency'] as String?) ?? 'TRY',
       category: json['category'] as String,
+      subcategory: json['subcategory'] as String?,
+      bankDescription: json['bank_description'] as String?,
       installment: json['installment'] as String?,
       subscriptionId: json['subscription_id'] as String?,
       createdAt: createdAt,
@@ -111,6 +127,8 @@ class Expense {
       'amount': amount,
       'currency': currency,
       'category': category,
+      'subcategory': subcategory,
+      'bank_description': bankDescription,
       'installment': installment,
       'subscription_id': subscriptionId,
       'created_at': createdAt.toUtc().toIso8601String(),
@@ -130,6 +148,8 @@ class Expense {
             other.amount == amount &&
             other.currency == currency &&
             other.category == category &&
+            other.subcategory == subcategory &&
+            other.bankDescription == bankDescription &&
             other.installment == installment &&
             other.subscriptionId == subscriptionId &&
             other.createdAt == createdAt &&
@@ -146,6 +166,8 @@ class Expense {
     amount,
     currency,
     category,
+    subcategory,
+    bankDescription,
     installment,
     subscriptionId,
     createdAt,

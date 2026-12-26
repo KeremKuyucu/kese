@@ -36,8 +36,6 @@ class AuthUser {
 abstract class AuthService {
   AuthUser? get currentUser;
 
-  String? get currentAccessToken;
-
   Stream<AuthUser?> watchAuthUser();
 
   Future<void> signInWithGoogle();
@@ -69,9 +67,6 @@ class SupabaseAuthService implements AuthService {
 
   @override
   AuthUser? get currentUser => _mapUser(_client.auth.currentUser);
-
-  @override
-  String? get currentAccessToken => _client.auth.currentSession?.accessToken;
 
   @override
   Stream<AuthUser?> watchAuthUser() {

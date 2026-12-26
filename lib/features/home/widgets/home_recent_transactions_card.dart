@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/expense.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
+import '../../transactions/expense_labels.dart';
 
 /// Compact preview of the most recent expenses shown on the Home screen.
 class HomeRecentTransactionsCard extends StatelessWidget {
@@ -99,7 +100,7 @@ class _RecentExpenseRow extends StatelessWidget {
                 ),
               ),
               Text(
-                '${expense.category} • ${AppFormatters.shortDayMonth(expense.date)}',
+                '${expense.groupLabel} • ${AppFormatters.shortDayMonth(expense.date)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(

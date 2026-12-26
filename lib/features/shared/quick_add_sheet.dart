@@ -68,7 +68,7 @@ Future<void> showQuickAddSheet(
               const SizedBox(height: 10),
               _QuickAddTile(
                 icon: Icons.document_scanner_outlined,
-                title: 'Ekstre Yükle & Ayrıştır',
+                title: 'Ekstre Yükle',
                 subtitle: 'PDF, Excel veya görsel ekstreden toplu harcama al',
                 onTap: () {
                   AppHaptics.light();

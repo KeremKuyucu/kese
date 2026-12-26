@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
+import '../expense_labels.dart';
 import '../transactions_providers.dart';
 
 /// Single expense row inside a day-grouped card.
@@ -55,7 +56,7 @@ class ExpenseTile extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        expense.category,
+                        expense.groupLabel,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: semantic.mutedText,
                         ),

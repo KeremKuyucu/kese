@@ -108,6 +108,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         .setCategory(chosen == '__ALL__' ? null : chosen);
   }
 
+  static List<String> _groupsOf(String? category) =>
+      category == null ? const [] : ExpenseCategories.fromKey(category).groups;
+
   Future<void> _pickSort(ExpenseSort current) async {
     final chosen = await showModalBottomSheet<ExpenseSort>(
       context: context,
@@ -154,6 +157,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final filter = ref.watch(transactionsFilterProvider);
     final viewAsync = ref.watch(transactionsViewDataProvider);
     final notifier = ref.read(transactionsFilterProvider.notifier);
+    final groups = _groupsOf(filter.selectedCategory);
     final months = _buildMonths(now);
 
     return Scaffold(
@@ -374,7 +378,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     ActionChip(
                       avatar: const Icon(Icons.filter_list_rounded, size: 18),
                       label: Text(
-                        filter.selectedCategory ?? 'Tüm Kategoriler',
+                        filter.selectedCategory == null
+                            ? 'Tüm Kategoriler'
+                            : ExpenseCategories.fromKey(
+                                filter.selectedCategory!,
+                              ).label,
                       ),
                       onPressed: () => _pickCategory(filter.selectedCategory),
                     ),
@@ -400,6 +408,30 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
             ),
+            if (!filter.showIncomes && groups.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      for (final group in [null, ...groups])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(group ?? 'Tümü'),
+                            showCheckmark: false,
+                            selected: filter.selectedGroup == group,
+                            onSelected: (_) {
+                              AppHaptics.selection();
+                              notifier.setGroup(group);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
             if (filter.showIncomes)
               const SliverPadding(

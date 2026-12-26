@@ -14,8 +14,8 @@ Son 30 günlük kümülatif harcama eğrisini temiz ve yuvarlanmış eksenlerle 
 • İşlemler & Nominal / Reel (TÜFE) Dönüşümü
 Harcamalarını günlere göre gruplanmış temiz kartlarda incele, kategori ve tarih/tutar sıralamasıyla anında filtrele. Geçmiş aylardaki harcamalarını tek dokunuşla TÜFE endeksine göre güncel reel karşılığına çevir. Taksitli işlemleri (ör. 3/6) takip et; yanlışlıkla sildiğin kaydı "Geri Al" ile anında kurtar.
 
-• Gizlilik Odaklı AI Ekstre Yükle & Ayrıştır
-PDF, Excel (.xlsx) veya ekran görüntüsü ekstrelerinden toplu harcama içe aktar. Excel ve PDF içindeki kişisel bilgiler (IBAN, kart no, T.C. kimlik, telefon, e-posta, adres) yapay zekaya gönderilmeden önce sansürlenir. Görsellerde cihaz içi karartma editörü açılır ve EXIF meta verileri temizlenir. Olası mükerrer kayıtlar otomatik işaretlenir; yalnızca onayladıkların kaydedilir.
+• Cihazda Okunan Banka Ekstreleri
+İş Bankası, Enpara ve Papara hesap hareketlerini PDF veya Excel olarak seç, harcama ve gelirlerin otomatik kategorilensin. Dosyan telefonunda okunur, hiçbir yere gönderilmez. Daha önce kaydettiklerin işaretlenir; yalnızca onayladıkların kaydedilir.
 
 • Abonelik Takibi
 Aktif, duraklatılmış ve iptal edilmiş aboneliklerini aylık sabit maliyet ve yıllık tahmini yük özetleriyle yönet. Yaklaşan yenileme rozetlerini gör, tek dokunuşla "Ödendi" işaretleyerek sonraki yenileme tarihine ilerlet veya iptal edilmiş bir servisi yeniden aktifleştir.
@@ -49,8 +49,8 @@ Monitor your 30-day cumulative spending trend with clean rounded axes, total mon
 • Transactions & Nominal / Real (CPI) Toggle
 Browse day-grouped expenses with instant search, category filters, and sorting. Switch between nominal and CPI-adjusted real values with a single tap to compare past spending in today's purchasing power. Track installments (e.g., 3/6) and recover deleted records immediately with Undo.
 
-• Privacy-First AI Statement Import
-Import bulk expenses from PDF, Excel (.xlsx), or statement screenshots. Sensitive identifiers in PDFs and spreadsheets are redacted before AI analysis. Images open in an on-device blackout editor and are re-encoded with metadata stripped. Possible duplicates are flagged automatically before saving.
+• Bank Statements Read on Your Device
+Pick a PDF or Excel statement from İş Bankası, Enpara, or Papara and get categorized expenses and incomes. The file is read on your phone and never uploaded. Records you already have are flagged; only the ones you approve are saved.
 
 • Subscription Management
 Track active, paused, and cancelled subscriptions with accurate monthly fixed-cost and yearly projections. See upcoming renewal badges, advance cycles with one tap ("Mark Paid"), or reactivate cancelled services.

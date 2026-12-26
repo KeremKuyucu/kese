@@ -141,7 +141,7 @@ void main() {
       date: DateTime(2026, 12, 20),
       description: 'Market',
       amount: 320.50,
-      category: 'Pazar / Market',
+      category: 'Market',
       createdAt: now,
       updatedAt: now,
     );
@@ -268,7 +268,7 @@ void main() {
       periodType: BudgetPeriodType.yearly,
       startDate: DateTime(2026, 12, 1),
       categoryFilterMode: CategoryFilterMode.exclude,
-      categories: const ['Faturalar'],
+      categories: const ['Fatura'],
       createdAt: now,
       updatedAt: now,
     );
@@ -329,6 +329,8 @@ void main() {
         description: 'Spotify',
         amount: 60,
         category: 'Abonelik',
+        subcategory: 'Müzik',
+        bankDescription: 'SPOTIFY P1 4016',
         subscriptionId: 'sub-1',
         createdAt: now,
         updatedAt: now,
@@ -340,6 +342,9 @@ void main() {
     expect(await syncService.countPending(), 0);
     expect(remote.incomes['inc-1']?.amount, 50000);
     expect(remote.expenses['exp-linked']?.subscriptionId, 'sub-1');
+    final linked = await expenseRepo.getExpenseById('exp-linked');
+    expect(linked?.subcategory, 'Müzik');
+    expect(linked?.bankDescription, 'SPOTIFY P1 4016');
     expect(
       (await expenseRepo.getExpenseById('exp-linked'))?.subscriptionId,
       'sub-1',
@@ -383,7 +388,7 @@ void main() {
         date: DateTime(2026, 12, 20),
         description: 'Market',
         amount: 320.5,
-        category: 'Pazar / Market',
+        category: 'Market',
         createdAt: now,
         updatedAt: now,
       ),
@@ -393,6 +398,11 @@ void main() {
     await old.customStatement(
       'ALTER TABLE expense_entries DROP COLUMN subscription_id',
     );
+    for (final column in ['bank_description', 'subcategory']) {
+      await old.customStatement(
+        'ALTER TABLE expense_entries DROP COLUMN $column',
+      );
+    }
     await old.customStatement('PRAGMA user_version = 3');
     await old.close();
 
@@ -426,6 +436,13 @@ void main() {
     await old.customStatement(
       'ALTER TABLE income_entries DROP COLUMN repeat_day',
     );
+    for (final column in [
+      'income_entries DROP COLUMN bank_description',
+      'expense_entries DROP COLUMN bank_description',
+      'expense_entries DROP COLUMN subcategory',
+    ]) {
+      await old.customStatement('ALTER TABLE $column');
+    }
     await old.customStatement('PRAGMA user_version = 4');
     await old.close();
 
@@ -435,6 +452,40 @@ void main() {
     expect((await repo.getIncomes()).single.amount, 4000);
     await repo.saveIncome(income.copyWith(repeatDay: 6));
     expect((await repo.getIncomes()).single.repeatDay, 6);
+  });
+
+  test('Upgrading a version 5 database keeps records', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final expense = Expense(
+      id: 'e',
+      date: DateTime(2026, 12, 6),
+      description: 'Market',
+      amount: 40,
+      category: 'Market',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftExpenseRepository(db: old).addExpense(expense);
+    for (final column in [
+      'income_entries DROP COLUMN bank_description',
+      'expense_entries DROP COLUMN bank_description',
+      'expense_entries DROP COLUMN subcategory',
+    ]) {
+      await old.customStatement('ALTER TABLE $column');
+    }
+    await old.customStatement('PRAGMA user_version = 5');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final repo = DriftExpenseRepository(db: upgraded);
+    expect((await repo.getExpenses()).single.amount, 40);
+    await repo.updateExpense(expense.copyWith(bankDescription: 'X 1517'));
+    expect((await repo.getExpenses()).single.bankDescription, 'X 1517');
+    expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
   test('Expense/Subscription/CpiIndex parse numeric strings from PostgREST', () {

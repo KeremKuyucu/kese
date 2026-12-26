@@ -120,7 +120,7 @@ void main() {
       final results = PopularBrands.search('mig');
       expect(results, isNotEmpty);
       expect(results.first.displayName, 'Migros');
-      expect(results.first.suggestedCategory, 'Pazar / Market');
+      expect(results.first.suggestedCategory, 'Market');
     });
   });
 }

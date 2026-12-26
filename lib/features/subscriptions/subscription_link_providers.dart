@@ -60,7 +60,7 @@ final subscriptionLinkSuggestionsProvider =
           continue;
         }
         final match = matcher.match(
-          description: expense.description,
+          description: expense.bankDescription ?? expense.description,
           amount: expense.amount,
           date: expense.date,
           currency: expense.currency,

@@ -20,7 +20,6 @@ class MerchantLogoAvatar extends ConsumerWidget {
     this.fallbackMeta,
     this.size = 42.0,
     this.borderRadius = 12.0,
-    this.merchantNameHint,
     this.domainHint,
     this.logoUrlHint,
   });
@@ -33,7 +32,6 @@ class MerchantLogoAvatar extends ConsumerWidget {
   final CategoryMeta? fallbackMeta;
   final double size;
   final double borderRadius;
-  final String? merchantNameHint;
   final String? domainHint;
   final String? logoUrlHint;
 
@@ -66,14 +64,12 @@ class MerchantLogoAvatar extends ConsumerWidget {
     if (primaryUrl == null) {
       final syncHit = service.resolveSync(
         description,
-        aiMerchantName: merchantNameHint,
-        aiDomainHint: domainHint,
+        domainHint: domainHint,
       );
       MerchantLogo? resolved = syncHit;
       if (resolved == null) {
         final key = MerchantLookupKey(
           description: description,
-          merchantNameHint: merchantNameHint,
           domainHint: domainHint,
         );
         resolved = ref.watch(merchantLogoProvider(key)).value;
@@ -123,11 +119,7 @@ class MerchantLogoAvatar extends ConsumerWidget {
 
   Widget _buildFallback(BuildContext context) {
     final meta = fallbackMeta ?? ExpenseCategories.fromKey(category);
-    final hintText = merchantNameHint?.trim();
-    final sourceText = (hintText != null && hintText.isNotEmpty)
-        ? hintText
-        : description;
-    final normalized = MerchantNormalizer.normalize(sourceText);
+    final normalized = MerchantNormalizer.normalize(description);
 
     if (!normalized.isGenericTerm && normalized.initials.isNotEmpty) {
       return Container(

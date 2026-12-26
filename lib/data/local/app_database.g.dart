@@ -70,6 +70,28 @@ class $ExpenseEntriesTable extends ExpenseEntries
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _subcategoryMeta = const VerificationMeta(
+    'subcategory',
+  );
+  @override
+  late final GeneratedColumn<String> subcategory = GeneratedColumn<String>(
+    'subcategory',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bankDescriptionMeta = const VerificationMeta(
+    'bankDescription',
+  );
+  @override
+  late final GeneratedColumn<String> bankDescription = GeneratedColumn<String>(
+    'bank_description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _installmentMeta = const VerificationMeta(
     'installment',
   );
@@ -148,6 +170,8 @@ class $ExpenseEntriesTable extends ExpenseEntries
     amount,
     currency,
     category,
+    subcategory,
+    bankDescription,
     installment,
     subscriptionId,
     createdAt,
@@ -212,6 +236,24 @@ class $ExpenseEntriesTable extends ExpenseEntries
       );
     } else if (isInserting) {
       context.missing(_categoryMeta);
+    }
+    if (data.containsKey('subcategory')) {
+      context.handle(
+        _subcategoryMeta,
+        subcategory.isAcceptableOrUnknown(
+          data['subcategory']!,
+          _subcategoryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('bank_description')) {
+      context.handle(
+        _bankDescriptionMeta,
+        bankDescription.isAcceptableOrUnknown(
+          data['bank_description']!,
+          _bankDescriptionMeta,
+        ),
+      );
     }
     if (data.containsKey('installment')) {
       context.handle(
@@ -292,6 +334,14 @@ class $ExpenseEntriesTable extends ExpenseEntries
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      subcategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subcategory'],
+      ),
+      bankDescription: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_description'],
+      ),
       installment: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}installment'],
@@ -332,6 +382,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
   final double amount;
   final String currency;
   final String category;
+  final String? subcategory;
+  final String? bankDescription;
   final String? installment;
   final String? subscriptionId;
   final DateTime createdAt;
@@ -345,6 +397,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     required this.amount,
     required this.currency,
     required this.category,
+    this.subcategory,
+    this.bankDescription,
     this.installment,
     this.subscriptionId,
     required this.createdAt,
@@ -361,6 +415,12 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     map['amount'] = Variable<double>(amount);
     map['currency'] = Variable<String>(currency);
     map['category'] = Variable<String>(category);
+    if (!nullToAbsent || subcategory != null) {
+      map['subcategory'] = Variable<String>(subcategory);
+    }
+    if (!nullToAbsent || bankDescription != null) {
+      map['bank_description'] = Variable<String>(bankDescription);
+    }
     if (!nullToAbsent || installment != null) {
       map['installment'] = Variable<String>(installment);
     }
@@ -384,6 +444,12 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       amount: Value(amount),
       currency: Value(currency),
       category: Value(category),
+      subcategory: subcategory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subcategory),
+      bankDescription: bankDescription == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bankDescription),
       installment: installment == null && nullToAbsent
           ? const Value.absent()
           : Value(installment),
@@ -411,6 +477,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       amount: serializer.fromJson<double>(json['amount']),
       currency: serializer.fromJson<String>(json['currency']),
       category: serializer.fromJson<String>(json['category']),
+      subcategory: serializer.fromJson<String?>(json['subcategory']),
+      bankDescription: serializer.fromJson<String?>(json['bankDescription']),
       installment: serializer.fromJson<String?>(json['installment']),
       subscriptionId: serializer.fromJson<String?>(json['subscriptionId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -429,6 +497,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       'amount': serializer.toJson<double>(amount),
       'currency': serializer.toJson<String>(currency),
       'category': serializer.toJson<String>(category),
+      'subcategory': serializer.toJson<String?>(subcategory),
+      'bankDescription': serializer.toJson<String?>(bankDescription),
       'installment': serializer.toJson<String?>(installment),
       'subscriptionId': serializer.toJson<String?>(subscriptionId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -445,6 +515,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     double? amount,
     String? currency,
     String? category,
+    Value<String?> subcategory = const Value.absent(),
+    Value<String?> bankDescription = const Value.absent(),
     Value<String?> installment = const Value.absent(),
     Value<String?> subscriptionId = const Value.absent(),
     DateTime? createdAt,
@@ -458,6 +530,10 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     amount: amount ?? this.amount,
     currency: currency ?? this.currency,
     category: category ?? this.category,
+    subcategory: subcategory.present ? subcategory.value : this.subcategory,
+    bankDescription: bankDescription.present
+        ? bankDescription.value
+        : this.bankDescription,
     installment: installment.present ? installment.value : this.installment,
     subscriptionId: subscriptionId.present
         ? subscriptionId.value
@@ -477,6 +553,12 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       amount: data.amount.present ? data.amount.value : this.amount,
       currency: data.currency.present ? data.currency.value : this.currency,
       category: data.category.present ? data.category.value : this.category,
+      subcategory: data.subcategory.present
+          ? data.subcategory.value
+          : this.subcategory,
+      bankDescription: data.bankDescription.present
+          ? data.bankDescription.value
+          : this.bankDescription,
       installment: data.installment.present
           ? data.installment.value
           : this.installment,
@@ -499,6 +581,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('subcategory: $subcategory, ')
+          ..write('bankDescription: $bankDescription, ')
           ..write('installment: $installment, ')
           ..write('subscriptionId: $subscriptionId, ')
           ..write('createdAt: $createdAt, ')
@@ -517,6 +601,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     amount,
     currency,
     category,
+    subcategory,
+    bankDescription,
     installment,
     subscriptionId,
     createdAt,
@@ -534,6 +620,8 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
           other.amount == this.amount &&
           other.currency == this.currency &&
           other.category == this.category &&
+          other.subcategory == this.subcategory &&
+          other.bankDescription == this.bankDescription &&
           other.installment == this.installment &&
           other.subscriptionId == this.subscriptionId &&
           other.createdAt == this.createdAt &&
@@ -549,6 +637,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
   final Value<double> amount;
   final Value<String> currency;
   final Value<String> category;
+  final Value<String?> subcategory;
+  final Value<String?> bankDescription;
   final Value<String?> installment;
   final Value<String?> subscriptionId;
   final Value<DateTime> createdAt;
@@ -563,6 +653,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     this.amount = const Value.absent(),
     this.currency = const Value.absent(),
     this.category = const Value.absent(),
+    this.subcategory = const Value.absent(),
+    this.bankDescription = const Value.absent(),
     this.installment = const Value.absent(),
     this.subscriptionId = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -578,6 +670,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     required double amount,
     this.currency = const Value.absent(),
     required String category,
+    this.subcategory = const Value.absent(),
+    this.bankDescription = const Value.absent(),
     this.installment = const Value.absent(),
     this.subscriptionId = const Value.absent(),
     required DateTime createdAt,
@@ -599,6 +693,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     Expression<double>? amount,
     Expression<String>? currency,
     Expression<String>? category,
+    Expression<String>? subcategory,
+    Expression<String>? bankDescription,
     Expression<String>? installment,
     Expression<String>? subscriptionId,
     Expression<DateTime>? createdAt,
@@ -614,6 +710,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
       if (amount != null) 'amount': amount,
       if (currency != null) 'currency': currency,
       if (category != null) 'category': category,
+      if (subcategory != null) 'subcategory': subcategory,
+      if (bankDescription != null) 'bank_description': bankDescription,
       if (installment != null) 'installment': installment,
       if (subscriptionId != null) 'subscription_id': subscriptionId,
       if (createdAt != null) 'created_at': createdAt,
@@ -631,6 +729,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     Value<double>? amount,
     Value<String>? currency,
     Value<String>? category,
+    Value<String?>? subcategory,
+    Value<String?>? bankDescription,
     Value<String?>? installment,
     Value<String?>? subscriptionId,
     Value<DateTime>? createdAt,
@@ -646,6 +746,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
       category: category ?? this.category,
+      subcategory: subcategory ?? this.subcategory,
+      bankDescription: bankDescription ?? this.bankDescription,
       installment: installment ?? this.installment,
       subscriptionId: subscriptionId ?? this.subscriptionId,
       createdAt: createdAt ?? this.createdAt,
@@ -676,6 +778,12 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     }
     if (category.present) {
       map['category'] = Variable<String>(category.value);
+    }
+    if (subcategory.present) {
+      map['subcategory'] = Variable<String>(subcategory.value);
+    }
+    if (bankDescription.present) {
+      map['bank_description'] = Variable<String>(bankDescription.value);
     }
     if (installment.present) {
       map['installment'] = Variable<String>(installment.value);
@@ -710,6 +818,8 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('subcategory: $subcategory, ')
+          ..write('bankDescription: $bankDescription, ')
           ..write('installment: $installment, ')
           ..write('subscriptionId: $subscriptionId, ')
           ..write('createdAt: $createdAt, ')
@@ -789,6 +899,17 @@ class $IncomeEntriesTable extends IncomeEntries
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _bankDescriptionMeta = const VerificationMeta(
+    'bankDescription',
+  );
+  @override
+  late final GeneratedColumn<String> bankDescription = GeneratedColumn<String>(
+    'bank_description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _repeatDayMeta = const VerificationMeta(
     'repeatDay',
   );
@@ -856,6 +977,7 @@ class $IncomeEntriesTable extends IncomeEntries
     amount,
     currency,
     category,
+    bankDescription,
     repeatDay,
     createdAt,
     updatedAt,
@@ -919,6 +1041,15 @@ class $IncomeEntriesTable extends IncomeEntries
       );
     } else if (isInserting) {
       context.missing(_categoryMeta);
+    }
+    if (data.containsKey('bank_description')) {
+      context.handle(
+        _bankDescriptionMeta,
+        bankDescription.isAcceptableOrUnknown(
+          data['bank_description']!,
+          _bankDescriptionMeta,
+        ),
+      );
     }
     if (data.containsKey('repeat_day')) {
       context.handle(
@@ -987,6 +1118,10 @@ class $IncomeEntriesTable extends IncomeEntries
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      bankDescription: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank_description'],
+      ),
       repeatDay: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}repeat_day'],
@@ -1023,6 +1158,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
   final double amount;
   final String currency;
   final String category;
+  final String? bankDescription;
   final int? repeatDay;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1035,6 +1171,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     required this.amount,
     required this.currency,
     required this.category,
+    this.bankDescription,
     this.repeatDay,
     required this.createdAt,
     required this.updatedAt,
@@ -1050,6 +1187,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     map['amount'] = Variable<double>(amount);
     map['currency'] = Variable<String>(currency);
     map['category'] = Variable<String>(category);
+    if (!nullToAbsent || bankDescription != null) {
+      map['bank_description'] = Variable<String>(bankDescription);
+    }
     if (!nullToAbsent || repeatDay != null) {
       map['repeat_day'] = Variable<int>(repeatDay);
     }
@@ -1070,6 +1210,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: Value(amount),
       currency: Value(currency),
       category: Value(category),
+      bankDescription: bankDescription == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bankDescription),
       repeatDay: repeatDay == null && nullToAbsent
           ? const Value.absent()
           : Value(repeatDay),
@@ -1094,6 +1237,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: serializer.fromJson<double>(json['amount']),
       currency: serializer.fromJson<String>(json['currency']),
       category: serializer.fromJson<String>(json['category']),
+      bankDescription: serializer.fromJson<String?>(json['bankDescription']),
       repeatDay: serializer.fromJson<int?>(json['repeatDay']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -1111,6 +1255,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       'amount': serializer.toJson<double>(amount),
       'currency': serializer.toJson<String>(currency),
       'category': serializer.toJson<String>(category),
+      'bankDescription': serializer.toJson<String?>(bankDescription),
       'repeatDay': serializer.toJson<int?>(repeatDay),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1126,6 +1271,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     double? amount,
     String? currency,
     String? category,
+    Value<String?> bankDescription = const Value.absent(),
     Value<int?> repeatDay = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1138,6 +1284,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     amount: amount ?? this.amount,
     currency: currency ?? this.currency,
     category: category ?? this.category,
+    bankDescription: bankDescription.present
+        ? bankDescription.value
+        : this.bankDescription,
     repeatDay: repeatDay.present ? repeatDay.value : this.repeatDay,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1154,6 +1303,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: data.amount.present ? data.amount.value : this.amount,
       currency: data.currency.present ? data.currency.value : this.currency,
       category: data.category.present ? data.category.value : this.category,
+      bankDescription: data.bankDescription.present
+          ? data.bankDescription.value
+          : this.bankDescription,
       repeatDay: data.repeatDay.present ? data.repeatDay.value : this.repeatDay,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1171,6 +1323,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('bankDescription: $bankDescription, ')
           ..write('repeatDay: $repeatDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1188,6 +1341,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     amount,
     currency,
     category,
+    bankDescription,
     repeatDay,
     createdAt,
     updatedAt,
@@ -1204,6 +1358,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           other.amount == this.amount &&
           other.currency == this.currency &&
           other.category == this.category &&
+          other.bankDescription == this.bankDescription &&
           other.repeatDay == this.repeatDay &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -1218,6 +1373,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
   final Value<double> amount;
   final Value<String> currency;
   final Value<String> category;
+  final Value<String?> bankDescription;
   final Value<int?> repeatDay;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -1231,6 +1387,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     this.amount = const Value.absent(),
     this.currency = const Value.absent(),
     this.category = const Value.absent(),
+    this.bankDescription = const Value.absent(),
     this.repeatDay = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1245,6 +1402,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     required double amount,
     this.currency = const Value.absent(),
     required String category,
+    this.bankDescription = const Value.absent(),
     this.repeatDay = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -1265,6 +1423,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Expression<double>? amount,
     Expression<String>? currency,
     Expression<String>? category,
+    Expression<String>? bankDescription,
     Expression<int>? repeatDay,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1279,6 +1438,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       if (amount != null) 'amount': amount,
       if (currency != null) 'currency': currency,
       if (category != null) 'category': category,
+      if (bankDescription != null) 'bank_description': bankDescription,
       if (repeatDay != null) 'repeat_day': repeatDay,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1295,6 +1455,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Value<double>? amount,
     Value<String>? currency,
     Value<String>? category,
+    Value<String?>? bankDescription,
     Value<int?>? repeatDay,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -1309,6 +1470,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
       category: category ?? this.category,
+      bankDescription: bankDescription ?? this.bankDescription,
       repeatDay: repeatDay ?? this.repeatDay,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1338,6 +1500,9 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     }
     if (category.present) {
       map['category'] = Variable<String>(category.value);
+    }
+    if (bankDescription.present) {
+      map['bank_description'] = Variable<String>(bankDescription.value);
     }
     if (repeatDay.present) {
       map['repeat_day'] = Variable<int>(repeatDay.value);
@@ -1369,6 +1534,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('bankDescription: $bankDescription, ')
           ..write('repeatDay: $repeatDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3926,6 +4092,8 @@ typedef $$ExpenseEntriesTableCreateCompanionBuilder =
       required double amount,
       Value<String> currency,
       required String category,
+      Value<String?> subcategory,
+      Value<String?> bankDescription,
       Value<String?> installment,
       Value<String?> subscriptionId,
       required DateTime createdAt,
@@ -3942,6 +4110,8 @@ typedef $$ExpenseEntriesTableUpdateCompanionBuilder =
       Value<double> amount,
       Value<String> currency,
       Value<String> category,
+      Value<String?> subcategory,
+      Value<String?> bankDescription,
       Value<String?> installment,
       Value<String?> subscriptionId,
       Value<DateTime> createdAt,
@@ -3987,6 +4157,16 @@ class $$ExpenseEntriesTableFilterComposer
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subcategory => $composableBuilder(
+    column: $table.subcategory,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4060,6 +4240,16 @@ class $$ExpenseEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get subcategory => $composableBuilder(
+    column: $table.subcategory,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get installment => $composableBuilder(
     column: $table.installment,
     builder: (column) => ColumnOrderings(column),
@@ -4119,6 +4309,16 @@ class $$ExpenseEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get subcategory => $composableBuilder(
+    column: $table.subcategory,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get installment => $composableBuilder(
     column: $table.installment,
@@ -4182,6 +4382,8 @@ class $$ExpenseEntriesTableTableManager
                 Value<double> amount = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<String?> subcategory = const Value.absent(),
+                Value<String?> bankDescription = const Value.absent(),
                 Value<String?> installment = const Value.absent(),
                 Value<String?> subscriptionId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -4196,6 +4398,8 @@ class $$ExpenseEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                subcategory: subcategory,
+                bankDescription: bankDescription,
                 installment: installment,
                 subscriptionId: subscriptionId,
                 createdAt: createdAt,
@@ -4212,6 +4416,8 @@ class $$ExpenseEntriesTableTableManager
                 required double amount,
                 Value<String> currency = const Value.absent(),
                 required String category,
+                Value<String?> subcategory = const Value.absent(),
+                Value<String?> bankDescription = const Value.absent(),
                 Value<String?> installment = const Value.absent(),
                 Value<String?> subscriptionId = const Value.absent(),
                 required DateTime createdAt,
@@ -4226,6 +4432,8 @@ class $$ExpenseEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                subcategory: subcategory,
+                bankDescription: bankDescription,
                 installment: installment,
                 subscriptionId: subscriptionId,
                 createdAt: createdAt,
@@ -4276,6 +4484,7 @@ typedef $$IncomeEntriesTableCreateCompanionBuilder =
       required double amount,
       Value<String> currency,
       required String category,
+      Value<String?> bankDescription,
       Value<int?> repeatDay,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -4291,6 +4500,7 @@ typedef $$IncomeEntriesTableUpdateCompanionBuilder =
       Value<double> amount,
       Value<String> currency,
       Value<String> category,
+      Value<String?> bankDescription,
       Value<int?> repeatDay,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -4335,6 +4545,11 @@ class $$IncomeEntriesTableFilterComposer
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4403,6 +4618,11 @@ class $$IncomeEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get repeatDay => $composableBuilder(
     column: $table.repeatDay,
     builder: (column) => ColumnOrderings(column),
@@ -4458,6 +4678,11 @@ class $$IncomeEntriesTableAnnotationComposer
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
 
+  GeneratedColumn<String> get bankDescription => $composableBuilder(
+    column: $table.bankDescription,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get repeatDay =>
       $composableBuilder(column: $table.repeatDay, builder: (column) => column);
 
@@ -4511,6 +4736,7 @@ class $$IncomeEntriesTableTableManager
                 Value<double> amount = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<String?> bankDescription = const Value.absent(),
                 Value<int?> repeatDay = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -4524,6 +4750,7 @@ class $$IncomeEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                bankDescription: bankDescription,
                 repeatDay: repeatDay,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -4539,6 +4766,7 @@ class $$IncomeEntriesTableTableManager
                 required double amount,
                 Value<String> currency = const Value.absent(),
                 required String category,
+                Value<String?> bankDescription = const Value.absent(),
                 Value<int?> repeatDay = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -4552,6 +4780,7 @@ class $$IncomeEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                bankDescription: bankDescription,
                 repeatDay: repeatDay,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

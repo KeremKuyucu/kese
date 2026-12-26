@@ -67,7 +67,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   Future<List<Expense>> fetchExpenses() async {
     final rows = await _fetchAll(
       'expenses',
-      'id, date, description, amount, currency, category, installment, subscription_id, created_at',
+      'id, date, description, amount, currency, category, subcategory, bank_description, installment, subscription_id, created_at',
     );
     return [
       for (final row in rows)
@@ -86,6 +86,8 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'amount': expense.amount,
       'currency': expense.currency,
       'category': expense.category,
+      'subcategory': expense.subcategory,
+      'bank_description': expense.bankDescription,
       'installment': expense.installment,
       'subscription_id': expense.subscriptionId,
       'created_at': expense.createdAt.toUtc().toIso8601String(),
@@ -101,7 +103,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   Future<List<Income>> fetchIncomes() async {
     final rows = await _fetchAll(
       'incomes',
-      'id, date, description, amount, currency, category, repeat_day, created_at',
+      'id, date, description, amount, currency, category, bank_description, repeat_day, created_at',
     );
     return [
       for (final row in rows) Income.fromJson(row).copyWith(isSynced: true),
@@ -117,6 +119,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'amount': income.amount,
       'currency': income.currency,
       'category': income.category,
+      'bank_description': income.bankDescription,
       'repeat_day': income.repeatDay,
       'created_at': income.createdAt.toUtc().toIso8601String(),
     });

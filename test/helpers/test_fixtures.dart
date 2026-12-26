@@ -63,7 +63,7 @@ abstract final class TestFixtures {
         day: currentDay,
         description: 'Migros Haftalık Market',
         amount: 1485.40,
-        category: 'Pazar / Market',
+        category: 'Market',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000002',
@@ -113,7 +113,7 @@ abstract final class TestFixtures {
         day: (currentDay - 8).clamp(1, 28),
         description: 'İSKİ Su Faturası',
         amount: 342.75,
-        category: 'Faturalar',
+        category: 'Fatura',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000008',
@@ -121,7 +121,7 @@ abstract final class TestFixtures {
         day: (currentDay - 10).clamp(1, 28),
         description: 'Turkcell Mobil Fatura',
         amount: 519.90,
-        category: 'Faturalar',
+        category: 'Fatura',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000009',
@@ -145,7 +145,7 @@ abstract final class TestFixtures {
         day: 25,
         description: 'BİM Market Alışverişi',
         amount: 920.30,
-        category: 'Pazar / Market',
+        category: 'Market',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000012',
@@ -170,7 +170,7 @@ abstract final class TestFixtures {
         day: 10,
         description: 'Elektrik Faturası (CK)',
         amount: 685.40,
-        category: 'Faturalar',
+        category: 'Fatura',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000015',
@@ -186,7 +186,7 @@ abstract final class TestFixtures {
         day: 22,
         description: 'Getir Büyük Sepet',
         amount: 1120.80,
-        category: 'Pazar / Market',
+        category: 'Market',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000017',
@@ -203,7 +203,7 @@ abstract final class TestFixtures {
         day: 7,
         description: 'Türk Telekom Fiber',
         amount: 499.00,
-        category: 'Faturalar',
+        category: 'Fatura',
       ),
       build(
         id: '11111111-1111-4111-8111-000000000099',
@@ -382,7 +382,7 @@ abstract final class TestFixtures {
         periodType: BudgetPeriodType.monthly,
         startDate: monthStart,
         categoryFilterMode: CategoryFilterMode.include,
-        categories: const ['Yeme-İçme', 'Pazar / Market'],
+        categories: const ['Yeme-İçme', 'Market'],
         colorHex: '#66BB6A',
         createdAt: stamp.subtract(const Duration(days: 45)),
         updatedAt: stamp,
@@ -397,7 +397,7 @@ abstract final class TestFixtures {
         periodType: BudgetPeriodType.yearly,
         startDate: monthStart,
         categoryFilterMode: CategoryFilterMode.exclude,
-        categories: const ['Faturalar'],
+        categories: const ['Fatura'],
         colorHex: '#26A69A',
         createdAt: stamp.subtract(const Duration(days: 30)),
         updatedAt: stamp,

@@ -1,0 +1,95 @@
+import 'package:flutter/foundation.dart';
+
+/// Editable record read from a statement, before it is saved.
+@immutable
+class StatementDraft {
+  const StatementDraft({
+    required this.date,
+    required this.description,
+    required this.amount,
+    required this.category,
+    this.subcategory,
+    this.bankDescription,
+    this.isSelected = true,
+    this.isPossibleDuplicate = false,
+    this.matchedSubscriptionId,
+    this.linkToSubscription = true,
+    this.isIncome = false,
+    this.note,
+  });
+
+  final DateTime date;
+  final String description;
+  final double amount;
+  final String category;
+  final String? subcategory;
+
+  /// The bank's own text; [description] is the name to show and save.
+  final String? bankDescription;
+  final bool isSelected;
+  final bool isPossibleDuplicate;
+
+  /// Subscription this charge appears to pay for, if any.
+  final String? matchedSubscriptionId;
+
+  /// Whether the user keeps the suggested subscription match.
+  final bool linkToSubscription;
+
+  /// Money that came in; [category] is then one of the income categories.
+  final bool isIncome;
+
+  /// Why the user should look at this record before saving it, if at all.
+  final String? note;
+
+  String? get subscriptionId =>
+      linkToSubscription ? matchedSubscriptionId : null;
+
+  StatementDraft copyWith({
+    String? description,
+    String? category,
+    String? subcategory,
+    bool clearSubcategory = false,
+    bool? isSelected,
+    bool? isPossibleDuplicate,
+    String? matchedSubscriptionId,
+    bool? linkToSubscription,
+  }) {
+    return StatementDraft(
+      date: date,
+      description: description ?? this.description,
+      amount: amount,
+      category: category ?? this.category,
+      subcategory: clearSubcategory ? null : (subcategory ?? this.subcategory),
+      bankDescription: bankDescription,
+      isSelected: isSelected ?? this.isSelected,
+      isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
+      matchedSubscriptionId:
+          matchedSubscriptionId ?? this.matchedSubscriptionId,
+      linkToSubscription: linkToSubscription ?? this.linkToSubscription,
+      isIncome: isIncome,
+      note: note,
+    );
+  }
+}
+
+/// Everything the reader found in one statement file.
+@immutable
+class StatementReadResult {
+  const StatementReadResult({
+    required this.period,
+    required this.drafts,
+    required this.bankName,
+    required this.entryCount,
+    this.skippedCount = 0,
+    this.brokenBalances = 0,
+    this.foreignCurrencyRows = 0,
+  });
+
+  final String period;
+  final List<StatementDraft> drafts;
+  final String? bankName;
+  final int entryCount;
+  final int skippedCount;
+  final int brokenBalances;
+  final int foreignCurrencyRows;
+}

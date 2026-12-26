@@ -8,6 +8,7 @@ import '../../../config/brand_logo_config.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
+import '../../../core/utils/category_guesser.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/merchant_normalizer.dart';
 import '../../../data/providers/repository_providers.dart';
@@ -16,6 +17,9 @@ import '../../../domain/models/merchant_logo.dart';
 import '../../merchants/merchant_logo_providers.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
 import '../../subscriptions/subscription_link_providers.dart';
+import '../expense_labels.dart';
+import '../statement_reader/merchant_memory.dart';
+import 'category_picker.dart';
 
 /// Opens the create/edit expense modal bottom sheet.
 Future<void> showExpenseFormSheet(
@@ -26,6 +30,8 @@ Future<void> showExpenseFormSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // Above the shell, whose add button would cover the category chips.
+    useRootNavigator: true,
     builder: (context) => ExpenseFormSheet(
       initialExpense: initialExpense,
       initialDate: initialDate,
@@ -53,6 +59,10 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   late final TextEditingController _amountController;
   late final TextEditingController _installmentController;
   late String _category;
+
+  /// Empty when there is none; `null` until the user picks one, so that the
+  /// name decides.
+  String? _group;
   late DateTime _selectedDate;
   late bool _userPickedCategory;
   String? _subscriptionId;
@@ -67,6 +77,13 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
 
   bool get _isEditing => widget.initialExpense != null;
 
+  String? get _shownGroup {
+    if (_group == '') return null;
+    final bankText = widget.initialExpense?.bankDescription ?? '';
+    return _group ??
+        guessGroup(_category, '$bankText ${_descController.text}');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -80,7 +97,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     _installmentController = TextEditingController(
       text: initial?.installment ?? '',
     );
-    _category = initial?.category ?? ExpenseCategories.all.first.key;
+    _category =
+        initial?.category ?? ExpenseCategories.all.first.key;
+    _group = initial == null ? null : initial.subcategory ?? '';
     _selectedDate = initial?.date ?? widget.initialDate ?? DateTime.now();
     _userPickedCategory = _isEditing;
     _subscriptionId = initial?.subscriptionId;
@@ -197,6 +216,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
           !_userPickedCategory &&
           suggestion.suggestedCategory != null) {
         _category = suggestion.suggestedCategory!;
+        _group = null;
       }
     });
 
@@ -237,10 +257,13 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     final pickedSuggestion = _selectedSuggestion;
 
     if (_isEditing) {
-      final updated = widget.initialExpense!.copyWith(
+      final initial = widget.initialExpense!;
+      final updated = initial.copyWith(
         description: description,
         amount: amount,
         category: _category,
+        subcategory: _shownGroup,
+        clearSubcategory: _shownGroup == null,
         date: _selectedDate,
         installment: installment,
         clearInstallment: installment == null,
@@ -250,6 +273,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         isSynced: false,
       );
       await repo.updateExpense(updated);
+      if (mounted) await _offerSameShop(initial, updated);
     } else {
       final expense = Expense(
         id: _uuid.v4(),
@@ -258,6 +282,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         amount: amount,
         currency: 'TRY',
         category: _category,
+        subcategory: _shownGroup,
         installment: installment,
         subscriptionId: _subscriptionId,
         createdAt: now,
@@ -283,6 +308,54 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     if (mounted) {
       Navigator.of(context).pop();
     }
+  }
+
+  /// Offers to give older records of the same shop the new name and category.
+  Future<void> _offerSameShop(Expense before, Expense after) async {
+    final bankText = after.bankDescription;
+    final isUnchanged =
+        before.description == after.description &&
+        before.category == after.category &&
+        before.group == after.group;
+    if (bankText == null || isUnchanged) return;
+
+    final repo = ref.read(expenseRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final key = MerchantMemory.keyOf(bankText);
+    final others = [
+      for (final other in await repo.getExpenses())
+        if (other.id != after.id &&
+            MerchantMemory.keyOf(other.bankDescription ?? '') == key &&
+            (other.description != after.description ||
+                other.category != after.category ||
+                other.group != after.group))
+          other,
+    ];
+    if (key.isEmpty || others.isEmpty) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Aynı yerden ${others.length} kayıt daha var.'),
+        persist: false,
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Hepsini Değiştir',
+          onPressed: () async {
+            AppHaptics.light();
+            for (final other in others) {
+              await repo.updateExpense(
+                other.copyWith(
+                  description: after.description,
+                  category: after.category,
+                  subcategory: after.subcategory,
+                  clearSubcategory: after.subcategory == null,
+                ),
+              );
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -429,24 +502,15 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
               const SizedBox(height: 16),
               Text('Kategori', style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final meta in ExpenseCategories.all)
-                    ChoiceChip(
-                      selected: _category == meta.key,
-                      avatar: Icon(meta.icon, size: 16, color: meta.color),
-                      label: Text(meta.label),
-                      onSelected: (_) {
-                        AppHaptics.selection();
-                        setState(() {
-                          _userPickedCategory = true;
-                          _category = meta.key;
-                        });
-                      },
-                    ),
-                ],
+              CategoryPicker(
+                categories: ExpenseCategories.all,
+                category: _category,
+                group: _shownGroup,
+                onChanged: (category, group) => setState(() {
+                  _userPickedCategory = true;
+                  _category = category;
+                  _group = group;
+                }),
               ),
               const SizedBox(height: 14),
               TextFormField(

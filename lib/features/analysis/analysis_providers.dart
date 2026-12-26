@@ -6,6 +6,7 @@ import '../../core/utils/cpi_calculator.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
+import '../transactions/expense_labels.dart';
 
 DateTime _addMonths(DateTime month, int offset) =>
     DateTime(month.year, month.month + offset);
@@ -31,6 +32,7 @@ class CategoryTotal {
     required this.category,
     required this.amount,
     required this.previousAmount,
+    this.groups = const [],
   });
 
   final CategoryMeta category;
@@ -38,6 +40,9 @@ class CategoryTotal {
 
   /// Spending in the same category during the comparison month.
   final double previousAmount;
+
+  /// Spending per group, largest first. `null` names what has no group.
+  final List<(String?, double)> groups;
 }
 
 /// Which month the selected month is measured against.
@@ -114,6 +119,7 @@ AnalysisData computeAnalysis({
   final incomeByMonth = <DateTime, double>{};
   final selectedByCategory = <String, double>{};
   final baseByCategory = <String, double>{};
+  final selectedByGroup = <String, Map<String?, double>>{};
   var comparedCurrent = 0.0;
   var comparedPrevious = 0.0;
 
@@ -128,6 +134,11 @@ AnalysisData computeAnalysis({
     if (isSelected) {
       selectedByCategory[label] =
           (selectedByCategory[label] ?? 0) + expense.amount;
+      (selectedByGroup[label] ??= {}).update(
+        expense.group,
+        (sum) => sum + expense.amount,
+        ifAbsent: () => expense.amount,
+      );
       if (isCompared) comparedCurrent += expense.amount;
     } else if (isCompared) {
       baseByCategory[label] = (baseByCategory[label] ?? 0) + expense.amount;
@@ -162,6 +173,10 @@ AnalysisData computeAnalysis({
         category: ExpenseCategories.fromKey(entry.key),
         amount: entry.value,
         previousAmount: baseByCategory[entry.key] ?? 0,
+        groups: [
+          for (final group in selectedByGroup[entry.key]!.entries)
+            (group.key, group.value),
+        ]..sort((a, b) => b.$2.compareTo(a.$2)),
       ),
   ]..sort((a, b) => b.amount.compareTo(a.amount));
 

@@ -219,10 +219,13 @@ class BudgetCard extends StatelessWidget {
         budget.categories.isEmpty) {
       return 'Tüm Kategoriler';
     }
+    final names = budget.categories
+        .map((key) => ExpenseCategories.fromKey(key).label)
+        .join(', ');
     return switch (budget.categoryFilterMode) {
       CategoryFilterMode.all => 'Tüm Kategoriler',
-      CategoryFilterMode.include => budget.categories.join(', '),
-      CategoryFilterMode.exclude => 'Hariç: ${budget.categories.join(', ')}',
+      CategoryFilterMode.include => names,
+      CategoryFilterMode.exclude => 'Hariç: $names',
     };
   }
 }

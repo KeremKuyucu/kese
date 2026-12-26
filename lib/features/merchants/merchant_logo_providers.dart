@@ -49,12 +49,10 @@ final merchantLogoServiceProvider = Provider<MerchantLogoService>((ref) {
 class MerchantLookupKey {
   const MerchantLookupKey({
     required this.description,
-    this.merchantNameHint,
     this.domainHint,
   });
 
   final String description;
-  final String? merchantNameHint;
   final String? domainHint;
 
   @override
@@ -62,12 +60,11 @@ class MerchantLookupKey {
     return identical(this, other) ||
         (other is MerchantLookupKey &&
             other.description == description &&
-            other.merchantNameHint == merchantNameHint &&
             other.domainHint == domainHint);
   }
 
   @override
-  int get hashCode => Object.hash(description, merchantNameHint, domainHint);
+  int get hashCode => Object.hash(description, domainHint);
 }
 
 final merchantLogoProvider = FutureProvider.autoDispose
@@ -76,7 +73,6 @@ final merchantLogoProvider = FutureProvider.autoDispose
           .watch(merchantLogoServiceProvider)
           .resolve(
             key.description,
-            aiMerchantName: key.merchantNameHint,
-            aiDomainHint: key.domainHint,
+            domainHint: key.domainHint,
           );
     });

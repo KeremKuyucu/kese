@@ -289,7 +289,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
       unawaited(
         logoService.resolve(
           name,
-          aiDomainHint: url.isEmpty ? null : url,
+          domainHint: url.isEmpty ? null : url,
         ),
       );
     }

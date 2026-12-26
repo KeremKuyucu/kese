@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,16 +10,20 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_haptics.dart';
+import '../../core/utils/category_guesser.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/income.dart';
 import '../merchants/merchant_logo_providers.dart';
-import '../merchants/merchant_logo_service.dart';
 import '../merchants/widgets/merchant_logo_avatar.dart';
 import '../subscriptions/subscription_link_providers.dart';
-import 'statement_extract_providers.dart';
-import 'statement_extract_service.dart';
-import 'widgets/image_redactor_dialog.dart';
+import 'statement_draft.dart';
+import 'statement_file_picker.dart';
+import 'statement_reader/duplicate_finder.dart';
+import 'statement_reader/local_statement_reader.dart';
+import 'statement_reader/merchant_memory.dart';
+import 'widgets/draft_edit_sheet.dart';
 
 class StatementImportScreen extends ConsumerStatefulWidget {
   const StatementImportScreen({super.key});
@@ -33,24 +36,13 @@ class StatementImportScreen extends ConsumerStatefulWidget {
 class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   static const Uuid _uuid = Uuid();
 
-  final TextEditingController _customRedactController = TextEditingController();
-
   PickedStatementFile? _selectedFile;
-  Uint8List? _originalImageBytes;
-  int _redactedRegionsCount = 0;
-
-  bool _extracting = false;
+  bool _reading = false;
   bool _saving = false;
   String? _errorMessage;
 
-  StatementExtractResponse? _response;
-  List<ExtractedExpenseDraft> _drafts = const [];
-
-  @override
-  void dispose() {
-    _customRedactController.dispose();
-    super.dispose();
-  }
+  StatementReadResult? _result;
+  List<StatementDraft> _drafts = const [];
 
   String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -69,188 +61,129 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       if (file == null || !mounted) {
         return;
       }
-
-      if (file.isImage) {
-        final originalBytes = file.bytes;
-        final redacted = await showImageRedactorDialog(context, originalBytes);
-        if (!mounted || redacted == null) {
-          return;
-        }
-        final baseName = file.fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
-        setState(() {
-          _originalImageBytes = originalBytes;
-          _selectedFile = PickedStatementFile(
-            bytes: redacted.pngBytes,
-            fileName: '$baseName.png',
-            mimeType: 'image/png',
-          );
-          _redactedRegionsCount = redacted.redactedRegionsCount;
-          _response = null;
-          _drafts = const [];
-        });
-      } else {
-        setState(() {
-          _originalImageBytes = null;
-          _selectedFile = file;
-          _redactedRegionsCount = 0;
-          _response = null;
-          _drafts = const [];
-        });
-      }
+      setState(() {
+        _selectedFile = file;
+        _reading = true;
+      });
+      await _read(file);
     } catch (error) {
       if (mounted) {
         setState(() => _errorMessage = error.toString());
       }
-    }
-  }
-
-  Future<void> _reopenRedactor() async {
-    final original = _originalImageBytes;
-    final current = _selectedFile;
-    if (original == null || current == null) {
-      return;
-    }
-    final redacted = await showImageRedactorDialog(context, original);
-    if (!mounted || redacted == null) {
-      return;
-    }
-    setState(() {
-      _selectedFile = PickedStatementFile(
-        bytes: redacted.pngBytes,
-        fileName: current.fileName,
-        mimeType: 'image/png',
-      );
-      _redactedRegionsCount = redacted.redactedRegionsCount;
-    });
-  }
-
-  bool _isSameDay(DateTime a, DateTime b) {
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
-
-  bool _matchesExisting(ExtractedExpenseDraft draft, List<Expense> existing) {
-    final draftDesc = draft.description.trim().toLowerCase();
-    for (final exp in existing) {
-      if (!_isSameDay(exp.date, draft.date)) continue;
-      if ((exp.amount - draft.amount).abs() >= 0.01) continue;
-      final existingDesc = exp.description.trim().toLowerCase();
-      if (existingDesc == draftDesc ||
-          existingDesc.contains(draftDesc) ||
-          draftDesc.contains(existingDesc)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  Future<void> _extract() async {
-    final file = _selectedFile;
-    if (file == null || _extracting) {
-      return;
-    }
-    setState(() {
-      _extracting = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final result = await ref
-          .read(statementExtractServiceProvider)
-          .extract(
-            bytes: file.bytes,
-            fileName: file.fileName,
-            mimeType: file.mimeType,
-            customRedactTerms: _customRedactController.text,
-            redactedRegionsCount: _redactedRegionsCount,
-          );
-      final existing = ref.read(expensesStreamProvider).value ?? const [];
-      final matcher = ref.read(subscriptionMatcherProvider);
-      final annotated = [
-        for (final draft in result.expenses)
-          draft.copyWith(
-            isPossibleDuplicate: _matchesExisting(draft, existing),
-            isSelected: !_matchesExisting(draft, existing),
-            matchedSubscriptionId: matcher
-                .match(
-                  description: draft.description,
-                  amount: draft.amount,
-                  date: draft.date,
-                  installment: draft.installment,
-                )
-                ?.id,
-          ),
-      ];
-
-      // Automatically resolve & cache logos for all extracted merchants.
-      unawaited(
-        ref.read(merchantLogoServiceProvider).resolveBatch([
-          for (final draft in annotated)
-            MerchantLookupRequest(
-              description: draft.description,
-              merchantNameHint: draft.merchantName,
-              domainHint: draft.merchantDomain,
-            ),
-        ]),
-      );
-
+    } finally {
       if (mounted) {
-        setState(() {
-          _response = result;
-          _drafts = annotated;
-          _extracting = false;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _extracting = false;
-          _errorMessage = error.toString();
-        });
+        setState(() => _reading = false);
       }
     }
   }
 
-  Future<void> _pickCategoryForDraft(int index) async {
-    final current = _drafts[index].category;
-    final chosen = await showModalBottomSheet<String>(
-      context: context,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Kategori Seç',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
+  /// Marks what is saved already and links subscription payments.
+  StatementDraft _annotate(
+    StatementDraft draft, {
+    required bool isDuplicate,
+  }) {
+    final subscription = draft.isIncome
+        ? null
+        : ref
+              .read(subscriptionMatcherProvider)
+              .match(
+                description: draft.bankDescription ?? draft.description,
+                amount: draft.amount,
+                date: draft.date,
+              );
+    // The subscription says what an unknown name is for.
+    final known = draft.category == 'Diğer'
+        ? _subscriptionCategories[subscription?.category]
+        : null;
+    return draft.copyWith(
+      isPossibleDuplicate: isDuplicate,
+      isSelected: draft.isSelected && !isDuplicate,
+      matchedSubscriptionId: subscription?.id,
+      category: known?.$1,
+      subcategory: known == null
+          ? null
+          : known.$2 ??
+                guessGroup(
+                  known.$1,
+                  draft.bankDescription ?? draft.description,
                 ),
-                const SizedBox(height: 12),
-                for (final meta in ExpenseCategories.all)
-                  ListTile(
-                    leading: Icon(meta.icon, color: meta.color),
-                    title: Text(meta.label),
-                    trailing: current == meta.key
-                        ? const Icon(Icons.check_rounded)
-                        : null,
-                    onTap: () => Navigator.of(sheetContext).pop(meta.key),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+    );
+  }
+
+  static const Map<String, (String, String?)> _subscriptionCategories = {
+    'Yapay Zeka (AI)': ('Teknoloji', 'Yapay Zeka'),
+    'SaaS & Hizmet': ('Teknoloji', 'Yazılım & Bulut'),
+    'Bulut & Sunucu': ('Teknoloji', 'Yazılım & Bulut'),
+    'Alan Adı': ('Teknoloji', 'Yazılım & Bulut'),
+    'Medya & Eğlence': ('Eğlence', null),
+    'Oyun': ('Eğlence', 'Oyun'),
+    'Eğitim': ('Eğitim', null),
+  };
+
+  Future<void> _read(PickedStatementFile file) async {
+    final expenses = await ref.read(expenseRepositoryProvider).getExpenses();
+    final incomes = await ref.read(incomeRepositoryProvider).getIncomes();
+    final result = await ref
+        .read(localStatementReaderProvider)
+        .read(file, expenses: expenses, incomes: incomes);
+    final duplicates = findDuplicates(
+      result.drafts,
+      expenses: expenses,
+      incomes: incomes,
+    );
+    final annotated = [
+      for (final (index, draft) in result.drafts.indexed)
+        _annotate(draft, isDuplicate: duplicates.contains(index)),
+    ];
+
+    // Look up all logos at once instead of one by one while scrolling.
+    unawaited(
+      ref.read(merchantLogoServiceProvider).resolveBatch([
+        for (final draft in annotated)
+          if (!draft.isIncome && draft.note == null) draft.description,
+      ]),
     );
 
-    if (chosen == null || !mounted) {
-      return;
+    if (mounted) {
+      setState(() {
+        _result = result;
+        // New records first; the rest is only there to double-check.
+        _drafts = [
+          ...annotated.where((d) => !d.isPossibleDuplicate),
+          ...annotated.where((d) => d.isPossibleDuplicate),
+        ];
+      });
     }
-    AppHaptics.selection();
+  }
+
+  /// Records the bank wrote the same way, in the same direction.
+  bool _isSameShop(StatementDraft a, StatementDraft b) {
+    String keyOf(StatementDraft draft) =>
+        MerchantMemory.keyOf(draft.bankDescription ?? draft.description);
+    return a.isIncome == b.isIncome && keyOf(a) == keyOf(b);
+  }
+
+  Future<void> _editDraft(int index) async {
+    final target = _drafts[index];
+    final edit = await showDraftEditSheet(
+      context,
+      draft: target,
+      siblingCount: _drafts.where((d) => _isSameShop(d, target)).length - 1,
+    );
+    if (edit == null || !mounted) return;
     setState(() {
-      final copy = List<ExtractedExpenseDraft>.from(_drafts);
-      copy[index] = copy[index].copyWith(category: chosen);
-      _drafts = copy;
+      _drafts = [
+        for (final (i, draft) in _drafts.indexed)
+          if (i == index || (edit.applyToAll && _isSameShop(draft, target)))
+            draft.copyWith(
+              description: edit.name,
+              category: edit.category,
+              subcategory: edit.group,
+              clearSubcategory: edit.group == null,
+            )
+          else
+            draft,
+      ];
     });
   }
 
@@ -272,7 +205,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final repo = ref.read(expenseRepositoryProvider);
     final now = ref.read(nowProvider);
 
-    for (final draft in selected) {
+    for (final draft in selected.where((d) => !d.isIncome)) {
       await repo.addExpense(
         Expense(
           id: _uuid.v4(),
@@ -281,7 +214,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           amount: draft.amount,
           currency: 'TRY',
           category: draft.category,
-          installment: draft.installment,
+          subcategory: draft.subcategory,
+          bankDescription: draft.bankDescription,
           subscriptionId: draft.subscriptionId,
           createdAt: now,
           updatedAt: now,
@@ -290,28 +224,52 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       );
     }
 
+    final incomes = [
+      for (final draft in selected.where((d) => d.isIncome))
+        Income(
+          id: _uuid.v4(),
+          date: DateTime(draft.date.year, draft.date.month, draft.date.day),
+          description: draft.description,
+          amount: draft.amount,
+          category: draft.category,
+          bankDescription: draft.bankDescription,
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
+    if (incomes.isNotEmpty) {
+      await ref.read(incomeRepositoryProvider).saveIncomes(incomes);
+    }
+
     final linkedIds = {for (final draft in selected) ?draft.subscriptionId};
     await ref.read(subscriptionLinkerProvider).settle(linkedIds);
 
     if (mounted) {
-      final imported =
-          '${AppFormatters.itemCount(selected.length, 'harcama')} içe aktarıldı.';
+      final imported = '${_countText(selected)} içe aktarıldı.';
       final message = linkedIds.isEmpty
           ? imported
           : '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.';
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  /// `12 harcama`, `3 gelir` or `12 harcama, 3 gelir`.
+  String _countText(List<StatementDraft> drafts) {
+    final incomes = drafts.where((d) => d.isIncome).length;
+    final expenses = drafts.length - incomes;
+    return [
+      if (expenses > 0 || incomes == 0)
+        AppFormatters.itemCount(expenses, 'harcama'),
+      if (incomes > 0) AppFormatters.itemCount(incomes, 'gelir'),
+    ].join(', ');
   }
 
   void _reset() {
     setState(() {
       _selectedFile = null;
-      _originalImageBytes = null;
-      _redactedRegionsCount = 0;
-      _response = null;
+      _result = null;
       _drafts = const [];
       _errorMessage = null;
     });
@@ -323,11 +281,13 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final scheme = theme.colorScheme;
     final semantic = context.semanticColors;
 
-    final hasResults = _response != null;
+    final hasResults = _result != null;
     final selectedCount = _drafts.where((d) => d.isSelected).length;
-    final selectedTotal = _drafts
-        .where((d) => d.isSelected)
+    double selectedTotal({required bool income}) => _drafts
+        .where((d) => d.isSelected && d.isIncome == income)
         .fold<double>(0, (sum, d) => sum + d.amount);
+    final incomeTotal = selectedTotal(income: true);
+    final expenseTotal = AppFormatters.currency(selectedTotal(income: false));
 
     return Scaffold(
       appBar: AppBar(
@@ -335,27 +295,47 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           onPressed: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
-        title: const Text('Ekstre Yükle & Ayrıştır'),
+        title: const Text('Ekstre Yükle'),
       ),
       bottomNavigationBar: hasResults && _drafts.isNotEmpty
           ? SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
                 color: scheme.surfaceContainerLow,
-                child: FilledButton(
-                  onPressed: selectedCount == 0 || _saving
-                      ? null
-                      : _saveSelected,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                  child: Text(
-                    _saving
-                        ? 'Kaydediliyor...'
-                        : 'Seçilenleri Kaydet ($selectedCount • ${AppFormatters.currency(selectedTotal)})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (incomeTotal > 0) ...[
+                      Text(
+                        'Gider $expenseTotal • '
+                        'Gelir ${AppFormatters.currency(incomeTotal)}',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: semantic.mutedText,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    FilledButton(
+                      onPressed: selectedCount == 0 || _saving
+                          ? null
+                          : _saveSelected,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      child: Text(
+                        _saving
+                            ? 'Kaydediliyor...'
+                            : incomeTotal > 0
+                            ? 'Seçilenleri Kaydet ($selectedCount)'
+                            : 'Seçilenleri Kaydet ($selectedCount • $expenseTotal)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             )
@@ -383,56 +363,9 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final file = _selectedFile;
 
     return [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.verified_user_outlined,
-                size: 20,
-                color: semantic.income,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Otomatik Kişisel Bilgi Sansürleme Aktif',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: semantic.income,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Excel ve PDF ekstrelerindeki IBAN, kart no, T.C. kimlik, telefon, e-posta ve adres bilgileri AI\'ya gönderilmeden önce sansürlenir. Görsellerde karartma aracı açılır ve EXIF bilgileri temizlenir.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: semantic.mutedText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      TextField(
-        controller: _customRedactController,
-        decoration: const InputDecoration(
-          labelText: 'Ek sansürlenecek kelimeler (opsiyonel)',
-          hintText: 'Örn: Ad Soyad, şirket, adres — virgülle ayırın',
-          prefixIcon: Icon(Icons.visibility_off_outlined),
-        ),
-      ),
-      const SizedBox(height: 16),
       // Outlined dropzone card (border allowed on empty/upload target)
       InkWell(
-        onTap: _extracting ? null : _pickFile,
+        onTap: _reading ? null : _pickFile,
         borderRadius: BorderRadius.circular(20),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
@@ -467,44 +400,18 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
               const SizedBox(height: 6),
               Text(
                 file == null
-                    ? 'PNG, JPG, WEBP, PDF, XLS veya XLSX (maks. 20 MB)'
-                    : '${_formatBytes(file.bytes.length)} • ${file.mimeType}',
+                    ? 'PDF, XLS veya XLSX (maks. 20 MB)'
+                    : _formatBytes(file.bytes.length),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: semantic.mutedText,
                 ),
               ),
-              if (file != null && _originalImageBytes != null) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: semantic.income.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$_redactedRegionsCount alan karartıldı • EXIF temizlendi',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: semantic.income,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _extracting ? null : _reopenRedactor,
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text('Tekrar Karart'),
-                    ),
-                  ],
+              if (_reading) ...[
+                const SizedBox(height: 16),
+                const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
                 ),
               ],
             ],
@@ -536,21 +443,49 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           ),
         ),
       ],
-      const SizedBox(height: 20),
-      FilledButton.icon(
-        onPressed: file == null || _extracting ? null : _extract,
-        style: FilledButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 15),
-        ),
-        icon: _extracting
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.auto_awesome_rounded),
-        label: Text(
-          _extracting ? 'AI ekstreyi analiz ediyor...' : 'Ekstreyi Ayrıştır',
+      const SizedBox(height: 16),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: 20,
+                color: semantic.income,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ekstren telefonunda okunur',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: semantic.income,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Dosyan hiçbir yere gönderilmez. '
+                      'Yalnızca logo bulmak için işyeri adları sorulur.\n\n'
+                      'Denenen bankalar\n'
+                      '• İş Bankası: PDF, Excel\n'
+                      '• Enpara: PDF, Excel\n'
+                      '• Papara: Excel\n\n'
+                      'Diğer bankaların hesap hareketleri de denenir. '
+                      'PDF okunmazsa Excel dosyasını dene.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ];
@@ -562,15 +497,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     ColorScheme scheme,
     AppSemanticColors semantic,
   ) {
-    final response = _response!;
-    final redaction = response.redaction;
-    final redactionText = redaction == null
-        ? null
-        : redaction.totalRedactions > 0
-        ? '${redaction.totalRedactions} kişisel bilgi sansürlendi'
-        : redaction.metadataStripped
-        ? '${redaction.redactedRegionsCount} alan karartıldı • EXIF temizlendi'
-        : 'Sansür kontrolü uygulandı';
+    final result = _result!;
 
     return [
       Card(
@@ -585,31 +512,20 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      AppFormatters.itemCount(
-                        _drafts.length,
-                        'harcama bulundu',
-                      ),
+                      '${_countText(_drafts)} bulundu',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
-                  if (response.period.isNotEmpty)
+                  if (result.period.isNotEmpty)
                     Text(
-                      response.period,
+                      result.period,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: semantic.mutedText,
                       ),
                     ),
                 ],
               ),
-              if (redactionText != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  redactionText,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: semantic.income,
-                  ),
-                ),
-              ],
+              ..._buildReadSummary(result, theme, semantic),
             ],
           ),
         ),
@@ -641,7 +557,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Center(
             child: Text(
-              'Ekstrede içe aktarılacak harcama bulunamadı.',
+              'İçe aktarılacak bir işlem bulunamadı.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: semantic.mutedText,
               ),
@@ -656,14 +572,65 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     ];
   }
 
+  List<Widget> _buildReadSummary(
+    StatementReadResult result,
+    ThemeData theme,
+    AppSemanticColors semantic,
+  ) {
+    final bank = result.bankName ?? 'Banka adı bulunamadı';
+    return [
+      for (final (text, color) in [
+        if (result.brokenBalances == 0)
+          (
+            '$bank • ${result.entryCount} işlemin bakiyesi tuttu',
+            semantic.income,
+          )
+        else
+          (
+            '$bank • ${result.brokenBalances} satırda bakiye tutmadı, '
+                'eksik işlem olabilir',
+            semantic.warning,
+          ),
+        if (result.skippedCount > 0)
+          (
+            '${result.skippedCount} işlem atlandı: kendi hesapların arasındaki '
+                'transferler, iptaller ve 0 TL\'lik kayıtlar',
+            semantic.mutedText,
+          ),
+        if (result.foreignCurrencyRows > 0)
+          (
+            '${result.foreignCurrencyRows} döviz işlemi alınmadı',
+            semantic.warning,
+          ),
+        if (_drafts.where((d) => d.isPossibleDuplicate).length case final count
+            when count > 0)
+          (
+            '$count işlem zaten kayıtlı görünüyor, listenin sonunda',
+            semantic.mutedText,
+          ),
+        if (_drafts.any((d) => d.note != null))
+          (
+            'Kişilerle transferler ve nakit çekimler seçilmedi. '
+                'Harcama ya da gelir olanları işaretle.',
+            semantic.mutedText,
+          ),
+      ]) ...[
+        const SizedBox(height: 8),
+        Text(text, style: theme.textTheme.bodySmall?.copyWith(color: color)),
+      ],
+    ];
+  }
+
   Widget _buildDraftCard(
     int index,
-    ExtractedExpenseDraft draft,
+    StatementDraft draft,
     ThemeData theme,
     ColorScheme scheme,
     AppSemanticColors semantic,
   ) {
-    final meta = ExpenseCategories.fromKey(draft.category);
+    final meta = draft.isIncome
+        ? IncomeCategories.fromKey(draft.category)
+        : ExpenseCategories.fromKey(draft.category);
     final matchedSubscription = draft.matchedSubscriptionId == null
         ? null
         : ref
@@ -678,7 +645,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         onTap: () {
           AppHaptics.selection();
           setState(() {
-            final copy = List<ExtractedExpenseDraft>.from(_drafts);
+            final copy = List<StatementDraft>.from(_drafts);
             copy[index] = copy[index].copyWith(isSelected: !draft.isSelected);
             _drafts = copy;
           });
@@ -694,7 +661,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                 onChanged: (value) {
                   AppHaptics.selection();
                   setState(() {
-                    final copy = List<ExtractedExpenseDraft>.from(_drafts);
+                    final copy = List<StatementDraft>.from(_drafts);
                     copy[index] = copy[index].copyWith(
                       isSelected: value ?? false,
                     );
@@ -704,14 +671,17 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: MerchantLogoAvatar(
-                  description: draft.description,
-                  category: draft.category,
-                  size: 36,
-                  borderRadius: 10,
-                  merchantNameHint: draft.merchantName,
-                  domainHint: draft.merchantDomain,
-                ),
+                child: draft.isIncome
+                    ? SizedBox.square(
+                        dimension: 36,
+                        child: Icon(meta.icon, color: meta.color),
+                      )
+                    : MerchantLogoAvatar(
+                        description: draft.description,
+                        category: draft.category,
+                        size: 36,
+                        borderRadius: 10,
+                      ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -733,10 +703,13 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          AppFormatters.currency(draft.amount),
+                          '${draft.isIncome ? '+' : ''}'
+                          '${AppFormatters.currency(draft.amount)}',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w700,
-                            color: semantic.expense,
+                            color: draft.isIncome
+                                ? semantic.income
+                                : semantic.expense,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
@@ -755,7 +728,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                           ),
                         ),
                         InkWell(
-                          onTap: () => _pickCategoryForDraft(index),
+                          onTap: () => _editDraft(index),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -772,12 +745,19 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                                 Icon(meta.icon, size: 13, color: meta.color),
                                 const SizedBox(width: 4),
                                 Text(
-                                  draft.category,
+                                  draft.subcategory ?? meta.label,
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: meta.color,
                                   ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(
+                                  Icons.edit_rounded,
+                                  size: 11,
+                                  color: meta.color,
+                                  semanticLabel: 'Düzenle',
                                 ),
                               ],
                             ),
@@ -799,7 +779,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                             onSelected: (value) {
                               AppHaptics.selection();
                               setState(() {
-                                final copy = List<ExtractedExpenseDraft>.from(
+                                final copy = List<StatementDraft>.from(
                                   _drafts,
                                 );
                                 copy[index] = copy[index].copyWith(
@@ -809,23 +789,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                               });
                             },
                           ),
-                        if (draft.installment != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Taksit ${draft.installment}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.onSurface,
-                              ),
+                        if (draft.note case final note?)
+                          Text(
+                            note,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: semantic.warning,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         if (draft.isPossibleDuplicate)

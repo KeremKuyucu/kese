@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
 import '../../config/brand_logo_config.dart';
 import '../../core/constants/popular_brands.dart';
 import '../../core/utils/merchant_normalizer.dart';
@@ -9,24 +7,10 @@ import '../../domain/models/merchant_logo.dart';
 import '../../domain/repositories/merchant_logo_repository.dart';
 import '../../data/remote/brand_logo_remote_datasource.dart';
 
-/// Request item for batch merchant logo resolution (e.g. after AI import).
-@immutable
-class MerchantLookupRequest {
-  const MerchantLookupRequest({
-    required this.description,
-    this.merchantNameHint,
-    this.domainHint,
-  });
-
-  final String description;
-  final String? merchantNameHint;
-  final String? domainHint;
-}
-
 /// Hybrid merchant logo resolution engine:
 /// 1. In-memory cache
 /// 2. Local curated Turkish & global brand dictionary (instant, zero API)
-/// 3. Optional AI domain hint (from statement extraction)
+/// 3. Optional domain hint (a subscription's web address)
 /// 4. Local Drift SQLite cache
 /// 5. Brandfetch Brand Search API (with relevance check & offline safety)
 class MerchantLogoService {
@@ -49,19 +33,14 @@ class MerchantLogoService {
   final Map<String, Future<MerchantLogo>> _inFlight = {};
 
   /// Attempts an instant synchronous lookup using memory cache, local popular
-  /// brand dictionary, or a valid AI domain hint.
+  /// brand dictionary, or a valid domain hint.
   ///
   /// Returns `null` when an async Drift/Brandfetch lookup is required.
   MerchantLogo? resolveSync(
     String rawDescription, {
-    String? aiMerchantName,
-    String? aiDomainHint,
+    String? domainHint,
   }) {
-    final hintText = aiMerchantName?.trim();
-    final primaryInput = (hintText != null && hintText.isNotEmpty)
-        ? hintText
-        : rawDescription;
-    final normalized = MerchantNormalizer.normalize(primaryInput);
+    final normalized = MerchantNormalizer.normalize(rawDescription);
     final rawFolded = MerchantNormalizer.foldTurkish(rawDescription);
 
     if (normalized.isEmpty) {
@@ -100,40 +79,13 @@ class MerchantLogoService {
       return logo;
     }
 
-    // Also try matching with rawDescription if aiMerchantName was different.
-    if (primaryInput != rawDescription) {
-      final rawNormalized = MerchantNormalizer.normalize(rawDescription);
-      final rawBrand = PopularBrands.match(
-        rawNormalized.normalizedKey,
-        rawFolded: rawFolded,
-      );
-      if (rawBrand != null) {
-        final now = _clock();
-        final logo = MerchantLogo(
-          normalizedKey: normalized.normalizedKey,
-          displayName: rawBrand.displayName,
-          domain: rawBrand.domain,
-          logoUrl: _primaryUrlForDomain(rawBrand.domain),
-          fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(rawBrand.domain),
-          source: MerchantLogoSource.localDictionary,
-          notFound: false,
-          updatedAt: now,
-        );
-        _memoryCache[normalized.normalizedKey] = logo;
-        unawaited(_safeUpsert(logo));
-        return logo;
-      }
-    }
-
-    // Layer 2.5: Valid domain hint from AI statement parser.
-    final sanitizedDomain = MerchantNormalizer.sanitizeDomain(aiDomainHint);
+    // Layer 2.5: Valid domain hint.
+    final sanitizedDomain = MerchantNormalizer.sanitizeDomain(domainHint);
     if (sanitizedDomain != null) {
       final now = _clock();
       final logo = MerchantLogo(
         normalizedKey: normalized.normalizedKey,
-        displayName: (hintText != null && hintText.isNotEmpty)
-            ? hintText
-            : rawDescription.trim(),
+        displayName: rawDescription.trim(),
         domain: sanitizedDomain,
         logoUrl: _primaryUrlForDomain(sanitizedDomain),
         fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(sanitizedDomain),
@@ -152,23 +104,14 @@ class MerchantLogoService {
   /// Full layered resolution including Drift cache and Brandfetch Search API.
   Future<MerchantLogo> resolve(
     String rawDescription, {
-    String? aiMerchantName,
-    String? aiDomainHint,
+    String? domainHint,
   }) async {
-    final syncHit = resolveSync(
-      rawDescription,
-      aiMerchantName: aiMerchantName,
-      aiDomainHint: aiDomainHint,
-    );
+    final syncHit = resolveSync(rawDescription, domainHint: domainHint);
     if (syncHit != null) {
       return syncHit;
     }
 
-    final hintText = aiMerchantName?.trim();
-    final primaryInput = (hintText != null && hintText.isNotEmpty)
-        ? hintText
-        : rawDescription;
-    final normalized = MerchantNormalizer.normalize(primaryInput);
+    final normalized = MerchantNormalizer.normalize(rawDescription);
     final key = normalized.normalizedKey;
 
     final existingFuture = _inFlight[key];
@@ -267,18 +210,14 @@ class MerchantLogoService {
 
   /// Resolves multiple merchants concurrently with deduplication by normalized key.
   Future<void> resolveBatch(
-    Iterable<MerchantLookupRequest> requests, {
+    Iterable<String> descriptions, {
     int maxConcurrency = 4,
   }) async {
-    final uniqueByKey = <String, MerchantLookupRequest>{};
-    for (final request in requests) {
-      final hintText = request.merchantNameHint?.trim();
-      final primaryInput = (hintText != null && hintText.isNotEmpty)
-          ? hintText
-          : request.description;
-      final normalized = MerchantNormalizer.normalize(primaryInput);
+    final uniqueByKey = <String, String>{};
+    for (final description in descriptions) {
+      final normalized = MerchantNormalizer.normalize(description);
       if (normalized.isEmpty) continue;
-      uniqueByKey.putIfAbsent(normalized.normalizedKey, () => request);
+      uniqueByKey.putIfAbsent(normalized.normalizedKey, () => description);
     }
 
     final items = uniqueByKey.values.toList();
@@ -292,12 +231,7 @@ class MerchantLogoService {
     Future<void> worker() async {
       while (true) {
         if (nextIndex >= items.length) return;
-        final current = items[nextIndex++];
-        await resolve(
-          current.description,
-          aiMerchantName: current.merchantNameHint,
-          aiDomainHint: current.domainHint,
-        );
+        await resolve(items[nextIndex++]);
       }
     }
 

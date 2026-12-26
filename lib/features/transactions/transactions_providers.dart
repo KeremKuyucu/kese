@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/cpi_calculator.dart';
 import '../../core/utils/merchant_normalizer.dart';
 import '../../data/providers/repository_providers.dart';
+import '../../core/constants/categories.dart';
 import '../../domain/models/expense.dart';
+import 'expense_labels.dart';
 
 /// Sort options for the Transactions screen.
 enum ExpenseSort {
@@ -25,6 +27,7 @@ class TransactionsFilterState {
     required this.selectedMonth,
     this.searchQuery = '',
     this.selectedCategory,
+    this.selectedGroup,
     this.sort = ExpenseSort.dateDesc,
     this.isRealCpi = false,
     this.searchAllMonths = true,
@@ -34,6 +37,9 @@ class TransactionsFilterState {
   final DateTime selectedMonth;
   final String searchQuery;
   final String? selectedCategory;
+
+  /// Narrows [selectedCategory] to one of its groups.
+  final String? selectedGroup;
   final ExpenseSort sort;
   final bool isRealCpi;
 
@@ -54,6 +60,8 @@ class TransactionsFilterState {
     String? searchQuery,
     String? selectedCategory,
     bool clearCategory = false,
+    String? selectedGroup,
+    bool clearGroup = false,
     ExpenseSort? sort,
     bool? isRealCpi,
     bool? searchAllMonths,
@@ -65,6 +73,9 @@ class TransactionsFilterState {
       selectedCategory: clearCategory
           ? null
           : (selectedCategory ?? this.selectedCategory),
+      selectedGroup: clearCategory || clearGroup
+          ? null
+          : (selectedGroup ?? this.selectedGroup),
       sort: sort ?? this.sort,
       isRealCpi: isRealCpi ?? this.isRealCpi,
       searchAllMonths: searchAllMonths ?? this.searchAllMonths,
@@ -92,8 +103,12 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
     if (category == null) {
       state = state.copyWith(clearCategory: true);
     } else {
-      state = state.copyWith(selectedCategory: category);
+      state = state.copyWith(selectedCategory: category, clearGroup: true);
     }
+  }
+
+  void setGroup(String? group) {
+    state = state.copyWith(selectedGroup: group, clearGroup: group == null);
   }
 
   void setSort(ExpenseSort sort) {
@@ -207,12 +222,18 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
             expense.category != filter.selectedCategory) {
           return false;
         }
+        if (filter.selectedGroup != null &&
+            expense.group != filter.selectedGroup) {
+          return false;
+        }
         if (normalizedQuery.isNotEmpty) {
+          // The bank's own text too: it is what a statement shows.
           final inDesc = MerchantNormalizer.foldTurkish(
-            expense.description,
+            '${expense.description} ${expense.bankDescription ?? ''}',
           ).contains(normalizedQuery);
           final inCat = MerchantNormalizer.foldTurkish(
-            expense.category,
+            '${ExpenseCategories.fromKey(expense.category).label} '
+            '${expense.groupLabel}',
           ).contains(normalizedQuery);
           final inInst =
               expense.installment?.toLowerCase().contains(normalizedQuery) ??

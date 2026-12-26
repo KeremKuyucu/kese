@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_service.dart';
-import 'package:flutter_finance_tracker/features/transactions/statement_extract_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -204,35 +203,13 @@ void main() {
     );
 
     await service.resolveBatch(const [
-      MerchantLookupRequest(description: 'ATOLYE KITAP ISTANBUL'),
-      MerchantLookupRequest(description: 'POS*ATOLYE KITAP #102'),
-      MerchantLookupRequest(description: 'MIGROS TICARET A.S.'),
+      'ATOLYE KITAP ISTANBUL',
+      'POS*ATOLYE KITAP #102',
+      'MIGROS TICARET A.S.',
     ]);
 
     expect(remoteCalls, 1);
     expect((await repo.getByKey('atolye kitap'))?.domain, 'atolyekitap.com');
     expect((await repo.getByKey('migros'))?.domain, 'migros.com.tr');
-  });
-
-  test('ExtractedExpenseDraft parses optional merchant hints safely', () {
-    final withHints = ExtractedExpenseDraft.fromJson({
-      'date': '2026-12-20',
-      'description': 'POS*KAHVEDUNYASI KADIKOY',
-      'amount': 215,
-      'category': 'Yeme-İçme',
-      'merchant_name': 'Kahve Dünyası',
-      'merchant_domain': 'https://www.kahvedunyasi.com/',
-    });
-    expect(withHints.merchantName, 'Kahve Dünyası');
-    expect(withHints.merchantDomain, 'kahvedunyasi.com');
-
-    final legacy = ExtractedExpenseDraft.fromJson({
-      'date': '2026-12-20',
-      'description': 'Zara Giyim',
-      'amount': 1250.5,
-      'category': 'Giyim',
-    });
-    expect(legacy.merchantName, isNull);
-    expect(legacy.merchantDomain, isNull);
   });
 }

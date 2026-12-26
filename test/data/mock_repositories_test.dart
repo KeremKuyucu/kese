@@ -17,7 +17,7 @@ void main() {
         description: 'Migros',
         amount: 450.50,
         currency: 'TRY',
-        category: 'Pazar / Market',
+        category: 'Market',
         installment: '2/6',
         createdAt: DateTime.utc(2026, 12, 20, 12),
         updatedAt: DateTime.utc(2026, 12, 20, 12),
@@ -68,7 +68,7 @@ void main() {
         periodType: BudgetPeriodType.monthly,
         startDate: DateTime(2026, 12, 1),
         categoryFilterMode: CategoryFilterMode.include,
-        categories: const ['Yeme-İçme', 'Pazar / Market'],
+        categories: const ['Yeme-İçme', 'Market'],
         createdAt: utcNow,
         updatedAt: utcNow,
       );
@@ -86,7 +86,7 @@ void main() {
       expect(remoteJson['amount_limit'], 5000.0);
       expect(remoteJson['period_type'], 'monthly');
       expect(remoteJson['category_filter_mode'], 'include');
-      expect(remoteJson['categories'], ['Yeme-İçme', 'Pazar / Market']);
+      expect(remoteJson['categories'], ['Yeme-İçme', 'Market']);
       expect(remoteJson.containsKey('is_synced'), isFalse);
       expect(Budget.fromJson(remoteJson), includeBudget);
 
@@ -98,11 +98,11 @@ void main() {
         periodType: BudgetPeriodType.weekly,
         startDate: DateTime(2026, 12, 14),
         categoryFilterMode: CategoryFilterMode.exclude,
-        categories: const ['Faturalar'],
+        categories: const ['Fatura'],
         createdAt: refDate,
         updatedAt: refDate,
       );
-      expect(excludeBudget.matchesCategory('Faturalar'), isFalse);
+      expect(excludeBudget.matchesCategory('Fatura'), isFalse);
       expect(excludeBudget.matchesCategory('Yeme-İçme'), isTrue);
       final (wStart, wEnd) = excludeBudget.currentPeriodRange(
         DateTime(2026, 12, 21),

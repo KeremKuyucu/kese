@@ -22,11 +22,11 @@ class SubscriptionMatcher {
     for (final expense in expenses) {
       final subId = expense.subscriptionId;
       if (subId == null) continue;
-      final key = MerchantNormalizer.normalize(
-        expense.description,
-      ).normalizedKey;
-      if (key.isNotEmpty) {
-        _learnedKeys.putIfAbsent(subId, () => {}).add(key);
+      for (final name in [expense.description, ?expense.bankDescription]) {
+        final key = MerchantNormalizer.normalize(name).normalizedKey;
+        if (key.isNotEmpty) {
+          _learnedKeys.putIfAbsent(subId, () => {}).add(key);
+        }
       }
     }
   }

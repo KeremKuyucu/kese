@@ -149,6 +149,7 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
               amount: AppFormatters.parseAmount(_amountController.text)!,
               currency: widget.initialIncome?.currency ?? 'TRY',
               category: _category,
+              bankDescription: widget.initialIncome?.bankDescription,
               repeatDay: _repeats ? _repeatDay : null,
               createdAt: widget.initialIncome?.createdAt ?? now,
               updatedAt: now,
