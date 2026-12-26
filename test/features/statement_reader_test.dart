@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_draft.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/merchant_memory.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/duplicate_finder.dart';
@@ -387,6 +388,68 @@ void main() {
     });
   });
 
+  test('money from the user\'s own bank is skipped', () {
+    ({List<StatementDraft> drafts, int skipped}) read(Set<String> banks) =>
+        classifyStatement(
+          _papara([
+            [
+              '25.12.2026 10:00:00',
+              'Gelen Transfer',
+              'Enpara',
+              'TRY',
+              1000.0,
+              0.0,
+              1500.0,
+            ],
+            [
+              '24.12.2026 10:00:00',
+              'Gelen Transfer',
+              'Ziraat Bankası',
+              'TRY',
+              500.0,
+              0.0,
+              500.0,
+            ],
+          ]).entries,
+          owner: StatementOwner(banks: banks),
+          memory: MerchantMemory(),
+        );
+    expect(read({}).drafts, hasLength(2));
+    final result = read({'Enpara', 'İş Bankası'});
+    expect(result.skipped, 1);
+    expect(result.drafts.single.description, 'Ziraat Bankası');
+  });
+
+  test('a saved transfer explains both of its sides', () {
+    final day = DateTime(2026, 12, 5);
+    StatementDraft draft(double amount, {bool isIncome = false}) =>
+        StatementDraft(
+          date: day,
+          description: 'NAYS',
+          amount: amount,
+          category: 'Diğer',
+          isIncome: isIncome,
+        );
+    expect(
+      findDuplicates(
+        [draft(700), draft(700), draft(700, isIncome: true), draft(5)],
+        expenses: const [],
+        incomes: const [],
+        transfers: [
+          Transfer(
+            id: 't',
+            date: day,
+            amount: 700,
+            fromAccountId: 'a',
+            createdAt: _created,
+            updatedAt: _created,
+          ),
+        ],
+      ),
+      {0: 't', 2: 't'},
+    );
+  });
+
   test('each saved record explains one draft', () {
     final day = DateTime(2026, 12, 5);
     StatementDraft draft(
@@ -427,7 +490,8 @@ void main() {
               updatedAt: _created,
             ),
         ],
-      ),
+        transfers: const [],
+      ).keys,
       {1, 2, 3},
     );
   });

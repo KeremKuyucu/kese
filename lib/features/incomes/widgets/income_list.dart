@@ -32,9 +32,11 @@ class IncomeList extends ConsumerWidget {
           data: (data) {
             if (data.items.isEmpty) {
               return TransactionsEmptyState(
-                message: filter.searchQuery.trim().isEmpty
+                message:
+                    filter.searchQuery.trim().isEmpty &&
+                        filter.selectedAccountId == null
                     ? '${AppFormatters.monthName(month.month)} için gelir yok.'
-                    : 'Aramaya uygun gelir bulunamadı.',
+                    : 'Filtreye uygun gelir bulunamadı.',
                 actionLabel: 'Gelir Ekle',
                 onAction: () {
                   AppHaptics.light();

@@ -8,6 +8,9 @@ import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
+import '../../domain/models/account.dart';
+import '../accounts/account_balances.dart';
+import '../accounts/widgets/transfer_list.dart';
 import '../incomes/widgets/income_list.dart';
 import 'transactions_providers.dart';
 import 'widgets/expense_form_sheet.dart';
@@ -108,6 +111,91 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         .setCategory(chosen == '__ALL__' ? null : chosen);
   }
 
+  Future<void> _pickAccount(String? current) async {
+    const all = '__ALL__';
+    final accounts = ref
+        .read(accountBalancesProvider)
+        .where((b) => b.account.kind == AccountKind.bank);
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      builder: (sheetContext) {
+        ListTile option(
+          String value,
+          IconData icon,
+          String title, {
+          String? subtitle,
+        }) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: (current ?? all) == value
+              ? const Icon(Icons.check_rounded)
+              : null,
+          onTap: () => Navigator.of(sheetContext).pop(value),
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hesap Filtresi',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                option(all, Icons.apps_rounded, 'Tüm Hesaplar'),
+                for (final AccountBalance(:account, current: balance)
+                    in accounts)
+                  option(
+                    account.id,
+                    Icons.account_balance_outlined,
+                    account.name,
+                    // Tells apart accounts with the same name.
+                    subtitle: 'Bakiye ${AppFormatters.currency(balance)}',
+                  ),
+                option(
+                  TransactionsFilterState.noAccount,
+                  Icons.help_outline_rounded,
+                  'Hesabı seçilmemiş',
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (chosen == null) return;
+    AppHaptics.selection();
+    ref
+        .read(transactionsFilterProvider.notifier)
+        .setAccount(chosen == all ? null : chosen);
+  }
+
+  /// Empty until there is an account to choose.
+  List<Widget> _accountChip(String? selected) {
+    final accounts = [
+      for (final account in ref.watch(accountsStreamProvider).value ?? const <Account>[])
+        if (account.kind == AccountKind.bank) account,
+    ];
+    if (accounts.isEmpty) return const [];
+    final label = switch (selected) {
+      null => 'Tüm Hesaplar',
+      TransactionsFilterState.noAccount => 'Hesabı seçilmemiş',
+      _ => accounts.where((a) => a.id == selected).firstOrNull?.name ?? 'Hesap',
+    };
+    return [
+      ActionChip(
+        avatar: const Icon(Icons.account_balance_outlined, size: 18),
+        label: Text(label),
+        onPressed: () => _pickAccount(selected),
+      ),
+      const SizedBox(width: 8),
+    ];
+  }
+
   static List<String> _groupsOf(String? category) =>
       category == null ? const [] : ExpenseCategories.fromKey(category).groups;
 
@@ -157,6 +245,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final filter = ref.watch(transactionsFilterProvider);
     final viewAsync = ref.watch(transactionsViewDataProvider);
     final notifier = ref.read(transactionsFilterProvider.notifier);
+    final showsExpenses = filter.tab == TransactionsTab.expenses;
     final groups = _groupsOf(filter.selectedCategory);
     final months = _buildMonths(now);
 
@@ -256,21 +345,24 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                child: SegmentedButton<bool>(
+                child: SegmentedButton<TransactionsTab>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Giderler')),
-                    ButtonSegment(value: true, label: Text('Gelirler')),
+                  segments: [
+                    for (final tab in TransactionsTab.values)
+                      ButtonSegment(
+                        value: tab,
+                        label: Text(tab.labelTr, maxLines: 1),
+                      ),
                   ],
-                  selected: {filter.showIncomes},
+                  selected: {filter.tab},
                   onSelectionChanged: (values) {
                     AppHaptics.selection();
-                    notifier.setShowIncomes(values.first);
+                    notifier.setTab(values.first);
                   },
                 ),
               ),
             ),
-            if (!filter.showIncomes)
+            if (showsExpenses)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -291,9 +383,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   controller: _searchController,
                   onChanged: notifier.setSearchQuery,
                   decoration: InputDecoration(
-                    hintText: filter.showIncomes
-                        ? 'Gelir ara...'
-                        : 'Harcama veya kategori ara...',
+                    hintText: switch (filter.tab) {
+                      TransactionsTab.expenses =>
+                        'Harcama veya kategori ara...',
+                      TransactionsTab.incomes => 'Gelir ara...',
+                      TransactionsTab.transfers => 'Aktarma ara...',
+                    },
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: filter.searchQuery.isNotEmpty
                         ? IconButton(
@@ -338,8 +433,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   ),
                 ),
               ),
+            if (!showsExpenses)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(children: _accountChip(filter.selectedAccountId)),
+                ),
+              ),
             // Horizontally scrollable filter & Nominal/Reel (TÜFE) chip bar
-            if (!filter.showIncomes)
+            if (showsExpenses)
             SliverToBoxAdapter(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -387,6 +489,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                       onPressed: () => _pickCategory(filter.selectedCategory),
                     ),
                     const SizedBox(width: 8),
+                    ..._accountChip(filter.selectedAccountId),
                     ActionChip(
                       avatar: const Icon(Icons.sort_rounded, size: 18),
                       label: Text(filter.sort.chipLabelTr),
@@ -408,7 +511,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
             ),
-            if (!filter.showIncomes && groups.isNotEmpty)
+            if (showsExpenses && groups.isNotEmpty)
               SliverToBoxAdapter(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -433,10 +536,14 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            if (filter.showIncomes)
-              const SliverPadding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 96),
-                sliver: SliverToBoxAdapter(child: IncomeList()),
+            if (!showsExpenses)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                sliver: SliverToBoxAdapter(
+                  child: filter.tab == TransactionsTab.incomes
+                      ? const IncomeList()
+                      : const TransferList(),
+                ),
               )
             else
             viewAsync.when(

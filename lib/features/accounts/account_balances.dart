@@ -5,6 +5,7 @@ import '../../data/providers/repository_providers.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
+import '../../domain/models/transfer.dart';
 import '../transactions/statement_reader/statement_parser.dart';
 
 @immutable
@@ -27,14 +28,11 @@ List<AccountBalance> computeAccountBalances({
   required List<Account> accounts,
   required List<Expense> expenses,
   required List<Income> incomes,
+  required List<Transfer> transfers,
 }) {
   AccountBalance balanceOf(Account account) {
-    bool isLater(String? accountId, DateTime date, DateTime createdAt) {
-      if (accountId != account.id) return false;
-      final day = DateTime(date.year, date.month, date.day);
-      if (day != account.balanceDate) return day.isAfter(account.balanceDate);
-      return createdAt.isAfter(account.balanceSetAt);
-    }
+    bool isLater(String? accountId, DateTime date, DateTime createdAt) =>
+        accountId == account.id && _isNewer(account, date, createdAt);
 
     var current = account.balance;
     var count = 0;
@@ -48,6 +46,13 @@ List<AccountBalance> computeAccountBalances({
       current += i.amount;
       count++;
     }
+    for (final t in transfers) {
+      if (!_isNewer(account, t.date, t.createdAt)) continue;
+      final change = _changeOf(t, account);
+      if (change == 0) continue;
+      current += change;
+      count++;
+    }
     return AccountBalance(
       account: account,
       current: current,
@@ -57,6 +62,18 @@ List<AccountBalance> computeAccountBalances({
 
   return [for (final account in accounts) balanceOf(account)];
 }
+
+/// Whether a record is newer than the known balance of [account].
+bool _isNewer(Account account, DateTime date, DateTime createdAt) {
+  final day = DateTime(date.year, date.month, date.day);
+  if (day != account.balanceDate) return day.isAfter(account.balanceDate);
+  return createdAt.isAfter(account.balanceSetAt);
+}
+
+/// What [transfer] adds to [account]; negative when the money left it.
+double _changeOf(Transfer transfer, Account account) =>
+    (transfer.toAccountId == account.id ? transfer.amount : 0) -
+    (transfer.fromAccountId == account.id ? transfer.amount : 0);
 
 /// What a statement says about the money at one bank.
 @immutable
@@ -104,6 +121,21 @@ class StatementBalance {
   bool hasMoves(AccountKind kind) => moves.any((move) => move.kind == kind);
 }
 
+/// The bank account [statement] belongs to, or `null` when it is a new one.
+Account? findStatementAccount(
+  List<Account> accounts,
+  StatementBalance statement,
+) {
+  final banks = accounts.where(
+    (a) => a.bank == statement.bank && a.kind == AccountKind.bank,
+  );
+  final last4 = statement.ibanLast4;
+  return last4 == null
+      ? banks.firstOrNull
+      : banks.where((a) => a.ibanLast4 == last4).firstOrNull ??
+            banks.where((a) => a.ibanLast4 == null).firstOrNull;
+}
+
 /// Accounts to save after loading a statement.
 ///
 /// The bank account takes over the statement's closing balance, which stays
@@ -112,24 +144,22 @@ class StatementBalance {
 List<Account> planAccountUpdates({
   required List<Account> accounts,
   required StatementBalance statement,
+  required List<Transfer> transfers,
   required DateTime now,
   required String newId,
 }) {
   final atBank = accounts.where((a) => a.bank == statement.bank).toList();
   final updates = <Account>[];
 
-  final banks = atBank.where((a) => a.kind == AccountKind.bank);
   final last4 = statement.ibanLast4;
-  final known = last4 == null
-      ? banks.firstOrNull
-      : banks.where((a) => a.ibanLast4 == last4).firstOrNull ??
-            banks.where((a) => a.ibanLast4 == null).firstOrNull;
+  final known = findStatementAccount(accounts, statement);
   if (known == null || !statement.lastDate.isBefore(known.balanceDate)) {
     final account =
         known ??
         Account(
           id: newId,
-          name: banks.isEmpty ? statement.bank : '${statement.bank} •• $last4',
+          name: atBank.every((a) => a.kind != AccountKind.bank)
+              ? statement.bank : '${statement.bank} •• $last4',
           bank: statement.bank,
           balance: 0,
           balanceDate: statement.lastDate,
@@ -166,6 +196,30 @@ List<Account> planAccountUpdates({
     }
     // Hand-set balances keep their date until something really changes them.
     if (added.abs() < 0.005 && counted == null) continue;
+
+    // The new balance takes over from transfers entered by hand, so it has to
+    // include those that this statement does not show.
+    final shown = [
+      for (final move in statement.moves)
+        if (move.kind == kind &&
+            (move.date.isAfter(pot.balanceDate) ||
+                counted != null && move.date == pot.balanceDate))
+          move,
+    ];
+    for (final transfer in transfers) {
+      final change = _changeOf(transfer, pot);
+      if (change == 0 ||
+          transfer.date.isAfter(statement.lastDate) ||
+          !_isNewer(pot, transfer.date, transfer.createdAt)) {
+        continue;
+      }
+      final index = shown.indexWhere(
+        (move) =>
+            (move.amount - change).abs() < 0.005 &&
+            move.date.difference(transfer.date).inDays.abs() <= 1,
+      );
+      index < 0 ? added += change : shown.removeAt(index);
+    }
     updates.add(
       pot.withBalance(
         pot.balance + added,
@@ -184,5 +238,6 @@ final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {
     accounts: ref.watch(accountsStreamProvider).value ?? const [],
     expenses: ref.watch(expensesStreamProvider).value ?? const [],
     incomes: ref.watch(incomesStreamProvider).value ?? const [],
+    transfers: ref.watch(transfersStreamProvider).value ?? const [],
   );
 });

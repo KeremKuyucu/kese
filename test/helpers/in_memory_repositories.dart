@@ -7,6 +7,7 @@ import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/repositories/account_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_finance_tracker/domain/repositories/expense_repository.d
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/transfer_repository.dart';
 
 /// Reactive in-memory implementation of [ExpenseRepository] for tests.
 class InMemoryExpenseRepository implements ExpenseRepository {
@@ -502,6 +504,50 @@ class InMemoryAccountRepository implements AccountRepository {
   Future<void> softDeleteAccount(String id) async {
     _items.remove(id);
     _controller.add(_items.values.toList());
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+class InMemoryTransferRepository implements TransferRepository {
+  InMemoryTransferRepository({List<Transfer> initialTransfers = const []})
+    : _items = {for (final transfer in initialTransfers) transfer.id: transfer};
+
+  final Map<String, Transfer> _items;
+  final StreamController<List<Transfer>> _controller =
+      StreamController<List<Transfer>>.broadcast();
+
+  List<Transfer> _snapshot() =>
+      _items.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+
+  @override
+  Stream<List<Transfer>> watchTransfers() {
+    return Stream<List<Transfer>>.multi((multi) {
+      multi.add(_snapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Transfer>> getTransfers() async => _snapshot();
+
+  @override
+  Future<void> saveTransfer(Transfer transfer) async {
+    _items[transfer.id] = transfer;
+    _controller.add(_snapshot());
+  }
+
+  @override
+  Future<void> softDeleteTransfer(String id) async {
+    _items.remove(id);
+    _controller.add(_snapshot());
   }
 
   @override

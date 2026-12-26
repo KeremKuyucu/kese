@@ -22,6 +22,17 @@ enum ExpenseSort {
   final String chipLabelTr;
 }
 
+/// What the Transactions screen lists.
+enum TransactionsTab {
+  expenses('Giderler'),
+  incomes('Gelirler'),
+  transfers('Aktarmalar');
+
+  const TransactionsTab(this.labelTr);
+
+  final String labelTr;
+}
+
 @immutable
 class TransactionsFilterState {
   const TransactionsFilterState({
@@ -29,10 +40,11 @@ class TransactionsFilterState {
     this.searchQuery = '',
     this.selectedCategory,
     this.selectedGroup,
+    this.selectedAccountId,
     this.sort = ExpenseSort.dateDesc,
     this.isRealCpi = false,
     this.searchAllMonths = true,
-    this.showIncomes = false,
+    this.tab = TransactionsTab.expenses,
   });
 
   final DateTime selectedMonth;
@@ -41,20 +53,31 @@ class TransactionsFilterState {
 
   /// Narrows [selectedCategory] to one of its groups.
   final String? selectedGroup;
+
+  /// Shows one account's records, or with [noAccount] those without any.
+  final String? selectedAccountId;
+
+  static const String noAccount = '';
+
   final ExpenseSort sort;
   final bool isRealCpi;
 
   /// Whether a search looks through every month instead of the selected one.
   final bool searchAllMonths;
 
-  /// Whether the screen lists incomes instead of expenses.
-  final bool showIncomes;
+  final TransactionsTab tab;
 
   bool get isSearchingAllMonths =>
       searchAllMonths && searchQuery.trim().isNotEmpty;
 
   bool get hasActiveFilter =>
-      searchQuery.trim().isNotEmpty || selectedCategory != null;
+      searchQuery.trim().isNotEmpty ||
+      selectedCategory != null ||
+      selectedAccountId != null;
+
+  bool matchesAccount(String? accountId) =>
+      selectedAccountId == null ||
+      (accountId ?? noAccount) == selectedAccountId;
 
   TransactionsFilterState copyWith({
     DateTime? selectedMonth,
@@ -63,10 +86,12 @@ class TransactionsFilterState {
     bool clearCategory = false,
     String? selectedGroup,
     bool clearGroup = false,
+    String? selectedAccountId,
+    bool clearAccount = false,
     ExpenseSort? sort,
     bool? isRealCpi,
     bool? searchAllMonths,
-    bool? showIncomes,
+    TransactionsTab? tab,
   }) {
     return TransactionsFilterState(
       selectedMonth: selectedMonth ?? this.selectedMonth,
@@ -77,10 +102,13 @@ class TransactionsFilterState {
       selectedGroup: clearCategory || clearGroup
           ? null
           : (selectedGroup ?? this.selectedGroup),
+      selectedAccountId: clearAccount
+          ? null
+          : (selectedAccountId ?? this.selectedAccountId),
       sort: sort ?? this.sort,
       isRealCpi: isRealCpi ?? this.isRealCpi,
       searchAllMonths: searchAllMonths ?? this.searchAllMonths,
-      showIncomes: showIncomes ?? this.showIncomes,
+      tab: tab ?? this.tab,
     );
   }
 }
@@ -112,6 +140,13 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
     state = state.copyWith(selectedGroup: group, clearGroup: group == null);
   }
 
+  void setAccount(String? accountId) {
+    state = state.copyWith(
+      selectedAccountId: accountId,
+      clearAccount: accountId == null,
+    );
+  }
+
   void setSort(ExpenseSort sort) {
     state = state.copyWith(sort: sort);
   }
@@ -128,20 +163,24 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
     state = state.copyWith(searchAllMonths: value);
   }
 
-  /// Switches the Transactions screen to the incomes of [month].
-  void showIncomesOf(DateTime month) {
+  /// Switches the Transactions screen to [tab] in [month].
+  void showMonth(TransactionsTab tab, DateTime month) {
     state = state.copyWith(
       selectedMonth: DateTime(month.year, month.month),
-      showIncomes: true,
+      tab: tab,
     );
   }
 
-  void setShowIncomes(bool value) {
-    state = state.copyWith(showIncomes: value);
+  void setTab(TransactionsTab tab) {
+    state = state.copyWith(tab: tab);
   }
 
   void clearFilters() {
-    state = state.copyWith(searchQuery: '', clearCategory: true);
+    state = state.copyWith(
+      searchQuery: '',
+      clearCategory: true,
+      clearAccount: true,
+    );
   }
 }
 
@@ -225,6 +264,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
 
       bool isShown(Expense expense) {
         if (!isInPeriod(expense)) return false;
+        if (!filter.matchesAccount(expense.accountId)) return false;
         if (filter.selectedCategory != null &&
             expense.category != filter.selectedCategory) {
           return false;

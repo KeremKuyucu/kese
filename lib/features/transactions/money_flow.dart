@@ -91,6 +91,7 @@ class MoneyFlow {
           ? purchase.subcategory
           : (isKnown ? shop.group : null),
       bankDescription: refund.bankDescription,
+      accountId: refund.accountId,
       createdAt: refund.createdAt,
       updatedAt: refund.updatedAt,
     );

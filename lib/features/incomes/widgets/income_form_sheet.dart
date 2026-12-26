@@ -183,7 +183,7 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
           label: 'Göster',
           onPressed: () {
             AppHaptics.light();
-            filter.showIncomesOf(date);
+            filter.showMonth(TransactionsTab.incomes, date);
             router.go(AppRoutes.transactions);
           },
         ),

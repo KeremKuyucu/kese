@@ -4,6 +4,7 @@ import 'package:flutter_finance_tracker/data/providers/repository_providers.dart
 import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
 import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
@@ -73,6 +74,7 @@ List<Override> buildMockAppOverrides(
   DateTime Function()? clock,
   List<Income> incomes = const [],
   List<Account> accounts = const [],
+  List<Transfer> transfers = const [],
   IncomeRepository? incomeRepository,
 }) {
   return [
@@ -107,6 +109,11 @@ List<Override> buildMockAppOverrides(
     }),
     accountRepositoryProvider.overrideWith((ref) {
       final repo = InMemoryAccountRepository(initialAccounts: accounts);
+      ref.onDispose(repo.dispose);
+      return repo;
+    }),
+    transferRepositoryProvider.overrideWith((ref) {
+      final repo = InMemoryTransferRepository(initialTransfers: transfers);
       ref.onDispose(repo.dispose);
       return repo;
     }),

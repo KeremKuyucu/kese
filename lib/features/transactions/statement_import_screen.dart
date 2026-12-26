@@ -47,6 +47,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
   /// Accounts whose balance this statement changes.
   List<Account> _accountUpdates = const [];
+
+  /// Used when this statement's account is not known yet.
+  String _newAccountId = '';
+
+  /// Records saved earlier that get this statement's account.
+  _SavedRecords _unlinked = (expenses: const [], incomes: const []);
   List<StatementDraft> _drafts = const [];
 
   String _formatBytes(int bytes) {
@@ -85,7 +91,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   /// Marks what is saved already and links subscription payments.
   StatementDraft _annotate(
     StatementDraft draft, {
-    required bool isDuplicate,
+    required String? savedRecordId,
   }) {
     final subscription = draft.isIncome
         ? null
@@ -101,8 +107,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         ? _subscriptionCategories[subscription?.category]
         : null;
     return draft.copyWith(
-      isPossibleDuplicate: isDuplicate,
-      isSelected: draft.isSelected && !isDuplicate,
+      savedRecordId: savedRecordId,
+      isSelected: draft.isSelected && savedRecordId == null,
       matchedSubscriptionId: subscription?.id,
       category: known?.$1,
       subcategory: known == null
@@ -135,10 +141,11 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       result.drafts,
       expenses: expenses,
       incomes: incomes,
+      transfers: await ref.read(transferRepositoryProvider).getTransfers(),
     );
     final annotated = [
       for (final (index, draft) in result.drafts.indexed)
-        _annotate(draft, isDuplicate: duplicates.contains(index)),
+        _annotate(draft, savedRecordId: duplicates[index]),
     ];
 
     // Look up all logos at once instead of one by one while scrolling.
@@ -149,12 +156,15 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       ]),
     );
 
+    _newAccountId = _uuid.v4();
     final accountUpdates = await _planAccountUpdates(result.balance);
+    final unlinked = await _findUnlinked(annotated, result.balance);
 
     if (mounted) {
       setState(() {
         _result = result;
         _accountUpdates = accountUpdates;
+        _unlinked = unlinked;
         // New records first; the rest is only there to double-check.
         _drafts = [
           ...annotated.where((d) => !d.isPossibleDuplicate),
@@ -169,9 +179,50 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     return planAccountUpdates(
       accounts: await ref.read(accountRepositoryProvider).getAccounts(),
       statement: balance,
+      transfers: await ref.read(transferRepositoryProvider).getTransfers(),
       now: ref.read(clockProvider)(),
-      newId: _uuid.v4(),
+      newId: _newAccountId,
     );
+  }
+
+  /// Saved records that [drafts] show again and that have no account yet.
+  Future<_SavedRecords> _findUnlinked(
+    List<StatementDraft> drafts,
+    StatementBalance? balance,
+  ) async {
+    if (balance == null) {
+      return (expenses: const <Expense>[], incomes: const <Income>[]);
+    }
+    final ids = {
+      for (final draft in drafts)
+        // A selected one is something else that only looks the same.
+        if (!draft.isSelected) ?draft.savedRecordId,
+    };
+    // Newer than the statement, it would change the balance once linked.
+    bool isUnlinked(String id, String? accountId, DateTime date) =>
+        ids.contains(id) &&
+        accountId == null &&
+        !date.isAfter(balance.lastDate);
+    final expenses = await ref.read(expenseRepositoryProvider).getExpenses();
+    final incomes = await ref.read(incomeRepositoryProvider).getIncomes();
+    return (
+      expenses: [
+        for (final e in expenses)
+          if (isUnlinked(e.id, e.accountId, e.date)) e,
+      ],
+      incomes: [
+        for (final i in incomes)
+          if (isUnlinked(i.id, i.accountId, i.date)) i,
+      ],
+    );
+  }
+
+  /// The account the records of this statement were paid from.
+  Future<String?> _statementAccountId() async {
+    final balance = _result?.balance;
+    if (balance == null) return null;
+    final accounts = await ref.read(accountRepositoryProvider).getAccounts();
+    return findStatementAccount(accounts, balance)?.id ?? _newAccountId;
   }
 
   /// Records the bank wrote the same way, in the same direction.
@@ -214,7 +265,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
   Future<void> _saveSelected() async {
     final selected = _drafts.where((d) => d.isSelected).toList();
-    if ((selected.isEmpty && _accountUpdates.isEmpty) || _saving) {
+    if ((selected.isEmpty && !_changesOnlyAccounts) || _saving) {
       return;
     }
     AppHaptics.medium();
@@ -222,7 +273,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
     final repo = ref.read(expenseRepositoryProvider);
     final now = ref.read(nowProvider);
+    final accountId = await _statementAccountId();
+    final unlinked = await _findUnlinked(_drafts, _result?.balance);
 
+    for (final expense in unlinked.expenses) {
+      await repo.updateExpense(expense.copyWith(accountId: accountId));
+    }
     for (final draft in selected.where((d) => !d.isIncome)) {
       await repo.addExpense(
         Expense(
@@ -235,6 +291,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           subcategory: draft.subcategory,
           bankDescription: draft.bankDescription,
           subscriptionId: draft.subscriptionId,
+          accountId: accountId,
           createdAt: now,
           updatedAt: now,
           isSynced: false,
@@ -243,6 +300,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     }
 
     final incomes = [
+      for (final income in unlinked.incomes)
+        income.copyWith(accountId: accountId),
       for (final draft in selected.where((d) => d.isIncome))
         Income(
           id: _uuid.v4(),
@@ -251,6 +310,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           amount: draft.amount,
           category: draft.category,
           bankDescription: draft.bankDescription,
+          accountId: accountId,
           createdAt: now,
           updatedAt: now,
         ),
@@ -269,9 +329,14 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     await ref.read(subscriptionLinkerProvider).settle(linkedIds);
 
     if (mounted) {
-      final imported = selected.isEmpty
-          ? 'Bakiye güncellendi.'
-          : '${_countText(selected)} içe aktarıldı.';
+      final linked = unlinked.expenses.length + unlinked.incomes.length;
+      final imported = [
+        if (selected.isNotEmpty)
+          '${_countText(selected)} içe aktarıldı.'
+        else if (accountUpdates.isNotEmpty)
+          'Bakiye güncellendi.',
+        if (linked > 0) '$linked eski kayıt hesaba bağlandı.',
+      ].join(' ');
       final message = linkedIds.isEmpty
           ? imported
           : '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.';
@@ -292,8 +357,16 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     ].join(', ');
   }
 
+  int get _unlinkedCount =>
+      _unlinked.expenses.length + _unlinked.incomes.length;
+
+  /// Whether saving is useful without selecting any record.
+  bool get _changesOnlyAccounts =>
+      _accountUpdates.isNotEmpty || _unlinkedCount > 0;
+
   void _reset() {
     setState(() {
+      _unlinked = (expenses: const [], incomes: const []);
       _selectedFile = null;
       _result = null;
       _accountUpdates = const [];
@@ -360,7 +433,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                     ],
                     FilledButton(
                       onPressed:
-                          (selectedCount == 0 && _accountUpdates.isEmpty) ||
+                          (selectedCount == 0 && !_changesOnlyAccounts) ||
                               _saving
                           ? null
                           : _saveSelected,
@@ -372,6 +445,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                             ? 'Kaydediliyor...'
                             : selectedCount == 0 && _accountUpdates.isNotEmpty
                             ? 'Yalnızca Bakiyeyi Güncelle'
+                            : selectedCount == 0 && _unlinkedCount > 0
+                            ? 'Kayıtları Hesaba Bağla ($_unlinkedCount)'
                             : hasIncomes
                             ? 'Seçilenleri Kaydet ($selectedCount)'
                             : 'Seçilenleri Kaydet ($selectedCount • $expenseTotal)',
@@ -688,6 +763,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           'Hesap bakiyen bu ekstreden daha yeni, değişmeyecek',
           semantic.mutedText,
         ),
+      if (_unlinkedCount > 0)
+        (
+          'Daha önce kaydettiğin $_unlinkedCount kayıt '
+              '${bankUpdate?.name ?? balance.bank} hesabına bağlanacak',
+          semantic.mutedText,
+        ),
       for (final kind in const [AccountKind.savings, AccountKind.investment])
         if (balance.hasMoves(kind))
           if (_accountUpdates.where((a) => a.kind == kind).firstOrNull
@@ -916,3 +997,5 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     );
   }
 }
+
+typedef _SavedRecords = ({List<Expense> expenses, List<Income> incomes});

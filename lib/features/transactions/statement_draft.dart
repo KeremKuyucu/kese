@@ -13,7 +13,7 @@ class StatementDraft {
     this.subcategory,
     this.bankDescription,
     this.isSelected = true,
-    this.isPossibleDuplicate = false,
+    this.savedRecordId,
     this.matchedSubscriptionId,
     this.linkToSubscription = true,
     this.isIncome = false,
@@ -29,7 +29,9 @@ class StatementDraft {
   /// The bank's own text; [description] is the name to show and save.
   final String? bankDescription;
   final bool isSelected;
-  final bool isPossibleDuplicate;
+
+  /// The saved expense or income this probably is, if any.
+  final String? savedRecordId;
 
   /// Subscription this charge appears to pay for, if any.
   final String? matchedSubscriptionId;
@@ -43,6 +45,8 @@ class StatementDraft {
   /// Why the user should look at this record before saving it, if at all.
   final String? note;
 
+  bool get isPossibleDuplicate => savedRecordId != null;
+
   String? get subscriptionId =>
       linkToSubscription ? matchedSubscriptionId : null;
 
@@ -52,7 +56,7 @@ class StatementDraft {
     String? subcategory,
     bool clearSubcategory = false,
     bool? isSelected,
-    bool? isPossibleDuplicate,
+    String? savedRecordId,
     String? matchedSubscriptionId,
     bool? linkToSubscription,
   }) {
@@ -64,7 +68,7 @@ class StatementDraft {
       subcategory: clearSubcategory ? null : (subcategory ?? this.subcategory),
       bankDescription: bankDescription,
       isSelected: isSelected ?? this.isSelected,
-      isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
+      savedRecordId: savedRecordId ?? this.savedRecordId,
       matchedSubscriptionId:
           matchedSubscriptionId ?? this.matchedSubscriptionId,
       linkToSubscription: linkToSubscription ?? this.linkToSubscription,

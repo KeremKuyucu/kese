@@ -10,6 +10,7 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_re
 import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_transfer_repository.dart';
 import 'package:flutter_finance_tracker/data/remote/remote_table.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
@@ -20,6 +21,7 @@ import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -52,6 +54,7 @@ class _FakeRemoteDataSource implements RemoteDataSource {
   Map<String, Expense> get expenses => _alive(RemoteTables.expenses);
   Map<String, Income> get incomes => _alive(RemoteTables.incomes);
   Map<String, Account> get accounts => _alive(RemoteTables.accounts);
+  Map<String, Transfer> get transfers => _alive(RemoteTables.transfers);
   Map<String, Budget> get budgets => _alive(RemoteTables.budgets);
 
   /// A write by another device.
@@ -129,6 +132,7 @@ void main() {
   late DriftExpenseRepository expenseRepo;
   late DriftIncomeRepository incomeRepo;
   late DriftAccountRepository accountRepo;
+  late DriftTransferRepository transferRepo;
   late DriftSubscriptionRepository subRepo;
   late DriftCpiRepository cpiRepo;
   late DriftBudgetRepository budgetRepo;
@@ -140,6 +144,7 @@ void main() {
     expenseRepo = DriftExpenseRepository(db: db, clock: () => now);
     incomeRepo = DriftIncomeRepository(db: db, clock: () => now);
     accountRepo = DriftAccountRepository(db: db, clock: () => now);
+    transferRepo = DriftTransferRepository(db: db, clock: () => now);
     subRepo = DriftSubscriptionRepository(db: db, clock: () => now);
     cpiRepo = DriftCpiRepository(db: db);
     budgetRepo = DriftBudgetRepository(db: db, clock: () => now);
@@ -148,6 +153,7 @@ void main() {
       expenseRepository: expenseRepo,
       incomeRepository: incomeRepo,
       accountRepository: accountRepo,
+      transferRepository: transferRepo,
       subscriptionRepository: subRepo,
       budgetRepository: budgetRepo,
       cpiRepository: cpiRepo,
@@ -469,6 +475,33 @@ void main() {
     expect(await syncService.countPending(), 0);
   });
 
+  test('transfers are synced with an account left open', () async {
+    final transfer = Transfer(
+      id: 't',
+      date: DateTime(2026, 12, 20),
+      amount: 700,
+      fromAccountId: 'acc',
+      note: 'NAYS',
+      createdAt: now,
+      updatedAt: now,
+    );
+    await transferRepo.saveTransfer(transfer);
+    expect(await syncService.countPending(), 1);
+    expect((await syncService.synchronize()).succeeded, isTrue);
+    expect(await syncService.countPending(), 0);
+    final saved = (await transferRepo.getTransfers()).single;
+    expect(
+      (saved.date, saved.amount, saved.note, saved.createdAt),
+      (transfer.date, 700, 'NAYS', now),
+    );
+    expect((saved.fromAccountId, saved.toAccountId), ('acc', null));
+
+    await transferRepo.softDeleteTransfer('t');
+    await syncService.synchronize();
+    expect(remote.transfers, isEmpty);
+    expect(await transferRepo.getTransfers(), isEmpty);
+  });
+
   Expense expense(String id, {double amount = 10, String name = 'Market'}) =>
       Expense(
         id: id,
@@ -632,6 +665,7 @@ void main() {
         expenseRepository: expenseRepo,
         incomeRepository: incomeRepo,
         accountRepository: accountRepo,
+        transferRepository: transferRepo,
         subscriptionRepository: subRepo,
         budgetRepository: budgetRepo,
         cpiRepository: cpiRepo,
@@ -701,6 +735,7 @@ void main() {
       RemoteTables.expenses,
       RemoteTables.incomes,
       RemoteTables.accounts,
+      RemoteTables.transfers,
       RemoteTables.subscriptions,
       RemoteTables.budgets,
     ]) {
@@ -712,6 +747,7 @@ void main() {
   Future<void> dropAccounts(AppDatabase db) async {
     await db.customStatement('DROP TABLE sync_checkpoints');
     await db.customStatement('DROP TABLE account_entries');
+    await db.customStatement('DROP TABLE transfer_entries');
     for (final table in ['expense_entries', 'income_entries']) {
       await db.customStatement('ALTER TABLE $table DROP COLUMN account_id');
     }
@@ -729,6 +765,7 @@ void main() {
     final upgraded = AppDatabase(NativeDatabase(file));
     addTearDown(upgraded.close);
     expect(await DriftAccountRepository(db: upgraded).getAccounts(), isEmpty);
+    expect(await DriftTransferRepository(db: upgraded).getTransfers(), isEmpty);
     expect(await DriftExpenseRepository(db: upgraded).getExpenses(), isEmpty);
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
@@ -756,6 +793,7 @@ void main() {
       'ALTER TABLE expense_entries DROP COLUMN subscription_id',
     );
     await old.customStatement('DROP TABLE account_entries');
+    await old.customStatement('DROP TABLE transfer_entries');
     await old.customStatement('DROP TABLE sync_checkpoints');
     for (final column in ['bank_description', 'subcategory', 'account_id']) {
       await old.customStatement(

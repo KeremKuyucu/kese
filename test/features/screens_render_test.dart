@@ -128,6 +128,8 @@ void main() {
     // Open QuickAddSheet -> Abonelik Ekle
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Abonelik Ekle'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Abonelik Ekle'));
     await tester.pumpAndSettle();
     expect(find.byType(SubscriptionFormSheet), findsOneWidget);

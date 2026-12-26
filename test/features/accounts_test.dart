@@ -6,8 +6,10 @@ import 'package:flutter_finance_tracker/data/providers/repository_providers.dart
 import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/features/accounts/account_balances.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_file_picker.dart';
+import 'package:flutter_finance_tracker/features/transactions/transactions_providers.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/statement_parser.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/statement_sheet.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_draft.dart';
@@ -61,10 +63,31 @@ ParsedStatement _papara(List<(String, String, String, double, double)> rows) =>
       ]),
     ]);
 
-List<Account> _plan(List<Account> accounts, StatementBalance statement) =>
+Transfer _transfer(
+  double amount,
+  int day, {
+  String? from,
+  String? to,
+  int hour = 13,
+}) => Transfer(
+  id: '$amount-$day',
+  date: DateTime(2026, 12, day),
+  amount: amount,
+  fromAccountId: from,
+  toAccountId: to,
+  createdAt: DateTime(2026, 12, day, hour),
+  updatedAt: _now,
+);
+
+List<Account> _plan(
+  List<Account> accounts,
+  StatementBalance statement, {
+  List<Transfer> transfers = const [],
+}) =>
     planAccountUpdates(
       accounts: accounts,
       statement: statement,
+      transfers: transfers,
       now: _now,
       newId: 'new',
     );
@@ -228,8 +251,60 @@ void main() {
           updatedAt: _now,
         ),
       ],
+      transfers: const [],
     ).single;
     expect((balance.current, balance.laterRecords), (1160, 3));
+  });
+
+  test('a transfer moves money without changing the total', () {
+    final balances = computeAccountBalances(
+      accounts: [_account('a', 1000), _account('b', 50)],
+      expenses: const [],
+      incomes: const [],
+      transfers: [
+        _transfer(300, 11, from: 'a', to: 'b'),
+        // Known when the balances were set.
+        _transfer(5, 9, from: 'a', to: 'b'),
+        _transfer(7, 10, from: 'a', to: 'b', hour: 11),
+        // To an account outside the app.
+        _transfer(100, 12, from: 'a'),
+      ],
+    );
+    expect(
+      [for (final b in balances) (b.current, b.laterRecords)],
+      [(600, 2), (350, 1)],
+    );
+  });
+
+  test('a statement takes over from transfers entered by hand', () {
+    final investment = _account(
+      'inv',
+      5000,
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+    );
+    final transfers = [
+      // The statement shows this one as well.
+      _transfer(1000, 15, from: 'enpara', to: 'inv'),
+      // Another bank's money, and one after the balance was typed that day.
+      _transfer(40, 16, from: 'papara', to: 'inv'),
+      _transfer(70, 10, from: 'enpara', to: 'inv'),
+      _transfer(9, 25, from: 'enpara', to: 'inv'),
+    ];
+    double shown(Account account) => computeAccountBalances(
+      accounts: [account],
+      expenses: const [],
+      incomes: const [],
+      transfers: transfers,
+    ).single.current;
+
+    expect(shown(investment), 6119);
+    final updated = _plan(
+      [investment],
+      _statement(invested: [(10, 70), (15, 1000)]),
+      transfers: transfers,
+    ).singleWhere((a) => a.id == 'inv');
+    expect(shown(updated), 6119);
   });
 
   test('a dot can separate thousands', () {
@@ -237,6 +312,102 @@ void main() {
     expect(AppFormatters.parseAmount('-1.250.000'), -1250000);
     expect(AppFormatters.parseAmount('12.50'), 12.5);
     expect(AppFormatters.parseAmount('0.125'), 0.125);
+  });
+
+  testWidgets('a transfer is added, listed, changed and deleted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: buildMockAppOverrides(
+        _now,
+        accounts: [
+          _account('Enpara', 1000, bank: 'Enpara'),
+          _account('Papara', 50),
+          _account(
+            'Enpara Yatırım',
+            4000,
+            kind: AccountKind.investment,
+            bank: 'Enpara',
+          ),
+        ],
+      ),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    Future<void> choose(String label, String account) async {
+      await tap(find.widgetWithText(DropdownButtonFormField<String>, label));
+      await tap(find.textContaining(account).last);
+    }
+
+    Map<String, double> balances() => {
+      for (final b in container.read(accountBalancesProvider))
+        b.account.name: b.current,
+    };
+    final spentBefore = container
+        .read(transactionsViewDataProvider)
+        .value
+        ?.totalAmount;
+
+    await tap(find.byType(FloatingActionButton));
+    await tap(find.text('Aktarma Ekle'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Tutar (₺)'),
+      '300',
+    );
+    await tester.pumpAndSettle();
+    await choose('Çıktığı hesap', 'Enpara • ');
+    await choose('Girdiği hesap', 'Enpara • ');
+    await tap(find.text('Aktarmayı Kaydet'));
+    expect(find.text('İki hesap aynı olamaz.'), findsOneWidget);
+    await choose('Girdiği hesap', 'Papara • ');
+    await tap(find.text('Aktarmayı Kaydet'));
+    expect(balances(), {'Enpara': 700, 'Papara': 350, 'Enpara Yatırım': 4000});
+
+    await tap(find.text('Göster'));
+    expect(find.text('Enpara → Papara'), findsOneWidget);
+    expect(
+      container.read(transactionsViewDataProvider).value?.totalAmount,
+      spentBefore,
+    );
+    container.read(transactionsFilterProvider.notifier).setAccount('Papara');
+    await tester.pumpAndSettle();
+    expect(find.text('Enpara → Papara'), findsOneWidget);
+    container
+        .read(transactionsFilterProvider.notifier)
+        .setAccount('Enpara Yatırım');
+    await tester.pumpAndSettle();
+    expect(find.text('Filtreye uygun aktarma bulunamadı.'), findsOneWidget);
+    container.read(transactionsFilterProvider.notifier).setAccount(null);
+    await tester.pumpAndSettle();
+
+    await tap(find.text('Enpara → Papara'));
+    await choose('Girdiği hesap', 'Başka hesabım');
+    await tap(find.text('Değişiklikleri Kaydet'));
+    expect(find.text('Enpara → Başka hesabım'), findsOneWidget);
+    expect(balances()['Papara'], 50);
+
+    await tap(find.text('Enpara → Başka hesabım'));
+    await tap(find.text('Aktarmayı Sil'));
+    expect(balances()['Enpara'], 1000);
+    await tap(find.text('Geri Al'));
+    expect(balances()['Enpara'], 700);
   });
 
   testWidgets('an account is added, used by an expense and corrected', (

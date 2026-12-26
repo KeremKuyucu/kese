@@ -7,10 +7,18 @@ import 'statement_parser.dart';
 
 /// Names and IBANs that belong to the user, collected from their statements.
 class StatementOwner {
-  const StatementOwner({this.names = const {}, this.ibans = const {}});
+  const StatementOwner({
+    this.names = const {},
+    this.ibans = const {},
+    this.banks = const {},
+  });
 
   final Set<String> names;
   final Set<String> ibans;
+
+  /// Other banks where the user has an account. Papara writes only the bank's
+  /// name when the user sends money to themselves.
+  final Set<String> banks;
 }
 
 /// Decides which movements are spending, which are income and which are neither.
@@ -33,6 +41,8 @@ class StatementOwner {
       if (_fold(name).contains(' ')) _fold(name).split(' ').last,
   };
 
+  final banks = owner.banks.map(_fold).toSet();
+
   final drafts = <StatementDraft>[];
   var skipped = 0;
   for (var i = 0; i < entries.length; i++) {
@@ -49,7 +59,8 @@ class StatementOwner {
         (isTransfer &&
             (names.any((name) => name.hasMatch(text)) ||
                 RegExp(r'\bhesabim').hasMatch(text) ||
-                owner.ibans.any(compact.contains)));
+                owner.ibans.any(compact.contains) ||
+                banks.contains(_fold(_counterparty(entry.description)))));
 
     if (entry.amount == 0 || isOwn || cancelled.contains(i)) {
       skipped++;

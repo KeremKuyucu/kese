@@ -1,26 +1,31 @@
 import '../../../domain/models/expense.dart';
 import '../../../domain/models/income.dart';
+import '../../../domain/models/sync_record.dart';
+import '../../../domain/models/transfer.dart';
 import '../statement_draft.dart';
 
-/// Indexes of [drafts] that are probably saved already.
+/// Finds the [drafts] that are probably saved already: the draft's index with
+/// the id of the record it matches.
 ///
 /// The user may have renamed a record, so day and amount decide and the text
 /// only breaks ties. Each saved record explains one draft at most: buying the
 /// same thing twice in a day stays two records.
-Set<int> findDuplicates(
+Map<int, String> findDuplicates(
   List<StatementDraft> drafts, {
   required List<Expense> expenses,
   required List<Income> incomes,
+  required List<Transfer> transfers,
 }) {
   final openExpenses = [...expenses];
   final openIncomes = [...incomes];
-  final duplicates = <int>{};
+  final duplicates = <int, String>{};
 
-  bool take<T>(List<T> open, bool Function(T record) test) {
+  String? take<T extends SyncRecord>(
+    List<T> open,
+    bool Function(T record) test,
+  ) {
     final index = open.indexWhere(test);
-    if (index < 0) return false;
-    open.removeAt(index);
-    return true;
+    return index < 0 ? null : open.removeAt(index).id;
   }
 
   // Either side may have been renamed, but not what the bank wrote.
@@ -37,34 +42,48 @@ Set<int> findDuplicates(
   for (final (maxDays, needsText) in [(0, true), (0, false), (5, false)]) {
     for (var i = 0; i < drafts.length; i++) {
       final draft = drafts[i];
-      if (duplicates.contains(i)) continue;
+      if (duplicates.containsKey(i)) continue;
       bool matches(DateTime date, double amount, String name, String? bank) =>
           (amount - draft.amount).abs() < 0.01 &&
           _daysBetween(date, draft.date) <= maxDays &&
           (!needsText || sameText(draft, name, bank));
 
       final found = draft.isIncome
-          ? (maxDays == 0 || draft.category != 'İade') &&
-                take(
-                  openIncomes,
-                  (r) => matches(
-                    r.date,
-                    r.amount,
-                    r.description,
-                    r.bankDescription,
-                  ),
-                )
-          : maxDays == 0 &&
-                take(
-                  openExpenses,
-                  (r) => matches(
-                    r.date,
-                    r.amount,
-                    r.description,
-                    r.bankDescription,
-                  ),
-                );
-      if (found) duplicates.add(i);
+          ? maxDays > 0 && draft.category == 'İade'
+                ? null
+                : take(
+                    openIncomes,
+                    (r) => matches(
+                      r.date,
+                      r.amount,
+                      r.description,
+                      r.bankDescription,
+                    ),
+                  )
+          : maxDays > 0
+          ? null
+          : take(
+              openExpenses,
+              (r) =>
+                  matches(r.date, r.amount, r.description, r.bankDescription),
+            );
+      if (found != null) duplicates[i] = found;
+    }
+  }
+
+  // Money moved between the user's own accounts is not spent or earned. Both
+  // banks may show the same transfer, each from its own side.
+  for (final isIncome in [false, true]) {
+    final open = [...transfers];
+    for (final (i, draft) in drafts.indexed) {
+      if (draft.isIncome != isIncome || duplicates.containsKey(i)) continue;
+      final found = take(
+        open,
+        (t) =>
+            (t.amount - draft.amount).abs() < 0.01 &&
+            _daysBetween(t.date, draft.date) == 0,
+      );
+      if (found != null) duplicates[i] = found;
     }
   }
   return duplicates;

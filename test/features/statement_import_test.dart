@@ -7,6 +7,10 @@ import 'package:flutter_finance_tracker/features/transactions/statement_file_pic
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/local_statement_reader.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/core/router/app_router.dart';
+import 'package:flutter_finance_tracker/features/accounts/account_balances.dart';
+import 'package:flutter_finance_tracker/features/incomes/incomes_providers.dart';
+import 'package:flutter_finance_tracker/features/transactions/transactions_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -230,6 +234,150 @@ void main() {
     expect(expenses.where((e) => e.description == 'Ali Örnek'), isEmpty);
     expect(incomes.singleWhere((i) => i.description == 'Cashback').amount, 50);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('records of a statement get its account and can be filtered', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    StatementReadResult statement(List<StatementDraft> drafts) =>
+        StatementReadResult(
+          period: 'Aralık 2026',
+          bankName: 'Papara',
+          entryCount: drafts.length,
+          drafts: drafts,
+          balance: StatementBalance(
+            bank: 'Papara',
+            ibanLast4: null,
+            closing: 900,
+            firstDate: DateTime(2026, 12),
+            lastDate: refDate,
+          ),
+        );
+    final container = ProviderContainer(
+      overrides: [
+        ...buildMockAppOverrides(
+          refDate,
+          // Loaded after everything saved that day.
+          clock: () => refDate.add(const Duration(hours: 23)),
+        ),
+        statementFilePickerProvider.overrideWithValue(
+          _FakeFilePicker(
+            PickedStatementFile(bytes: Uint8List(8), fileName: 'papara.xlsx'),
+          ),
+        ),
+        localStatementReaderProvider.overrideWithValue(
+          _FakeReader(
+            statement([
+              // Saved before, without an account.
+              StatementDraft(
+                date: refDate,
+                description: 'Migros Haftalık Market',
+                amount: 1485.40,
+                category: 'Market',
+              ),
+              StatementDraft(
+                date: refDate,
+                description: 'Kahveci',
+                amount: 80,
+                category: 'Yeme-İçme',
+              ),
+              StatementDraft(
+                date: refDate,
+                description: 'Harçlık',
+                amount: 300,
+                category: 'Diğer',
+                isIncome: true,
+              ),
+            ]),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ekstre Yükle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dosya seçmek için dokunun'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Daha önce kaydettiğin 1 kayıt Papara hesabına bağlanacak'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Seçilenleri Kaydet (2)'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '1 harcama, 1 gelir içe aktarıldı. 1 eski kayıt hesaba bağlandı.',
+      ),
+      findsOneWidget,
+    );
+
+    final account = (await container
+            .read(accountRepositoryProvider)
+            .getAccounts())
+        .single;
+    final expenses = await container
+        .read(expenseRepositoryProvider)
+        .getExpenses();
+    final incomes = await container.read(incomeRepositoryProvider).getIncomes();
+    expect(
+      {
+        for (final e in expenses)
+          if (e.accountId == account.id) e.description,
+      },
+      {'Migros Haftalık Market', 'Kahveci'},
+    );
+    expect(incomes.singleWhere((i) => i.amount == 300).accountId, account.id);
+    // The bank's balance already contains them.
+    final balance = container.read(accountBalancesProvider).single;
+    expect((balance.current, balance.laterRecords), (900, 0));
+
+    ScaffoldMessenger.of(
+      tester.element(find.byType(Scaffold).first),
+    ).clearSnackBars();
+    container.read(goRouterProvider).go(AppRoutes.transactions);
+    await tester.pumpAndSettle();
+    Future<void> choose(String current, String next) async {
+      await tester.ensureVisible(find.widgetWithText(ActionChip, current));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ActionChip, current));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, next));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await choose('Tüm Hesaplar', 'Papara');
+    TransactionsViewData view() =>
+        container.read(transactionsViewDataProvider).requireValue;
+    expect(view().count, 2);
+    expect(view().totalAmount, closeTo(1565.40, 0.001));
+
+    await tester.tap(find.text('Gelirler'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(incomesViewDataProvider).requireValue.items.single.amount,
+      300,
+    );
+    await choose('Papara', 'Hesabı seçilmemiş');
+    expect(view().items.every((i) => i.expense.accountId == null), isTrue);
+    await choose('Hesabı seçilmemiş', 'Tüm Hesaplar');
+    expect(
+      container.read(transactionsFilterProvider).hasActiveFilter,
+      isFalse,
+    );
   });
 
   testWidgets('a file that cannot be read says why', (tester) async {

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/app_haptics.dart';
+import '../../features/accounts/widgets/transfer_form_sheet.dart';
 import '../../features/analysis/analysis_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
@@ -225,6 +226,7 @@ class AppShellScaffold extends StatelessWidget {
             context,
             onAddExpense: () => showExpenseFormSheet(context),
             onAddIncome: () => showIncomeFormSheet(context),
+            onAddTransfer: () => showTransferFormSheet(context),
             onImportStatement: () => context.push(AppRoutes.statementImport),
             onAddSubscription: () => showSubscriptionFormSheet(context),
             onAddBudget: () => showBudgetFormSheet(context),

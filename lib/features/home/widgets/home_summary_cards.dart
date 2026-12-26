@@ -313,7 +313,10 @@ class _BalanceCard extends ConsumerWidget {
                     AppHaptics.light();
                     ref
                         .read(transactionsFilterProvider.notifier)
-                        .showIncomesOf(ref.read(nowProvider));
+                        .showMonth(
+                          TransactionsTab.incomes,
+                          ref.read(nowProvider),
+                        );
                     context.go(AppRoutes.transactions);
                   },
                   child: const Text('Gelirleri yönet'),

@@ -4,6 +4,7 @@ import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
 import '../../domain/models/subscription.dart';
 import '../../domain/models/sync_record.dart';
+import '../../domain/models/transfer.dart';
 
 /// How records of type [T] are read from and written to a Supabase table.
 class RemoteTable<T extends SyncRecord> {
@@ -91,6 +92,23 @@ abstract final class RemoteTables {
       'deleted_at': _timestamp(account.deletedAt),
     },
     labelOf: (account) => account.name,
+  );
+
+  static final transfers = RemoteTable<Transfer>(
+    name: 'transfers',
+    columns: 'id, date, amount, from_account_id, to_account_id, note, created_at, updated_at, deleted_at',
+    fromJson: (json) => Transfer.fromJson(json).copyWith(isSynced: true),
+    toJson: (transfer) => {
+      'id': transfer.id,
+      'date': _dateOnly(transfer.date),
+      'amount': transfer.amount,
+      'from_account_id': transfer.fromAccountId,
+      'to_account_id': transfer.toAccountId,
+      'note': transfer.note,
+      'created_at': _timestamp(transfer.createdAt),
+      'deleted_at': _timestamp(transfer.deletedAt),
+    },
+    labelOf: (transfer) => transfer.note ?? 'Aktarma',
   );
 
   static final subscriptions = RemoteTable<Subscription>(

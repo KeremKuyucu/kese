@@ -7,6 +7,7 @@ Future<void> showQuickAddSheet(
   BuildContext context, {
   VoidCallback? onAddExpense,
   VoidCallback? onAddIncome,
+  VoidCallback? onAddTransfer,
   VoidCallback? onImportStatement,
   VoidCallback? onAddSubscription,
   VoidCallback? onAddBudget,
@@ -63,6 +64,17 @@ Future<void> showQuickAddSheet(
                   AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onAddIncome?.call();
+                },
+              ),
+              const SizedBox(height: 10),
+              _QuickAddTile(
+                icon: Icons.swap_horiz_rounded,
+                title: 'Aktarma Ekle',
+                subtitle: 'Kendi hesapların arasında taşıdığın para',
+                onTap: () {
+                  AppHaptics.light();
+                  Navigator.of(sheetContext).pop();
+                  onAddTransfer?.call();
                 },
               ),
               const SizedBox(height: 10),

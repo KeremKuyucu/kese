@@ -89,6 +89,23 @@ class AccountEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Local SQLite cache table for `public.transfers` plus offline sync columns.
+class TransferEntries extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get date => dateTime()();
+  RealColumn get amount => real()();
+  TextColumn get fromAccountId => text().nullable()();
+  TextColumn get toAccountId => text().nullable()();
+  TextColumn get note => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Local SQLite cache table for `public.cpi_indices`.
 class CpiIndexEntries extends Table {
   TextColumn get period => text()();
@@ -153,6 +170,7 @@ class SyncCheckpoints extends Table {
     ExpenseEntries,
     IncomeEntries,
     AccountEntries,
+    TransferEntries,
     SubscriptionEntries,
     CpiIndexEntries,
     BudgetEntries,
@@ -165,7 +183,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -203,6 +221,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 8) {
         await m.createTable(syncCheckpoints);
       }
+      if (from < 9) {
+        await m.createTable(transferEntries);
+      }
     },
   );
 
@@ -212,6 +233,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(expenseEntries).go();
       await delete(incomeEntries).go();
       await delete(accountEntries).go();
+      await delete(transferEntries).go();
       await delete(subscriptionEntries).go();
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();

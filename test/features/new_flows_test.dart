@@ -10,6 +10,7 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_reposi
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_transfer_repository.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
@@ -358,6 +359,7 @@ void main() {
         expenseRepository: DriftExpenseRepository(db: db),
         incomeRepository: DriftIncomeRepository(db: db),
         accountRepository: DriftAccountRepository(db: db),
+        transferRepository: DriftTransferRepository(db: db),
         subscriptionRepository: DriftSubscriptionRepository(db: db),
         budgetRepository: DriftBudgetRepository(db: db),
         cpiRepository: DriftCpiRepository(db: db),

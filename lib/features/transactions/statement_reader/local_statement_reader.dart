@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/expense.dart';
 import '../../../domain/models/income.dart';
 import '../../accounts/account_balances.dart';
@@ -73,7 +74,15 @@ class DeviceStatementReader implements LocalStatementReader {
     final ibans = {...?prefs?.getStringList(ibanKey), ?statement.iban};
     await prefs?.setStringList(nameKey, names.toList());
     await prefs?.setStringList(ibanKey, ibans.toList());
-    return StatementOwner(names: {...names, ?user?.displayName}, ibans: ibans);
+    final accounts = await _ref.read(accountRepositoryProvider).getAccounts();
+    return StatementOwner(
+      names: {...names, ?user?.displayName},
+      ibans: ibans,
+      banks: {
+        for (final account in accounts)
+          if (account.bank != statement.bankName) ?account.bank,
+      },
+    );
   }
 }
 

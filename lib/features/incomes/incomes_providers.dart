@@ -31,6 +31,7 @@ final incomesViewDataProvider = Provider<AsyncValue<IncomesViewData>>((ref) {
         if ((filter.isSearchingAllMonths ||
                 (income.date.year == filter.selectedMonth.year &&
                     income.date.month == filter.selectedMonth.month)) &&
+            filter.matchesAccount(income.accountId) &&
             MerchantNormalizer.foldTurkish(
               '${income.description} ${income.category}',
             ).contains(query))
