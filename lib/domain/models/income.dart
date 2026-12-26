@@ -11,6 +11,7 @@ class Income {
     required this.amount,
     this.currency = 'TRY',
     required this.category,
+    this.repeatDay,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -23,6 +24,9 @@ class Income {
   final double amount;
   final String currency;
   final String category;
+
+  /// Day of the month on which this income repeats, or `null` when it does not.
+  final int? repeatDay;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -36,6 +40,8 @@ class Income {
     double? amount,
     String? currency,
     String? category,
+    int? repeatDay,
+    bool clearRepeatDay = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -49,6 +55,7 @@ class Income {
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
       category: category ?? this.category,
+      repeatDay: clearRepeatDay ? null : (repeatDay ?? this.repeatDay),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -65,6 +72,7 @@ class Income {
       amount: double.parse(json['amount'].toString()),
       currency: (json['currency'] as String?) ?? 'TRY',
       category: json['category'] as String,
+      repeatDay: json['repeat_day'] as int?,
       createdAt: createdAt,
       updatedAt: createdAt,
     );
@@ -80,6 +88,7 @@ class Income {
             other.amount == amount &&
             other.currency == currency &&
             other.category == category &&
+            other.repeatDay == repeatDay &&
             other.createdAt == createdAt &&
             other.updatedAt == updatedAt &&
             other.deletedAt == deletedAt &&
@@ -94,6 +103,7 @@ class Income {
     amount,
     currency,
     category,
+    repeatDay,
     createdAt,
     updatedAt,
     deletedAt,

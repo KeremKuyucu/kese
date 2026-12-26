@@ -24,6 +24,7 @@ class DriftIncomeRepository implements IncomeRepository {
       amount: row.amount,
       currency: row.currency,
       category: row.category,
+      repeatDay: row.repeatDay,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt,
@@ -41,6 +42,7 @@ class DriftIncomeRepository implements IncomeRepository {
       amount: Value(income.amount),
       currency: Value(income.currency),
       category: Value(income.category),
+      repeatDay: Value(income.repeatDay),
       createdAt: Value(income.createdAt),
       updatedAt: Value(income.updatedAt),
       deletedAt: Value(income.deletedAt),
@@ -71,15 +73,22 @@ class DriftIncomeRepository implements IncomeRepository {
   }
 
   @override
-  Future<void> saveIncome(Income income) async {
-    final record = income.copyWith(
-      updatedAt: _clock(),
-      clearDeletedAt: true,
-      isSynced: false,
-    );
-    await _db
-        .into(_db.incomeEntries)
-        .insertOnConflictUpdate(_toCompanion(record));
+  Future<void> saveIncome(Income income) => saveIncomes([income]);
+
+  @override
+  Future<void> saveIncomes(List<Income> incomes) async {
+    await _db.transaction(() async {
+      for (final income in incomes) {
+        final record = income.copyWith(
+          updatedAt: _clock(),
+          clearDeletedAt: true,
+          isSynced: false,
+        );
+        await _db
+            .into(_db.incomeEntries)
+            .insertOnConflictUpdate(_toCompanion(record));
+      }
+    });
     _onLocalMutation?.call();
   }
 

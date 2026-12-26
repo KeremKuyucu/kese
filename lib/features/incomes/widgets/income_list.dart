@@ -6,6 +6,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
+import '../../../domain/models/income.dart';
 import '../../transactions/transactions_providers.dart';
 import '../../transactions/widgets/transactions_empty_state.dart';
 import '../incomes_providers.dart';
@@ -74,7 +76,7 @@ class IncomeList extends ConsumerWidget {
                     children: [
                       for (var i = 0; i < data.items.length; i++) ...[
                         if (i > 0) const Divider(height: 1),
-                        _buildTile(context, data, i),
+                        _IncomeTile(income: data.items[i]),
                       ],
                     ],
                   ),
@@ -85,15 +87,28 @@ class IncomeList extends ConsumerWidget {
         );
   }
 
-  Widget _buildTile(BuildContext context, IncomesViewData data, int index) {
+}
+
+enum _IncomeAction { edit, delete }
+
+class _IncomeTile extends ConsumerWidget {
+  const _IncomeTile({required this.income});
+
+  final Income income;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final income = data.items[index];
     final meta = IncomeCategories.fromKey(income.category);
+
+    void edit() {
+      AppHaptics.light();
+      showIncomeFormSheet(context, initialIncome: income);
+    }
+
     return ListTile(
-      onTap: () {
-        AppHaptics.light();
-        showIncomeFormSheet(context, initialIncome: income);
-      },
+      onTap: edit,
+      contentPadding: const EdgeInsets.only(left: 16, right: 4),
       leading: Icon(meta.icon, color: meta.color),
       title: Text(
         income.description,
@@ -101,17 +116,46 @@ class IncomeList extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '${AppFormatters.fullDate(income.date)} • ${meta.label}',
-        maxLines: 1,
+        '${AppFormatters.fullDate(income.date)}\n'
+        '${income.repeatDay == null ? '' : 'Her ay • '}${meta.label}',
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(
-        '+${AppFormatters.currency(income.amount, currency: income.currency)}',
-        style: theme.textTheme.bodyLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: context.semanticColors.income,
-          fontFeatures: AppTheme.tabularFigures,
-        ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '+${AppFormatters.currency(income.amount, currency: income.currency)}',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: context.semanticColors.income,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
+          PopupMenuButton<_IncomeAction>(
+            tooltip: 'Gelir seçenekleri',
+            onSelected: (action) {
+              switch (action) {
+                case _IncomeAction.edit:
+                  edit();
+                case _IncomeAction.delete:
+                  AppHaptics.heavy();
+                  deleteIncomeWithUndo(
+                    income,
+                    repository: ref.read(incomeRepositoryProvider),
+                    messenger: ScaffoldMessenger.of(context),
+                  );
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: _IncomeAction.edit,
+                child: Text('Düzenle'),
+              ),
+              PopupMenuItem(value: _IncomeAction.delete, child: Text('Sil')),
+            ],
+          ),
+        ],
       ),
     );
   }

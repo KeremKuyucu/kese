@@ -101,7 +101,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   Future<List<Income>> fetchIncomes() async {
     final rows = await _fetchAll(
       'incomes',
-      'id, date, description, amount, currency, category, created_at',
+      'id, date, description, amount, currency, category, repeat_day, created_at',
     );
     return [
       for (final row in rows) Income.fromJson(row).copyWith(isSynced: true),
@@ -117,6 +117,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'amount': income.amount,
       'currency': income.currency,
       'category': income.category,
+      'repeat_day': income.repeatDay,
       'created_at': income.createdAt.toUtc().toIso8601String(),
     });
   }

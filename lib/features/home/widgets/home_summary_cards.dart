@@ -1,10 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/categories.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
 import '../../incomes/widgets/income_form_sheet.dart';
+import '../../transactions/transactions_providers.dart';
 import '../home_providers.dart';
 
 /// Balanced, borderless Material 3 summary cards for the Home screen.
@@ -244,13 +250,13 @@ class HomeSummaryCards extends StatelessWidget {
 }
 
 /// This month's income and what is left of it after expenses.
-class _BalanceCard extends StatelessWidget {
+class _BalanceCard extends ConsumerWidget {
   const _BalanceCard({required this.stats});
 
   final HomeDashboardStats stats;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
 
@@ -292,12 +298,27 @@ class _BalanceCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              'Gelir: ${AppFormatters.currency(stats.monthlyIncomeTotal)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: semantic.mutedText,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Gelir: ${AppFormatters.currency(stats.monthlyIncomeTotal)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: semantic.mutedText,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    AppHaptics.light();
+                    ref
+                        .read(transactionsFilterProvider.notifier)
+                        .showIncomesOf(ref.read(nowProvider));
+                    context.go(AppRoutes.transactions);
+                  },
+                  child: const Text('Gelirleri yönet'),
+                ),
+              ],
             ),
           ],
         ),

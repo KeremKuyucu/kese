@@ -112,6 +112,14 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
     state = state.copyWith(searchAllMonths: value);
   }
 
+  /// Switches the Transactions screen to the incomes of [month].
+  void showIncomesOf(DateTime month) {
+    state = state.copyWith(
+      selectedMonth: DateTime(month.year, month.month),
+      showIncomes: true,
+    );
+  }
+
   void setShowIncomes(bool value) {
     state = state.copyWith(showIncomes: value);
   }

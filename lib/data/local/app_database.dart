@@ -53,6 +53,7 @@ class IncomeEntries extends Table {
   RealColumn get amount => real()();
   TextColumn get currency => text().withDefault(const Constant('TRY'))();
   TextColumn get category => text()();
+  IntColumn get repeatDay => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -124,7 +125,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -140,6 +141,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(incomeEntries);
         await m.addColumn(expenseEntries, expenseEntries.subscriptionId);
+      }
+      // Older versions just created the table with this column included.
+      if (from == 4) {
+        await m.addColumn(incomeEntries, incomeEntries.repeatDay);
       }
     },
   );

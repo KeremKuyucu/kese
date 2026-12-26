@@ -407,6 +407,36 @@ void main() {
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
+  test('Upgrading a version 4 database keeps incomes', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final income = Income(
+      id: 'old-income',
+      date: DateTime(2026, 12, 6),
+      description: 'KYK',
+      amount: 4000,
+      category: 'Maaş',
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftIncomeRepository(db: old).saveIncome(income);
+    await old.customStatement(
+      'ALTER TABLE income_entries DROP COLUMN repeat_day',
+    );
+    await old.customStatement('PRAGMA user_version = 4');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final repo = DriftIncomeRepository(db: upgraded);
+    expect((await repo.getIncomes()).single.amount, 4000);
+    await repo.saveIncome(income.copyWith(repeatDay: 6));
+    expect((await repo.getIncomes()).single.repeatDay, 6);
+  });
+
   test('Expense/Subscription/CpiIndex parse numeric strings from PostgREST', () {
     final expense = Expense.fromJson({
       'id': 'e-str',

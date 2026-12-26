@@ -555,7 +555,7 @@ abstract final class IncomeCategories {
     ),
     CategoryMeta(
       key: 'Burs',
-      label: 'Burs',
+      label: 'Burs / KYK',
       icon: Icons.school_rounded,
       color: Color(0xFF5C6BC0),
     ),
@@ -594,4 +594,7 @@ abstract final class IncomeCategories {
   static CategoryMeta fromKey(String key) {
     return all.firstWhere((meta) => meta.key == key, orElse: () => all.last);
   }
+
+  /// Sources that usually arrive every month.
+  static bool isUsuallyMonthly(String key) => key == 'Maaş' || key == 'Burs';
 }

@@ -16,6 +16,7 @@ import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
+import 'package:flutter_finance_tracker/features/incomes/recurring_incomes.dart';
 import 'package:flutter_finance_tracker/features/incomes/widgets/income_form_sheet.dart';
 import 'package:flutter_finance_tracker/features/notifications/notification_gateway.dart';
 import 'package:flutter_finance_tracker/features/notifications/notification_planner.dart';
@@ -28,6 +29,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/in_memory_repositories.dart';
 import '../helpers/test_overrides.dart';
 
 /// Remote that is always unreachable.
@@ -35,6 +37,11 @@ class _OfflineRemote implements RemoteDataSource {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw Exception('SocketException: offline');
+}
+
+class _FailingIncomes extends InMemoryIncomeRepository {
+  @override
+  Future<void> saveIncome(Income income) async => throw Exception('disk full');
 }
 
 class _RecordingGateway implements NotificationGateway {
@@ -80,6 +87,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     List<Income> incomes = const [],
+    InMemoryIncomeRepository? incomeRepository,
     List<Override> extra = const [],
   }) async {
     tester.view.physicalSize = size;
@@ -88,20 +96,14 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...buildMockAppOverrides(refDate, incomes: incomes),
+          ...buildMockAppOverrides(
+            refDate,
+            incomes: incomes,
+            incomeRepository: incomeRepository,
+          ),
           ...extra,
         ],
         child: const FinanceTrackerApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> openTransactions(WidgetTester tester) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('İşlemler'),
       ),
     );
     await tester.pumpAndSettle();
@@ -152,13 +154,104 @@ void main() {
       expect(find.byType(IncomeFormSheet), findsNothing);
       expect(find.text('Bu ayın gelirini ekle'), findsNothing);
 
-      await openTransactions(tester);
-      await tester.tap(find.text('Gelirler'));
+      expect(find.text('Gelir kaydedildi.'), findsOneWidget);
+      await tester.tap(find.text('Göster'));
       await tester.pumpAndSettle();
       expect(find.textContaining('45.000,50'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('incomes can be edited, deleted and restored from the list', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Size(360, 740), incomes: [salary()]);
+    await tester.scrollUntilVisible(
+      find.text('Gelirleri yönet'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gelirleri yönet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aralık maaşı'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Gelir seçenekleri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Düzenle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '95000');
+    await tester.ensureVisible(find.text('Değişiklikleri Kaydet'));
+    await tester.tap(find.text('Değişiklikleri Kaydet'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('+₺95.000,00'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Gelir seçenekleri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aralık maaşı'), findsNothing);
+
+    await tester.tap(find.text('Geri Al'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aralık maaşı'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('salary repeats monthly by default, other income does not', (
+    tester,
+  ) async {
+    final repository = InMemoryIncomeRepository();
+    await pumpApp(
+      tester,
+      const Size(360, 740),
+      incomeRepository: repository,
+    );
+
+    Future<Income> add(String category) async {
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gelir Ekle'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, '100');
+      await tester.ensureVisible(find.text(category));
+      await tester.tap(find.text(category));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Geliri Kaydet'));
+      await tester.tap(find.text('Geliri Kaydet'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      return (await repository.getIncomes()).firstWhere(
+        (i) => i.description == category,
+      );
+    }
+
+    final salary = await add('Maaş');
+    expect(salary.repeatDay, salary.date.day);
+    expect((await add('İade')).repeatDay, isNull);
+  });
+
+  testWidgets('a failed save keeps the form open with an error', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      const Size(390, 844),
+      incomeRepository: _FailingIncomes(),
+    );
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gelir Ekle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '100');
+    await tester.ensureVisible(find.text('Geliri Kaydet'));
+    await tester.tap(find.text('Geliri Kaydet'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IncomeFormSheet), findsOneWidget);
+    expect(find.textContaining('Gelir kaydedilemedi'), findsOneWidget);
+    expect(find.text('Gelir kaydedildi.'), findsNothing);
+  });
 
   test('search looks through all months and ignores Turkish letters', () async {
     final container = ProviderContainer(
@@ -269,6 +362,7 @@ void main() {
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
           syncServiceProvider.overrideWithValue(service),
+          nowProvider.overrideWithValue(DateTime(2027, 1, 2)),
           sharedPreferencesProvider.overrideWithValue(prefs),
           authServiceProvider.overrideWithValue(auth as AuthService),
         ],
@@ -294,6 +388,24 @@ void main() {
       expect(await controller.signOut(discardPending: true), 0);
       expect(auth.currentUser, isNull);
       expect(await storedIncomes(), 0);
+    });
+
+    test('a due monthly income is added once, even offline', () async {
+      container.listen(recurringIncomesRunnerProvider, (_, _) {});
+      final repo = container.read(incomeRepositoryProvider);
+      await repo.saveIncome(salary().copyWith(repeatDay: 1));
+      final sync = container.read(syncControllerProvider.notifier);
+      await sync.syncNow();
+      await pumpEventQueue();
+      await sync.syncNow();
+      await pumpEventQueue();
+
+      final incomes = await repo.getIncomes();
+      expect(incomes.map((i) => i.date), [
+        DateTime(2027, 1, 1),
+        DateTime(2026, 12, 1),
+      ]);
+      expect(incomes.map((i) => i.repeatDay), [1, null]);
     });
 
     test('data of another account is cleared before syncing', () async {

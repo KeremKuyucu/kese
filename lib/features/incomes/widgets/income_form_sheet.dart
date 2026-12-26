@@ -1,13 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/categories.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/income.dart';
+import '../../../domain/repositories/income_repository.dart';
+import '../../transactions/transactions_providers.dart';
 
 /// Opens the create/edit income modal bottom sheet.
 Future<void> showIncomeFormSheet(
@@ -20,6 +24,33 @@ Future<void> showIncomeFormSheet(
     isScrollControlled: true,
     builder: (_) =>
         IncomeFormSheet(initialIncome: initialIncome, initialDate: initialDate),
+  );
+}
+
+/// Deletes [income] and offers to restore it.
+Future<void> deleteIncomeWithUndo(
+  Income income, {
+  required IncomeRepository repository,
+  required ScaffoldMessengerState messenger,
+}) async {
+  await repository.softDeleteIncome(income.id);
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      content: Text(
+        income.repeatDay == null
+            ? '"${income.description}" silindi.'
+            : '"${income.description}" silindi, artık her ay eklenmeyecek.',
+      ),
+      persist: false,
+      action: SnackBarAction(
+        label: 'Geri Al',
+        onPressed: () {
+          AppHaptics.light();
+          repository.saveIncome(income);
+        },
+      ),
+    ),
   );
 }
 
@@ -41,7 +72,10 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
   late final TextEditingController _amountController;
   late String _category;
   late DateTime _date;
+  late bool _repeats;
+  bool _userChoseRepeat = false;
   bool _saving = false;
+  bool _saveFailed = false;
 
   bool get _isEditing => widget.initialIncome != null;
 
@@ -55,6 +89,9 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
     );
     _category = initial?.category ?? IncomeCategories.all.first.key;
     _date = initial?.date ?? widget.initialDate ?? DateTime.now();
+    _repeats = initial == null
+        ? IncomeCategories.isUsuallyMonthly(_category)
+        : initial.repeatDay != null;
   }
 
   @override
@@ -77,32 +114,75 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
     }
   }
 
+  int get _repeatDay {
+    final initial = widget.initialIncome;
+    // A 31st shortened to 28 February must go back to the 31st in March.
+    final keepsDay = initial != null && DateUtils.isSameDay(initial.date, _date);
+    return keepsDay ? initial.repeatDay ?? _date.day : _date.day;
+  }
+
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) {
       return;
     }
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
 
     final now = ref.read(nowProvider);
+    final filter = ref.read(transactionsFilterProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final router = GoRouter.of(context);
+    final date = _date;
     final typed = _descController.text.trim();
-    await ref
-        .read(incomeRepositoryProvider)
-        .saveIncome(
-          Income(
-            id: widget.initialIncome?.id ?? _uuid.v4(),
-            date: DateTime(_date.year, _date.month, _date.day),
-            description: typed.isEmpty ? _category : typed,
-            amount: AppFormatters.parseAmount(_amountController.text)!,
-            currency: widget.initialIncome?.currency ?? 'TRY',
-            category: _category,
-            createdAt: widget.initialIncome?.createdAt ?? now,
-            updatedAt: now,
-          ),
-        );
-    if (mounted) {
-      Navigator.of(context).pop();
+    try {
+      await ref
+          .read(incomeRepositoryProvider)
+          .saveIncome(
+            Income(
+              id: widget.initialIncome?.id ?? _uuid.v4(),
+              date: DateTime(_date.year, _date.month, _date.day),
+              description: typed.isEmpty ? _category : typed,
+              amount: AppFormatters.parseAmount(_amountController.text)!,
+              currency: widget.initialIncome?.currency ?? 'TRY',
+              category: _category,
+              repeatDay: _repeats ? _repeatDay : null,
+              createdAt: widget.initialIncome?.createdAt ?? now,
+              updatedAt: now,
+            ),
+          );
+    } catch (error) {
+      debugPrint('Gelir kaydedilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
+      }
+      return;
     }
+    if (mounted) {
+      navigator.pop();
+    }
+    // Incomes are listed apart from expenses, so show where the record went.
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Gelir kaydedildi.'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Göster',
+          onPressed: () {
+            AppHaptics.light();
+            filter.showIncomesOf(date);
+            router.go(AppRoutes.transactions);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -116,21 +196,10 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
     final repo = ref.read(incomeRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    await repo.softDeleteIncome(target.id);
-    navigator.pop();
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('"${target.description}" silindi.'),
-        action: SnackBarAction(
-          label: 'Geri Al',
-          onPressed: () {
-            AppHaptics.light();
-            repo.saveIncome(target);
-          },
-        ),
-      ),
-    );
+    await deleteIncomeWithUndo(target, repository: repo, messenger: messenger);
+    if (mounted) {
+      navigator.pop();
+    }
   }
 
   @override
@@ -193,7 +262,7 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
                 controller: _descController,
                 decoration: const InputDecoration(
                   labelText: 'Açıklama (Opsiyonel)',
-                  hintText: 'Örn: Aralık maaşı',
+                  hintText: 'Örn: KYK kredisi',
                   prefixIcon: Icon(Icons.edit_outlined),
                 ),
               ),
@@ -223,11 +292,45 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
                       label: Text(meta.label),
                       onSelected: (_) {
                         AppHaptics.selection();
-                        setState(() => _category = meta.key);
+                        setState(() {
+                          _category = meta.key;
+                          if (!_isEditing && !_userChoseRepeat) {
+                            _repeats = IncomeCategories.isUsuallyMonthly(
+                              meta.key,
+                            );
+                          }
+                        });
                       },
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Her ay otomatik ekle'),
+                subtitle: Text(
+                  _repeats
+                      ? 'Her ayın $_repeatDay. günü aynı tutarla eklenir'
+                      : 'Yalnızca bu kayıt eklenir',
+                ),
+                value: _repeats,
+                onChanged: (value) {
+                  AppHaptics.selection();
+                  setState(() {
+                    _repeats = value;
+                    _userChoseRepeat = true;
+                  });
+                },
+              ),
+              if (_saveFailed) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Gelir kaydedilemedi. Tekrar dene.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _saving ? null : _save,

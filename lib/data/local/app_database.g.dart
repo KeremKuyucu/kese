@@ -789,6 +789,17 @@ class $IncomeEntriesTable extends IncomeEntries
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _repeatDayMeta = const VerificationMeta(
+    'repeatDay',
+  );
+  @override
+  late final GeneratedColumn<int> repeatDay = GeneratedColumn<int>(
+    'repeat_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -845,6 +856,7 @@ class $IncomeEntriesTable extends IncomeEntries
     amount,
     currency,
     category,
+    repeatDay,
     createdAt,
     updatedAt,
     deletedAt,
@@ -908,6 +920,12 @@ class $IncomeEntriesTable extends IncomeEntries
     } else if (isInserting) {
       context.missing(_categoryMeta);
     }
+    if (data.containsKey('repeat_day')) {
+      context.handle(
+        _repeatDayMeta,
+        repeatDay.isAcceptableOrUnknown(data['repeat_day']!, _repeatDayMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -969,6 +987,10 @@ class $IncomeEntriesTable extends IncomeEntries
         DriftSqlType.string,
         data['${effectivePrefix}category'],
       )!,
+      repeatDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}repeat_day'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1001,6 +1023,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
   final double amount;
   final String currency;
   final String category;
+  final int? repeatDay;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -1012,6 +1035,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     required this.amount,
     required this.currency,
     required this.category,
+    this.repeatDay,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -1026,6 +1050,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     map['amount'] = Variable<double>(amount);
     map['currency'] = Variable<String>(currency);
     map['category'] = Variable<String>(category);
+    if (!nullToAbsent || repeatDay != null) {
+      map['repeat_day'] = Variable<int>(repeatDay);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -1043,6 +1070,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: Value(amount),
       currency: Value(currency),
       category: Value(category),
+      repeatDay: repeatDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repeatDay),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -1064,6 +1094,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: serializer.fromJson<double>(json['amount']),
       currency: serializer.fromJson<String>(json['currency']),
       category: serializer.fromJson<String>(json['category']),
+      repeatDay: serializer.fromJson<int?>(json['repeatDay']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -1080,6 +1111,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       'amount': serializer.toJson<double>(amount),
       'currency': serializer.toJson<String>(currency),
       'category': serializer.toJson<String>(category),
+      'repeatDay': serializer.toJson<int?>(repeatDay),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -1094,6 +1126,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     double? amount,
     String? currency,
     String? category,
+    Value<int?> repeatDay = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -1105,6 +1138,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     amount: amount ?? this.amount,
     currency: currency ?? this.currency,
     category: category ?? this.category,
+    repeatDay: repeatDay.present ? repeatDay.value : this.repeatDay,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -1120,6 +1154,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       amount: data.amount.present ? data.amount.value : this.amount,
       currency: data.currency.present ? data.currency.value : this.currency,
       category: data.category.present ? data.category.value : this.category,
+      repeatDay: data.repeatDay.present ? data.repeatDay.value : this.repeatDay,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -1136,6 +1171,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('repeatDay: $repeatDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -1152,6 +1188,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     amount,
     currency,
     category,
+    repeatDay,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1167,6 +1204,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           other.amount == this.amount &&
           other.currency == this.currency &&
           other.category == this.category &&
+          other.repeatDay == this.repeatDay &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
@@ -1180,6 +1218,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
   final Value<double> amount;
   final Value<String> currency;
   final Value<String> category;
+  final Value<int?> repeatDay;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -1192,6 +1231,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     this.amount = const Value.absent(),
     this.currency = const Value.absent(),
     this.category = const Value.absent(),
+    this.repeatDay = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1205,6 +1245,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     required double amount,
     this.currency = const Value.absent(),
     required String category,
+    this.repeatDay = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -1224,6 +1265,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Expression<double>? amount,
     Expression<String>? currency,
     Expression<String>? category,
+    Expression<int>? repeatDay,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -1237,6 +1279,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       if (amount != null) 'amount': amount,
       if (currency != null) 'currency': currency,
       if (category != null) 'category': category,
+      if (repeatDay != null) 'repeat_day': repeatDay,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1252,6 +1295,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Value<double>? amount,
     Value<String>? currency,
     Value<String>? category,
+    Value<int?>? repeatDay,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -1265,6 +1309,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
       category: category ?? this.category,
+      repeatDay: repeatDay ?? this.repeatDay,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -1294,6 +1339,9 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     if (category.present) {
       map['category'] = Variable<String>(category.value);
     }
+    if (repeatDay.present) {
+      map['repeat_day'] = Variable<int>(repeatDay.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1321,6 +1369,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
           ..write('amount: $amount, ')
           ..write('currency: $currency, ')
           ..write('category: $category, ')
+          ..write('repeatDay: $repeatDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -4227,6 +4276,7 @@ typedef $$IncomeEntriesTableCreateCompanionBuilder =
       required double amount,
       Value<String> currency,
       required String category,
+      Value<int?> repeatDay,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -4241,6 +4291,7 @@ typedef $$IncomeEntriesTableUpdateCompanionBuilder =
       Value<double> amount,
       Value<String> currency,
       Value<String> category,
+      Value<int?> repeatDay,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -4284,6 +4335,11 @@ class $$IncomeEntriesTableFilterComposer
 
   ColumnFilters<String> get category => $composableBuilder(
     column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repeatDay => $composableBuilder(
+    column: $table.repeatDay,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4347,6 +4403,11 @@ class $$IncomeEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get repeatDay => $composableBuilder(
+    column: $table.repeatDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4396,6 +4457,9 @@ class $$IncomeEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<int> get repeatDay =>
+      $composableBuilder(column: $table.repeatDay, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -4447,6 +4511,7 @@ class $$IncomeEntriesTableTableManager
                 Value<double> amount = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<String> category = const Value.absent(),
+                Value<int?> repeatDay = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4459,6 +4524,7 @@ class $$IncomeEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                repeatDay: repeatDay,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4473,6 +4539,7 @@ class $$IncomeEntriesTableTableManager
                 required double amount,
                 Value<String> currency = const Value.absent(),
                 required String category,
+                Value<int?> repeatDay = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4485,6 +4552,7 @@ class $$IncomeEntriesTableTableManager
                 amount: amount,
                 currency: currency,
                 category: category,
+                repeatDay: repeatDay,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
