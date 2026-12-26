@@ -156,11 +156,15 @@ class DisplayedExpense {
     required this.expense,
     required this.displayAmount,
     required this.isAdjusted,
+    this.netAmount,
   });
 
   final Expense expense;
   final double displayAmount;
   final bool isAdjusted;
+
+  /// What is left after its cashback or refund, or `null` without one.
+  final double? netAmount;
 }
 
 @immutable
@@ -256,6 +260,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
             isRealCpi: filter.isRealCpi,
             targetPeriod: targetPeriod,
             calculator: calculator,
+            refunded: flow.refundedByExpense[record.id],
           ),
       ];
       final displayed = display(flow.expenses);
@@ -334,12 +339,14 @@ DisplayedExpense _mapDisplayed({
   required bool isRealCpi,
   required String? targetPeriod,
   required CpiCalculator calculator,
+  required double? refunded,
 }) {
   if (!isRealCpi) {
     return DisplayedExpense(
       expense: expense,
       displayAmount: expense.amount,
       isAdjusted: false,
+      netAmount: refunded == null ? null : expense.amount - refunded,
     );
   }
   final real = calculator.toRealAmount(
@@ -352,6 +359,9 @@ DisplayedExpense _mapDisplayed({
     expense: expense,
     displayAmount: real,
     isAdjusted: changed,
+    netAmount: refunded == null
+        ? null
+        : real * (1 - refunded / expense.amount),
   );
 }
 

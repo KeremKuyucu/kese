@@ -110,6 +110,17 @@ class ExpenseTile extends StatelessWidget {
                     fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
+                if (item.netAmount case final net?)
+                  Text(
+                    net < 0.005
+                        ? 'iade edildi'
+                        : 'cashback ile ${AppFormatters.currency(net, currency: expense.currency)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: semantic.income,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
                 if (item.isAdjusted)
                   Text(
                     'Nom: ${AppFormatters.currency(expense.amount, currency: expense.currency)}',

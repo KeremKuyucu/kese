@@ -5,6 +5,7 @@ import '../../core/constants/categories.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
+import 'refund_matcher.dart';
 import 'statement_reader/merchant_memory.dart';
 
 /// Spending and earnings, with refunds and cashbacks taken off the spending.
@@ -14,6 +15,7 @@ class MoneyFlow {
     required this.expenses,
     required this.refunds,
     required this.earnings,
+    this.refundedByExpense = const {},
   });
 
   /// Refunds are saved as incomes, but getting money back is not earning it.
@@ -27,9 +29,24 @@ class MoneyFlow {
       );
     }
     final memory = MerchantMemory(expenses: expenses);
+    final purchases = matchRefunds(expenses, refunds);
+    final refunded = <String, double>{};
+    for (final refund in refunds) {
+      final purchase = purchases[refund.id];
+      if (purchase == null) continue;
+      refunded.update(
+        purchase.id,
+        (sum) => sum + refund.amount,
+        ifAbsent: () => refund.amount,
+      );
+    }
     return MoneyFlow(
       expenses: expenses,
-      refunds: [for (final refund in refunds) _asExpense(refund, memory)],
+      refunds: [
+        for (final refund in refunds)
+          _asExpense(refund, memory, purchases[refund.id]),
+      ],
+      refundedByExpense: refunded,
       earnings: [
         for (final income in incomes)
           if (!income.isRefund) income,
@@ -41,15 +58,23 @@ class MoneyFlow {
   final List<Expense> expenses;
 
   /// Money that came back, as expenses with a negative amount. The category is
-  /// the shop's, or [IncomeCategories.refund] when the shop is not known.
+  /// that of the purchase or its shop, or [IncomeCategories.refund] when neither
+  /// is known.
   final List<Expense> refunds;
 
   final List<Income> earnings;
 
+  /// What came back of a purchase, by the id of its expense.
+  final Map<String, double> refundedByExpense;
+
   /// Sums to what was spent after refunds.
   List<Expense> get spending => [...expenses, ...refunds];
 
-  static Expense _asExpense(Income refund, MerchantMemory memory) {
+  static Expense _asExpense(
+    Income refund,
+    MerchantMemory memory,
+    Expense? purchase,
+  ) {
     var shop = memory.suggest(refund.bankDescription ?? refund.description);
     if (shop.category == 'Diğer') shop = memory.suggest(refund.description);
     final isKnown = shop.category != 'Diğer';
@@ -59,8 +84,12 @@ class MoneyFlow {
       description: refund.description,
       amount: -refund.amount,
       currency: refund.currency,
-      category: isKnown ? shop.category : IncomeCategories.refund,
-      subcategory: isKnown ? shop.group : null,
+      category:
+          purchase?.category ??
+          (isKnown ? shop.category : IncomeCategories.refund),
+      subcategory: purchase != null
+          ? purchase.subcategory
+          : (isKnown ? shop.group : null),
       bankDescription: refund.bankDescription,
       createdAt: refund.createdAt,
       updatedAt: refund.updatedAt,
