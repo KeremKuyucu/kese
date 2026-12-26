@@ -79,7 +79,9 @@ class AuthControllerNotifier extends Notifier<AuthActionState> {
       final syncService = ref.read(syncServiceProvider);
       if (!discardPending && syncService != null) {
         if (await syncService.countPending() > 0) {
-          await ref.read(syncControllerProvider.notifier).syncNow();
+          await ref
+              .read(syncControllerProvider.notifier)
+              .syncNow(scope: SyncScope.push);
         }
         final pending = await syncService.countPending();
         if (pending > 0) {

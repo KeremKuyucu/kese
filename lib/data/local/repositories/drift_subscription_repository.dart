@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/subscription.dart';
 import '../../../domain/repositories/subscription_repository.dart';
 import '../app_database.dart';
+import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [SubscriptionRepository].
 class DriftSubscriptionRepository implements SubscriptionRepository {
@@ -15,6 +16,14 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
   final AppDatabase _db;
   final DateTime Function() _clock;
   final void Function()? _onLocalMutation;
+
+  /// The same records as the sync engine sees them.
+  late final synced = SyncedTable<$SubscriptionEntriesTable, SubscriptionEntry, Subscription>(
+    db: _db,
+    table: _db.subscriptionEntries,
+    toDomain: _toDomain,
+    toCompanion: _toCompanion,
+  );
 
   Subscription _toDomain(SubscriptionEntry row) {
     return Subscription(
@@ -174,58 +183,6 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
       ),
     );
     _onLocalMutation?.call();
-  }
-
-  Future<List<Subscription>> getUnsyncedSubscriptions() async {
-    final rows = await (_db.select(
-      _db.subscriptionEntries,
-    )..where((t) => t.isSynced.equals(false))).get();
-    return rows.map(_toDomain).toList();
-  }
-
-  Future<void> markSynced(String id) async {
-    await (_db.update(
-      _db.subscriptionEntries,
-    )..where((t) => t.id.equals(id))).write(
-      const SubscriptionEntriesCompanion(isSynced: Value(true)),
-    );
-  }
-
-  Future<void> purgeDeleted(String id) async {
-    await (_db.delete(
-      _db.subscriptionEntries,
-    )..where((t) => t.id.equals(id))).go();
-  }
-
-  /// Merges remote rows into SQLite without overwriting locally unsynced edits,
-  /// and removes locally synced rows deleted on the server.
-  Future<void> reconcileFromRemote(List<Subscription> remoteSubs) async {
-    await _db.transaction(() async {
-      final localRows = await _db.select(_db.subscriptionEntries).get();
-      final unsyncedIds = {
-        for (final row in localRows)
-          if (!row.isSynced) row.id,
-      };
-      final remoteIds = {for (final item in remoteSubs) item.id};
-
-      for (final remote in remoteSubs) {
-        if (unsyncedIds.contains(remote.id)) {
-          continue;
-        }
-        final synced = remote.copyWith(clearDeletedAt: true, isSynced: true);
-        await _db
-            .into(_db.subscriptionEntries)
-            .insertOnConflictUpdate(_toCompanion(synced));
-      }
-
-      for (final local in localRows) {
-        if (local.isSynced && !remoteIds.contains(local.id)) {
-          await (_db.delete(
-            _db.subscriptionEntries,
-          )..where((t) => t.id.equals(local.id))).go();
-        }
-      }
-    });
   }
 
   @override

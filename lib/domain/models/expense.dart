@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import 'sync_record.dart';
+
 /// Immutable expense domain model matching `public.expenses` plus offline-first
 /// sync metadata (`updatedAt`, `deletedAt`, `isSynced`).
 @immutable
-class Expense {
+class Expense implements SyncRecord {
   const Expense({
     required this.id,
     required this.date,
@@ -22,6 +24,7 @@ class Expense {
     this.isSynced = false,
   });
 
+  @override
   final String id;
   final DateTime date;
   final String description;
@@ -46,8 +49,11 @@ class Expense {
   final String? accountId;
 
   final DateTime createdAt;
+  @override
   final DateTime updatedAt;
+  @override
   final DateTime? deletedAt;
+  @override
   final bool isSynced;
 
   bool get isDeleted => deletedAt != null;

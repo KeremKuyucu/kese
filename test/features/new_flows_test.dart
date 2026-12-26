@@ -39,6 +39,12 @@ class _OfflineRemote implements RemoteDataSource {
       throw Exception('SocketException: offline');
 }
 
+class _RejectingSync extends SyncControllerNotifier {
+  @override
+  SyncState build() =>
+      const SyncState(phase: SyncPhase.synced, rejected: ['Bozuk Market']);
+}
+
 class _FailingIncomes extends InMemoryIncomeRepository {
   @override
   Future<void> saveIncome(Income income) async => throw Exception('disk full');
@@ -104,6 +110,17 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('home names the records the server refused', (tester) async {
+    await pumpApp(
+      tester,
+      const Size(360, 740),
+      extra: [syncControllerProvider.overrideWith(_RejectingSync.new)],
+    );
+    expect(find.text('1 kayıt gönderilemedi'), findsOneWidget);
+    expect(find.textContaining('Bozuk Market.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final size in [const Size(390, 844), const Size(360, 740)]) {
     testWidgets('analysis screen renders at ${size.width.toInt()} wide', (

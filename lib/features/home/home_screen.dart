@@ -85,7 +85,8 @@ class HomeScreen extends ConsumerWidget {
                       return;
                     }
                     final message = result.succeeded
-                        ? 'Veriler Supabase ile senkronize edildi.'
+                        ? (result.rejectedMessage ??
+                              'Veriler Supabase ile senkronize edildi.')
                         : (result.errorMessage ?? 'Senkronizasyon başarısız.');
                     ScaffoldMessenger.of(
                       context,
@@ -212,6 +213,10 @@ class HomeScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text('Ana Sayfa', style: theme.textTheme.headlineLarge),
                 ),
+                if (syncState.rejected.isNotEmpty) ...[
+                  _RejectedRecordsCard(names: syncState.rejected),
+                  const SizedBox(height: 12),
+                ],
                 for (final section in enabledSections) ...[
                   _buildSection(
                     context,
@@ -273,5 +278,31 @@ class HomeScreen extends ConsumerWidget {
         onViewAll: () => context.go(AppRoutes.transactions),
       ),
     };
+  }
+}
+
+/// Tells which records the server refused, since they exist only on this device.
+class _RejectedRecordsCard extends StatelessWidget {
+  const _RejectedRecordsCard({required this.names});
+
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: colors.errorContainer,
+      child: ListTile(
+        textColor: colors.onErrorContainer,
+        iconColor: colors.onErrorContainer,
+        leading: const Icon(Icons.cloud_off_rounded),
+        title: Text('${names.length} kayıt gönderilemedi'),
+        subtitle: Text(
+          '${names.join(', ')}. Kaydı düzenleyip kaydedince yeniden denenir.',
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
   }
 }

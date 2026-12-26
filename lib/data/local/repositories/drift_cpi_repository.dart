@@ -10,6 +10,8 @@ class DriftCpiRepository implements CpiRepository {
 
   final AppDatabase _db;
 
+  static const String _checkpoint = 'cpi_index_entries';
+
   CpiIndex _toDomain(CpiIndexEntry row) {
     return CpiIndex(period: row.period, indexValue: row.indexValue);
   }
@@ -32,7 +34,17 @@ class DriftCpiRepository implements CpiRepository {
     return List<CpiIndex>.unmodifiable(rows.map(_toDomain));
   }
 
-  Future<void> replaceAllFromRemote(List<CpiIndex> remoteIndices) async {
+  Future<DateTime?> lastPulledAt() async {
+    final checkpoint = await (_db.select(
+      _db.syncCheckpoints,
+    )..where((t) => t.name.equals(_checkpoint))).getSingleOrNull();
+    return checkpoint?.pulledAt;
+  }
+
+  Future<void> replaceAllFromRemote(
+    List<CpiIndex> remoteIndices, {
+    required DateTime pulledAt,
+  }) async {
     await _db.transaction(() async {
       await _db.delete(_db.cpiIndexEntries).go();
       await _db.batch((batch) {
@@ -48,6 +60,14 @@ class DriftCpiRepository implements CpiRepository {
           mode: InsertMode.insertOrReplace,
         );
       });
+      await _db
+          .into(_db.syncCheckpoints)
+          .insertOnConflictUpdate(
+            SyncCheckpointsCompanion.insert(
+              name: _checkpoint,
+              pulledAt: pulledAt,
+            ),
+          );
     });
   }
 

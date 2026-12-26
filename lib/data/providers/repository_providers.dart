@@ -146,7 +146,7 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
     cpiRepository: cpiRepo,
     remoteDataSource: remote,
     isAuthenticated: () => ref.read(currentUserProvider) != null,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
   );
 });
 

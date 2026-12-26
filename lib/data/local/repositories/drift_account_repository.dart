@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/account.dart';
 import '../../../domain/repositories/account_repository.dart';
 import '../app_database.dart';
+import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [AccountRepository].
 class DriftAccountRepository implements AccountRepository {
@@ -15,6 +16,14 @@ class DriftAccountRepository implements AccountRepository {
   final AppDatabase _db;
   final DateTime Function() _clock;
   final void Function()? _onLocalMutation;
+
+  /// The same records as the sync engine sees them.
+  late final synced = SyncedTable<$AccountEntriesTable, AccountEntry, Account>(
+    db: _db,
+    table: _db.accountEntries,
+    toDomain: _toDomain,
+    toCompanion: _toCompanion,
+  );
 
   Account _toDomain(AccountEntry row) {
     return Account(
@@ -101,54 +110,6 @@ class DriftAccountRepository implements AccountRepository {
       ),
     );
     _onLocalMutation?.call();
-  }
-
-  /// Returns all local rows (including tombstones) waiting to be pushed.
-  Future<List<Account>> getUnsyncedAccounts() async {
-    final rows = await (_db.select(
-      _db.accountEntries,
-    )..where((t) => t.isSynced.equals(false))).get();
-    return rows.map(_toDomain).toList();
-  }
-
-  Future<void> markSynced(String id) async {
-    await (_db.update(_db.accountEntries)..where((t) => t.id.equals(id))).write(
-      const AccountEntriesCompanion(isSynced: Value(true)),
-    );
-  }
-
-  Future<void> purgeDeleted(String id) async {
-    await (_db.delete(_db.accountEntries)..where((t) => t.id.equals(id))).go();
-  }
-
-  /// Merges remote rows into SQLite without overwriting locally unsynced edits,
-  /// and removes locally synced rows that no longer exist remotely.
-  Future<void> reconcileFromRemote(List<Account> remoteAccounts) async {
-    await _db.transaction(() async {
-      final localRows = await _db.select(_db.accountEntries).get();
-      final unsyncedIds = {
-        for (final row in localRows)
-          if (!row.isSynced) row.id,
-      };
-      final remoteIds = {for (final item in remoteAccounts) item.id};
-
-      for (final remote in remoteAccounts) {
-        if (unsyncedIds.contains(remote.id)) {
-          continue;
-        }
-        await _db
-            .into(_db.accountEntries)
-            .insertOnConflictUpdate(
-              _toCompanion(remote.copyWith(isSynced: true)),
-            );
-      }
-
-      for (final local in localRows) {
-        if (local.isSynced && !remoteIds.contains(local.id)) {
-          await purgeDeleted(local.id);
-        }
-      }
-    });
   }
 
   @override

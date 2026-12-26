@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_re
 import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
+import 'package:flutter_finance_tracker/data/remote/remote_table.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
 import 'package:flutter_finance_tracker/domain/models/account.dart';
@@ -18,97 +20,104 @@ import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+/// Server stand-in. Like the real one it stamps every write with its own time
+/// and keeps deleted records, marked as such.
 class _FakeRemoteDataSource implements RemoteDataSource {
-  final Map<String, Expense> expenses = {};
-  final Map<String, Income> incomes = {};
-  final Map<String, Account> accounts = {};
-  final Map<String, Subscription> subscriptions = {};
-  final Map<String, Budget> budgets = {};
+  final Map<String, Map<String, SyncRecord>> _tables = {};
   final List<CpiIndex> cpiIndices = [];
+  DateTime serverTime = DateTime.utc(2026, 12, 21, 10);
   bool shouldFail = false;
 
-  @override
-  Future<List<Expense>> fetchExpenses() async {
+  /// Runs while an upsert is on its way, before its answer arrives.
+  Future<void> Function()? duringUpsert;
+  bool Function(SyncRecord record) isBad = (_) => false;
+
+  final List<int> upsertSizes = [];
+  final List<DateTime?> expenseFetches = [];
+  int cpiFetches = 0;
+  int purges = 0;
+
+  Map<String, SyncRecord> _table(RemoteTable<SyncRecord> table) =>
+      _tables.putIfAbsent(table.name, () => {});
+
+  Map<String, T> _alive<T extends SyncRecord>(RemoteTable<T> table) => {
+    for (final MapEntry(:key, :value) in _table(table).entries)
+      if (value.deletedAt == null) key: value as T,
+  };
+
+  Map<String, Expense> get expenses => _alive(RemoteTables.expenses);
+  Map<String, Income> get incomes => _alive(RemoteTables.incomes);
+  Map<String, Account> get accounts => _alive(RemoteTables.accounts);
+  Map<String, Budget> get budgets => _alive(RemoteTables.budgets);
+
+  /// A write by another device.
+  void put<T extends SyncRecord>(RemoteTable<T> table, T record) {
+    _table(table)[record.id] = table.fromJson({
+      ...jsonDecode(jsonEncode(table.toJson(record))) as Map<String, dynamic>,
+      'updated_at': serverTime.toIso8601String(),
+    });
+  }
+
+  /// A row removed directly in the database, without a trace.
+  void removeRow(RemoteTable<SyncRecord> table, String id) =>
+      _table(table).remove(id);
+
+  void _connect() {
     if (shouldFail) throw Exception('SocketException: offline');
-    return expenses.values.toList();
   }
 
   @override
-  Future<void> upsertExpense(Expense expense) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    expenses[expense.id] = expense.copyWith(isSynced: true);
+  Future<List<T>> fetch<T extends SyncRecord>(
+    RemoteTable<T> table, {
+    DateTime? changedSince,
+  }) async {
+    _connect();
+    if (table.name == 'expenses') expenseFetches.add(changedSince);
+    return [
+      for (final record in _table(table).values)
+        if (changedSince == null
+            ? record.deletedAt == null
+            : !record.updatedAt.isBefore(changedSince))
+          record as T,
+    ];
   }
 
   @override
-  Future<void> deleteExpense(String id) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    expenses.remove(id);
+  Future<void> upsert<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<T> records,
+  ) async {
+    _connect();
+    upsertSizes.add(records.length);
+    if (records.any(isBad)) throw const RecordRejectedException('bad amount');
+    for (final record in records) {
+      put(table, record);
+    }
+    final during = duringUpsert;
+    duringUpsert = null;
+    await during?.call();
   }
 
   @override
-  Future<List<Income>> fetchIncomes() async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    return incomes.values.toList();
+  Future<void> markDeleted<T extends SyncRecord>(
+    RemoteTable<T> table,
+    T record,
+  ) async {
+    _connect();
+    if (_table(table).containsKey(record.id)) put(table, record);
   }
 
   @override
-  Future<void> upsertIncome(Income income) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    incomes[income.id] = income.copyWith(isSynced: true);
-  }
-
-  @override
-  Future<void> deleteIncome(String id) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    incomes.remove(id);
-  }
-
-  @override
-  Future<List<Account>> fetchAccounts() async => accounts.values.toList();
-
-  @override
-  Future<void> upsertAccount(Account account) async {
-    accounts[account.id] = account.copyWith(isSynced: true);
-  }
-
-  @override
-  Future<void> deleteAccount(String id) async => accounts.remove(id);
-
-  @override
-  Future<List<Subscription>> fetchSubscriptions() async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    return subscriptions.values.toList();
-  }
-
-  @override
-  Future<void> upsertSubscription(Subscription subscription) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    subscriptions[subscription.id] = subscription.copyWith(isSynced: true);
-  }
-
-  @override
-  Future<void> deleteSubscription(String id) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    subscriptions.remove(id);
-  }
-
-  @override
-  Future<List<Budget>> fetchBudgets() async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    return budgets.values.toList();
-  }
-
-  @override
-  Future<void> upsertBudget(Budget budget) async {
-    if (shouldFail) throw Exception('SocketException: offline');
-    budgets[budget.id] = budget.copyWith(isSynced: true);
-  }
+  Future<void> purgeOldDeletions() async => purges++;
 
   @override
   Future<List<CpiIndex>> fetchCpiIndices() async {
-    if (shouldFail) throw Exception('SocketException: offline');
+    _connect();
+    cpiFetches++;
     return List<CpiIndex>.from(cpiIndices);
   }
 }
@@ -152,160 +161,181 @@ void main() {
     await db.close();
   });
 
-  test('Drift repositories support CRUD, soft-delete, and budget persistence', () async {
-    final expense = Expense(
-      id: 'exp-1',
-      date: DateTime(2026, 12, 20),
-      description: 'Market',
-      amount: 320.50,
-      category: 'Market',
-      createdAt: now,
-      updatedAt: now,
-    );
-    await expenseRepo.addExpense(expense);
-    expect((await expenseRepo.getExpenses()).length, 1);
-
-    await expenseRepo.softDeleteExpense('exp-1');
-    expect(await expenseRepo.getExpenses(), isEmpty);
-    expect((await expenseRepo.getUnsyncedExpenses()).length, 1);
-
-    final sub = Subscription(
-      id: 'sub-1',
-      name: 'Spotify',
-      category: 'Medya & Eğlence',
-      price: 59.99,
-      billingCycle: BillingCycle.monthly,
-      renewalDate: DateTime(2026, 12, 22),
-      status: SubscriptionStatus.cancelled,
-      createdAt: now,
-      updatedAt: now,
-    );
-    await subRepo.addSubscription(sub);
-    await subRepo.reactivateSubscription('sub-1');
-    expect(
-      (await subRepo.getSubscriptionById('sub-1'))?.status,
-      SubscriptionStatus.active,
-    );
-    await subRepo.markAsPaid('sub-1');
-    expect(
-      (await subRepo.getSubscriptionById('sub-1'))?.renewalDate,
-      DateTime(2027, 1, 22),
-    );
-
-    final budget = Budget(
-      id: 'bud-1',
-      name: 'Genel Bütçe',
-      budgetType: BudgetType.expense,
-      amountLimit: 15000,
-      periodType: BudgetPeriodType.monthly,
-      startDate: DateTime(2026, 12, 1),
-      categoryFilterMode: CategoryFilterMode.include,
-      categories: const ['Yeme-İçme'],
-      createdAt: now,
-      updatedAt: now,
-    );
-    await budgetRepo.addBudget(budget);
-    final loadedBudgets = await budgetRepo.getBudgets();
-    expect(loadedBudgets.length, 1);
-    expect(loadedBudgets.first.categoryFilterMode, CategoryFilterMode.include);
-    expect(loadedBudgets.first.categories, ['Yeme-İçme']);
-  });
-
-  test('SyncService pushes local changes, pulls remote, and handles deletes', () async {
-    // Seed remote data
-    remote.expenses['rem-exp-1'] = Expense(
-      id: 'rem-exp-1',
-      date: DateTime(2026, 12, 15),
-      description: 'Remote Harcama',
-      amount: 100,
-      category: 'Diğer',
-      createdAt: now,
-      updatedAt: now,
-      isSynced: true,
-    );
-    remote.cpiIndices.add(
-      const CpiIndex(period: '2026-12', indexValue: 2680.5),
-    );
-
-    // Local unsynced expense
-    await expenseRepo.addExpense(
-      Expense(
-        id: 'loc-exp-1',
-        date: DateTime(2026, 12, 21),
-        description: 'Local Kahve',
-        amount: 95,
-        category: 'Yeme-İçme',
+  test(
+    'Drift repositories support CRUD, soft-delete, and budget persistence',
+    () async {
+      final expense = Expense(
+        id: 'exp-1',
+        date: DateTime(2026, 12, 20),
+        description: 'Market',
+        amount: 320.50,
+        category: 'Market',
         createdAt: now,
         updatedAt: now,
-      ),
-    );
+      );
+      await expenseRepo.addExpense(expense);
+      expect((await expenseRepo.getExpenses()).length, 1);
 
-    final result = await syncService.synchronize();
-    expect(result.succeeded, isTrue);
+      await expenseRepo.softDeleteExpense('exp-1');
+      expect(await expenseRepo.getExpenses(), isEmpty);
+      expect((await expenseRepo.synced.getUnsynced()).length, 1);
 
-    // Local was pushed to remote
-    expect(remote.expenses.containsKey('loc-exp-1'), isTrue);
-    // Remote was pulled into local Drift
-    final localExpenses = await expenseRepo.getExpenses();
-    expect(localExpenses.map((e) => e.id).toSet(), {'rem-exp-1', 'loc-exp-1'});
-    expect(localExpenses.every((e) => e.isSynced), isTrue);
-    // CPI was pulled
-    expect((await cpiRepo.getCpiIndices()).length, 1);
+      final sub = Subscription(
+        id: 'sub-1',
+        name: 'Spotify',
+        category: 'Medya & Eğlence',
+        price: 59.99,
+        billingCycle: BillingCycle.monthly,
+        renewalDate: DateTime(2026, 12, 22),
+        status: SubscriptionStatus.cancelled,
+        createdAt: now,
+        updatedAt: now,
+      );
+      await subRepo.addSubscription(sub);
+      await subRepo.reactivateSubscription('sub-1');
+      expect(
+        (await subRepo.getSubscriptionById('sub-1'))?.status,
+        SubscriptionStatus.active,
+      );
+      await subRepo.markAsPaid('sub-1');
+      expect(
+        (await subRepo.getSubscriptionById('sub-1'))?.renewalDate,
+        DateTime(2027, 1, 22),
+      );
 
-    // Soft delete locally -> pushes delete and purges tombstone
-    await expenseRepo.softDeleteExpense('loc-exp-1');
-    // Remote deletes rem-exp-1 -> reconciles local removal
-    remote.expenses.remove('rem-exp-1');
+      final budget = Budget(
+        id: 'bud-1',
+        name: 'Genel Bütçe',
+        budgetType: BudgetType.expense,
+        amountLimit: 15000,
+        periodType: BudgetPeriodType.monthly,
+        startDate: DateTime(2026, 12, 1),
+        categoryFilterMode: CategoryFilterMode.include,
+        categories: const ['Yeme-İçme'],
+        createdAt: now,
+        updatedAt: now,
+      );
+      await budgetRepo.addBudget(budget);
+      final loadedBudgets = await budgetRepo.getBudgets();
+      expect(loadedBudgets.length, 1);
+      expect(
+        loadedBudgets.first.categoryFilterMode,
+        CategoryFilterMode.include,
+      );
+      expect(loadedBudgets.first.categories, ['Yeme-İçme']);
+    },
+  );
 
-    final result2 = await syncService.synchronize();
-    expect(result2.succeeded, isTrue);
-    expect(remote.expenses, isEmpty);
-    expect(await expenseRepo.getExpenses(), isEmpty);
-    expect(await expenseRepo.getUnsyncedExpenses(), isEmpty);
-  });
+  test(
+    'SyncService pushes local changes, pulls remote, and handles deletes',
+    () async {
+      // Seed remote data
+      remote.put(
+        RemoteTables.expenses,
+        Expense(
+          id: 'rem-exp-1',
+          date: DateTime(2026, 12, 15),
+          description: 'Remote Harcama',
+          amount: 100,
+          category: 'Diğer',
+          createdAt: now,
+          updatedAt: now,
+          isSynced: true,
+        ),
+      );
+      remote.cpiIndices.add(
+        const CpiIndex(period: '2026-12', indexValue: 2680.5),
+      );
 
-  test('SyncService syncs budgets two-way including soft-delete tombstones', () async {
-    remote.budgets['rem-bud-1'] = Budget(
-      id: 'rem-bud-1',
-      name: 'Uzak Bütçe',
-      budgetType: BudgetType.expense,
-      amountLimit: 9000,
-      periodType: BudgetPeriodType.monthly,
-      startDate: DateTime(2026, 12, 1),
-      createdAt: now,
-      updatedAt: now,
-      isSynced: true,
-    );
+      // Local unsynced expense
+      await expenseRepo.addExpense(
+        Expense(
+          id: 'loc-exp-1',
+          date: DateTime(2026, 12, 21),
+          description: 'Local Kahve',
+          amount: 95,
+          category: 'Yeme-İçme',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
 
-    final localBudget = Budget(
-      id: 'loc-bud-1',
-      name: 'Yerel Tasarruf',
-      budgetType: BudgetType.savings,
-      amountLimit: 20000,
-      periodType: BudgetPeriodType.yearly,
-      startDate: DateTime(2026, 12, 1),
-      categoryFilterMode: CategoryFilterMode.exclude,
-      categories: const ['Fatura'],
-      createdAt: now,
-      updatedAt: now,
-    );
-    await budgetRepo.addBudget(localBudget);
+      final result = await syncService.synchronize();
+      expect(result.succeeded, isTrue);
 
-    final res1 = await syncService.synchronize();
-    expect(res1.succeeded, isTrue);
-    expect(remote.budgets.containsKey('loc-bud-1'), isTrue);
-    expect((await budgetRepo.getBudgets()).length, 2);
+      // Local was pushed to remote
+      expect(remote.expenses.containsKey('loc-exp-1'), isTrue);
+      // Remote was pulled into local Drift
+      final localExpenses = await expenseRepo.getExpenses();
+      expect(localExpenses.map((e) => e.id).toSet(), {
+        'rem-exp-1',
+        'loc-exp-1',
+      });
+      expect(localExpenses.every((e) => e.isSynced), isTrue);
+      // CPI was pulled
+      expect((await cpiRepo.getCpiIndices()).length, 1);
 
-    // Soft-delete locally -> pushes deleted_at tombstone to Supabase
-    await budgetRepo.softDeleteBudget('loc-bud-1');
-    final res2 = await syncService.synchronize();
-    expect(res2.succeeded, isTrue);
-    expect(remote.budgets['loc-bud-1']?.deletedAt, isNotNull);
-    expect((await budgetRepo.getBudgets()).map((b) => b.id).toList(), [
-      'rem-bud-1',
-    ]);
-    expect(await budgetRepo.getUnsyncedBudgets(), isEmpty);
-  });
+      // Soft delete locally -> pushes delete and purges tombstone
+      await expenseRepo.softDeleteExpense('loc-exp-1');
+      // Remote deletes rem-exp-1 -> reconciles local removal
+      remote.removeRow(RemoteTables.expenses, 'rem-exp-1');
+
+      final result2 = await syncService.synchronize();
+      expect(result2.succeeded, isTrue);
+      expect(remote.expenses, isEmpty);
+      expect(await expenseRepo.getExpenses(), isEmpty);
+      expect(await expenseRepo.synced.getUnsynced(), isEmpty);
+    },
+  );
+
+  test(
+    'SyncService syncs budgets two-way including soft-delete tombstones',
+    () async {
+      remote.put(
+        RemoteTables.budgets,
+        Budget(
+          id: 'rem-bud-1',
+          name: 'Uzak Bütçe',
+          budgetType: BudgetType.expense,
+          amountLimit: 9000,
+          periodType: BudgetPeriodType.monthly,
+          startDate: DateTime(2026, 12, 1),
+          createdAt: now,
+          updatedAt: now,
+          isSynced: true,
+        ),
+      );
+
+      final localBudget = Budget(
+        id: 'loc-bud-1',
+        name: 'Yerel Tasarruf',
+        budgetType: BudgetType.savings,
+        amountLimit: 20000,
+        periodType: BudgetPeriodType.yearly,
+        startDate: DateTime(2026, 12, 1),
+        categoryFilterMode: CategoryFilterMode.exclude,
+        categories: const ['Fatura'],
+        createdAt: now,
+        updatedAt: now,
+      );
+      await budgetRepo.addBudget(localBudget);
+
+      final res1 = await syncService.synchronize();
+      expect(res1.succeeded, isTrue);
+      expect(remote.budgets.containsKey('loc-bud-1'), isTrue);
+      expect((await budgetRepo.getBudgets()).length, 2);
+
+      // Soft-delete locally -> pushes deleted_at tombstone to Supabase
+      await budgetRepo.softDeleteBudget('loc-bud-1');
+      final res2 = await syncService.synchronize();
+      expect(res2.succeeded, isTrue);
+      expect(remote.budgets.keys, ['rem-bud-1']);
+      expect((await budgetRepo.getBudgets()).map((b) => b.id).toList(), [
+        'rem-bud-1',
+      ]);
+      expect(await budgetRepo.synced.getUnsynced(), isEmpty);
+    },
+  );
 
   test('SyncService preserves unsynced local writes while offline', () async {
     remote.shouldFail = true;
@@ -325,7 +355,7 @@ void main() {
     expect(result.succeeded, isFalse);
     expect(result.pendingChanges, 1);
     expect((await expenseRepo.getExpenses()).length, 1);
-    expect((await expenseRepo.getUnsyncedExpenses()).length, 1);
+    expect((await expenseRepo.synced.getUnsynced()).length, 1);
   });
 
   test('SyncService syncs incomes and expense subscription links', () async {
@@ -371,7 +401,7 @@ void main() {
     expect(await incomeRepo.getIncomes(), isEmpty);
     await syncService.synchronize();
     expect(remote.incomes, isEmpty);
-    expect(await incomeRepo.getUnsyncedIncomes(), isEmpty);
+    expect(await incomeRepo.synced.getUnsynced(), isEmpty);
   });
 
   test('countPending counts changes that could not be uploaded', () async {
@@ -439,8 +469,248 @@ void main() {
     expect(await syncService.countPending(), 0);
   });
 
+  Expense expense(String id, {double amount = 10, String name = 'Market'}) =>
+      Expense(
+        id: id,
+        date: DateTime(2026, 12, 20),
+        description: name,
+        amount: amount,
+        category: 'Market',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+  Future<double?> localAmount(String id) async =>
+      (await expenseRepo.getExpenseById(id))?.amount;
+
+  group('changes made while a sync is running', () {
+    test('an edit is sent too instead of being lost', () async {
+      await expenseRepo.addExpense(expense('e'));
+      remote.duringUpsert = () =>
+          expenseRepo.updateExpense(expense('e', amount: 25));
+      await syncService.synchronize(scope: SyncScope.push);
+      expect(remote.expenses['e']?.amount, 10);
+      expect(await syncService.countPending(), 1);
+
+      await syncService.synchronize();
+      expect(remote.expenses['e']?.amount, 25);
+      expect(await localAmount('e'), 25);
+    });
+
+    test('undoing a deletion brings the record back', () async {
+      await expenseRepo.addExpense(expense('e'));
+      await syncService.synchronize();
+      await expenseRepo.softDeleteExpense('e');
+      remote.duringUpsert = () => expenseRepo.addExpense(expense('e'));
+      await syncService.synchronize();
+      await syncService.synchronize();
+      expect(remote.expenses.keys, ['e']);
+      expect(await localAmount('e'), 10);
+    });
+
+    test('a request joins the running sync and widens it', () async {
+      await expenseRepo.addExpense(expense('e'));
+      remote.put(RemoteTables.expenses, expense('other'));
+      final first = syncService.synchronize(scope: SyncScope.push);
+      final second = syncService.synchronize();
+      expect((await second).succeeded, isTrue);
+      await first;
+      expect(await localAmount('other'), 10);
+    });
+  });
+
+  group('records the server refuses', () {
+    setUp(() => remote.isBad = (r) => r is Expense && r.amount < 0);
+
+    test('do not hold up the others', () async {
+      for (var i = 0; i < 9; i++) {
+        await expenseRepo.addExpense(expense('e$i'));
+      }
+      await expenseRepo.addExpense(expense('bad', amount: -1, name: 'Bozuk'));
+      await budgetRepo.addBudget(
+        Budget(
+          id: 'b',
+          name: 'Bütçe',
+          budgetType: BudgetType.expense,
+          amountLimit: 100,
+          periodType: BudgetPeriodType.monthly,
+          startDate: now,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      remote.put(RemoteTables.expenses, expense('other'));
+
+      final result = await syncService.synchronize();
+      expect(result.succeeded, isTrue);
+      expect(result.rejectedMessage, '1 kayıt gönderilemedi: Bozuk');
+      expect(remote.expenses, hasLength(10));
+      expect(remote.budgets.keys, ['b']);
+      expect(await localAmount('other'), 10);
+      expect(await localAmount('bad'), -1);
+
+      // Not sent again and again in the background.
+      remote.upsertSizes.clear();
+      await syncService.synchronize(scope: SyncScope.push);
+      expect(remote.upsertSizes, isEmpty);
+
+      await expenseRepo.updateExpense(expense('bad', amount: 5));
+      final fixed = await syncService.synchronize(scope: SyncScope.push);
+      expect(fixed.rejected, isEmpty);
+      expect(remote.expenses['bad']?.amount, 5);
+    });
+
+    test('can still be deleted', () async {
+      await expenseRepo.addExpense(expense('bad', amount: -1));
+      await syncService.synchronize();
+      await expenseRepo.softDeleteExpense('bad');
+      final result = await syncService.synchronize(scope: SyncScope.push);
+      expect(result.rejected, isEmpty);
+      expect(await syncService.countPending(), 0);
+    });
+
+    test('are told apart from connection and server problems', () {
+      bool isRejection(String code, [String message = '']) =>
+          isRecordRejection(PostgrestException(message: message, code: code));
+      expect(isRejection('23514'), isTrue);
+      expect(isRejection('22P02'), isTrue);
+      expect(isRejection('42501', 'violates row-level security'), isTrue);
+      expect(isRejection('42501', 'permission denied for table'), isFalse);
+      expect(isRejection('PGRST301'), isFalse);
+      expect(isRejection('503'), isFalse);
+    });
+  });
+
+  group('only what changed is transferred', () {
+    test('a local change is sent without downloading', () async {
+      await syncService.synchronize();
+      remote.expenseFetches.clear();
+      for (var i = 0; i < 450; i++) {
+        await expenseRepo.addExpense(expense('e$i'));
+      }
+      remote.upsertSizes.clear();
+      await syncService.synchronize(scope: SyncScope.push);
+      expect(remote.upsertSizes, [200, 200, 50]);
+      expect(remote.expenses, hasLength(450));
+      expect(remote.expenseFetches, isEmpty);
+    });
+
+    test('edits and deletions of another device arrive', () async {
+      for (final id in ['a', 'b', 'c']) {
+        remote.put(RemoteTables.expenses, expense(id));
+      }
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect(remote.expenseFetches, [null]);
+
+      remote.serverTime = DateTime.utc(2026, 12, 21, 12);
+      remote.put(RemoteTables.expenses, expense('a', amount: 99));
+      remote.put(RemoteTables.expenses, expense('b').copyWith(deletedAt: now));
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect(
+        remote.expenseFetches.last?.toUtc(),
+        DateTime.utc(2026, 12, 21, 9, 58),
+      );
+      expect(await localAmount('a'), 99);
+      expect(await localAmount('b'), isNull);
+      expect(await localAmount('c'), 10);
+    });
+
+    test('a row removed in the database goes with a full sync', () async {
+      remote.put(RemoteTables.expenses, expense('a'));
+      await syncService.synchronize();
+      remote.removeRow(RemoteTables.expenses, 'a');
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect(await localAmount('a'), 10);
+      await syncService.synchronize();
+      expect(await localAmount('a'), isNull);
+      expect(remote.purges, 2);
+    });
+
+    test('everything is compared after a long absence', () async {
+      var today = now;
+      final service = SyncService(
+        expenseRepository: expenseRepo,
+        incomeRepository: incomeRepo,
+        accountRepository: accountRepo,
+        subscriptionRepository: subRepo,
+        budgetRepository: budgetRepo,
+        cpiRepository: cpiRepo,
+        remoteDataSource: remote,
+        isAuthenticated: () => true,
+        clock: () => today,
+      );
+      remote.put(RemoteTables.expenses, expense('a'));
+      await service.synchronize(scope: SyncScope.changes);
+      await service.synchronize(scope: SyncScope.changes);
+      expect(remote.expenseFetches.last, isNotNull);
+      expect(remote.cpiFetches, 1);
+
+      // The deletion mark itself is already gone from the server.
+      remote.removeRow(RemoteTables.expenses, 'a');
+      today = now.add(const Duration(days: 81));
+      await service.synchronize(scope: SyncScope.changes);
+      expect(remote.expenseFetches.last, isNull);
+      expect(await localAmount('a'), isNull);
+      expect(remote.cpiFetches, 2);
+    });
+
+    test('a local edit wins over an older one on the server', () async {
+      remote.put(RemoteTables.expenses, expense('a'));
+      await syncService.synchronize();
+      remote.put(RemoteTables.expenses, expense('a', amount: 20));
+      await expenseRepo.updateExpense(expense('a', amount: 30));
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect(remote.expenses['a']?.amount, 30);
+      expect(await localAmount('a'), 30);
+    });
+
+    test('an interrupted download is repeated in full', () async {
+      remote.put(RemoteTables.expenses, expense('a'));
+      remote.shouldFail = true;
+      final failed = await syncService.synchronize(scope: SyncScope.changes);
+      expect(failed.succeeded, isFalse);
+      remote.shouldFail = false;
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect(remote.expenseFetches, [null]);
+      expect(await localAmount('a'), 10);
+    });
+  });
+
+  test('every table keeps its fields through the server format', () async {
+    final sub = Subscription(
+      id: 's',
+      name: 'Spotify',
+      category: 'Medya',
+      price: 60,
+      billingCycle: BillingCycle.monthly,
+      renewalDate: DateTime(2026, 12, 22),
+      status: SubscriptionStatus.active,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await subRepo.addSubscription(sub);
+    await syncService.synchronize();
+    remote.serverTime = DateTime.utc(2026, 12, 21, 12);
+    remote.put(RemoteTables.subscriptions, sub.copyWith(price: 75));
+    await syncService.synchronize(scope: SyncScope.changes);
+    expect((await subRepo.getSubscriptions()).single.price, 75);
+    await subRepo.softDeleteSubscription('s');
+    await syncService.synchronize();
+    expect(await subRepo.getSubscriptions(), isEmpty);
+    for (final table in <RemoteTable<SyncRecord>>[
+      RemoteTables.expenses,
+      RemoteTables.incomes,
+      RemoteTables.accounts,
+      RemoteTables.subscriptions,
+      RemoteTables.budgets,
+    ]) {
+      expect(table.columns, contains('updated_at, deleted_at'));
+    }
+  });
+
   /// Back to the shape before version 7.
   Future<void> dropAccounts(AppDatabase db) async {
+    await db.customStatement('DROP TABLE sync_checkpoints');
     await db.customStatement('DROP TABLE account_entries');
     for (final table in ['expense_entries', 'income_entries']) {
       await db.customStatement('ALTER TABLE $table DROP COLUMN account_id');
@@ -486,6 +756,7 @@ void main() {
       'ALTER TABLE expense_entries DROP COLUMN subscription_id',
     );
     await old.customStatement('DROP TABLE account_entries');
+    await old.customStatement('DROP TABLE sync_checkpoints');
     for (final column in ['bank_description', 'subcategory', 'account_id']) {
       await old.customStatement(
         'ALTER TABLE expense_entries DROP COLUMN $column',
@@ -578,76 +849,82 @@ void main() {
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
-  test('Expense/Subscription/CpiIndex parse numeric strings from PostgREST', () {
-    final expense = Expense.fromJson({
-      'id': 'e-str',
-      'date': '2026-12-21',
-      'description': 'String Numeric',
-      'amount': '1250.50',
-      'currency': 'TRY',
-      'category': 'Diğer',
-      'installment': null,
-      'created_at': '2026-12-21T10:00:00Z',
-    });
-    expect(expense.amount, 1250.50);
+  test(
+    'Expense/Subscription/CpiIndex parse numeric strings from PostgREST',
+    () {
+      final expense = Expense.fromJson({
+        'id': 'e-str',
+        'date': '2026-12-21',
+        'description': 'String Numeric',
+        'amount': '1250.50',
+        'currency': 'TRY',
+        'category': 'Diğer',
+        'installment': null,
+        'created_at': '2026-12-21T10:00:00Z',
+      });
+      expect(expense.amount, 1250.50);
 
-    final sub = Subscription.fromJson({
-      'id': 's-str',
-      'name': 'Test',
-      'price': '217.99',
-      'renewal_date': '2026-12-22',
-      'created_at': '2026-12-21T10:00:00Z',
-      'updated_at': '2026-12-21T10:00:00Z',
-    });
-    expect(sub.price, 217.99);
+      final sub = Subscription.fromJson({
+        'id': 's-str',
+        'name': 'Test',
+        'price': '217.99',
+        'renewal_date': '2026-12-22',
+        'created_at': '2026-12-21T10:00:00Z',
+        'updated_at': '2026-12-21T10:00:00Z',
+      });
+      expect(sub.price, 217.99);
 
-    final cpi = CpiIndex.fromJson({
-      'period': '2026-12',
-      'index_value': '2684.50',
-    });
-    expect(cpi.indexValue, 2684.50);
-  });
+      final cpi = CpiIndex.fromJson({
+        'period': '2026-12',
+        'index_value': '2684.50',
+      });
+      expect(cpi.indexValue, 2684.50);
+    },
+  );
 
-  test('DriftMerchantLogoRepository supports upsert, getByKey, and searchCached', () async {
-    final logoRepo = DriftMerchantLogoRepository(db: db);
+  test(
+    'DriftMerchantLogoRepository supports upsert, getByKey, and searchCached',
+    () async {
+      final logoRepo = DriftMerchantLogoRepository(db: db);
 
-    await logoRepo.upsert(
-      MerchantLogo(
-        normalizedKey: 'turkish coffee co',
-        displayName: 'Turkish Coffee Co',
-        domain: 'turkishcoffee.com',
-        logoUrl: 'https://cdn.brandfetch.io/domain/turkishcoffee.com/icon.png',
-        fallbackLogoUrl:
-            'https://www.google.com/s2/favicons?domain=turkishcoffee.com&sz=128',
-        source: MerchantLogoSource.brandfetchSearch,
-        notFound: false,
-        updatedAt: now,
-      ),
-    );
-    await logoRepo.upsert(
-      MerchantLogo(
-        normalizedKey: 'mahalle kasabi',
-        source: MerchantLogoSource.notFound,
-        notFound: true,
-        updatedAt: now,
-      ),
-    );
+      await logoRepo.upsert(
+        MerchantLogo(
+          normalizedKey: 'turkish coffee co',
+          displayName: 'Turkish Coffee Co',
+          domain: 'turkishcoffee.com',
+          logoUrl:
+              'https://cdn.brandfetch.io/domain/turkishcoffee.com/icon.png',
+          fallbackLogoUrl: 'https://www.google.com/s2/favicons?domain=turkishcoffee.com&sz=128',
+          source: MerchantLogoSource.brandfetchSearch,
+          notFound: false,
+          updatedAt: now,
+        ),
+      );
+      await logoRepo.upsert(
+        MerchantLogo(
+          normalizedKey: 'mahalle kasabi',
+          source: MerchantLogoSource.notFound,
+          notFound: true,
+          updatedAt: now,
+        ),
+      );
 
-    final hit = await logoRepo.getByKey('turkish coffee co');
-    expect(hit, isNotNull);
-    expect(hit!.domain, 'turkishcoffee.com');
-    expect(hit.source, MerchantLogoSource.brandfetchSearch);
-    expect(hit.notFound, isFalse);
+      final hit = await logoRepo.getByKey('turkish coffee co');
+      expect(hit, isNotNull);
+      expect(hit!.domain, 'turkishcoffee.com');
+      expect(hit.source, MerchantLogoSource.brandfetchSearch);
+      expect(hit.notFound, isFalse);
 
-    final miss = await logoRepo.getByKey('mahalle kasabi');
-    expect(miss, isNotNull);
-    expect(miss!.notFound, isTrue);
+      final miss = await logoRepo.getByKey('mahalle kasabi');
+      expect(miss, isNotNull);
+      expect(miss!.notFound, isTrue);
 
-    final searchHits = await logoRepo.searchCached('coffee');
-    expect(searchHits.length, 1);
-    expect(searchHits.first.domain, 'turkishcoffee.com');
+      final searchHits = await logoRepo.searchCached('coffee');
+      expect(searchHits.length, 1);
+      expect(searchHits.first.domain, 'turkishcoffee.com');
 
-    // Negative cache entries must not appear in autocomplete searchCached.
-    expect(await logoRepo.searchCached('mahalle'), isEmpty);
-  });
+      // Negative cache entries must not appear in autocomplete searchCached.
+      expect(await logoRepo.searchCached('mahalle'), isEmpty);
+    },
+  );
 }

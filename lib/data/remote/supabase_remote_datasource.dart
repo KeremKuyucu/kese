@@ -1,33 +1,48 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../domain/models/account.dart';
-import '../../domain/models/budget.dart';
 import '../../domain/models/cpi_index.dart';
-import '../../domain/models/expense.dart';
-import '../../domain/models/income.dart';
-import '../../domain/models/subscription.dart';
+import '../../domain/models/sync_record.dart';
 import 'keyset_pager.dart';
+import 'remote_table.dart';
+
+/// The server refused the content of a record. Sending it again cannot help,
+/// unlike a missing connection.
+class RecordRejectedException implements Exception {
+  const RecordRejectedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// Remote contract matching the live PostgreSQL tables in Supabase.
 abstract class RemoteDataSource {
-  Future<List<Expense>> fetchExpenses();
-  Future<void> upsertExpense(Expense expense);
-  Future<void> deleteExpense(String id);
+  /// Records changed at or after [changedSince], including deleted ones, or
+  /// every record that is not deleted when it is null.
+  Future<List<T>> fetch<T extends SyncRecord>(
+    RemoteTable<T> table, {
+    DateTime? changedSince,
+  });
 
-  Future<List<Income>> fetchIncomes();
-  Future<void> upsertIncome(Income income);
-  Future<void> deleteIncome(String id);
+  /// Writes all [records] or none of them.
+  ///
+  /// Throws [RecordRejectedException] when the server refuses one of them.
+  Future<void> upsert<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<T> records,
+  );
 
-  Future<List<Account>> fetchAccounts();
-  Future<void> upsertAccount(Account account);
-  Future<void> deleteAccount(String id);
+  /// Marks a record deleted without sending the rest of it.
+  Future<void> markDeleted<T extends SyncRecord>(
+    RemoteTable<T> table,
+    T record,
+  );
 
-  Future<List<Subscription>> fetchSubscriptions();
-  Future<void> upsertSubscription(Subscription subscription);
-  Future<void> deleteSubscription(String id);
-
-  Future<List<Budget>> fetchBudgets();
-  Future<void> upsertBudget(Budget budget);
+  /// Removes records that were marked deleted long ago.
+  Future<void> purgeOldDeletions();
 
   Future<List<CpiIndex>> fetchCpiIndices();
 }
@@ -44,199 +59,84 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
 
   static const int _pageSize = 1000;
 
-  Future<List<Map<String, dynamic>>> _fetchAll(
-    String table,
-    String columns, {
-    String key = 'id',
-  }) {
-    return fetchAllPages(
-      key: key,
+  @override
+  Future<List<T>> fetch<T extends SyncRecord>(
+    RemoteTable<T> table, {
+    DateTime? changedSince,
+  }) async {
+    final rows = await fetchAllPages(
+      key: 'id',
       fetchPage: (after) async {
-        var query = _client.from(table).select(columns);
+        final all = _client.from(table.name).select(table.columns);
+        var query = changedSince == null
+            ? all.isFilter('deleted_at', null)
+            : all.gte('updated_at', changedSince.toUtc().toIso8601String());
         if (after != null) {
-          query = query.gt(key, after);
+          query = query.gt('id', after);
         }
-        return query.order(key, ascending: true).limit(_pageSize);
+        return query.order('id', ascending: true).limit(_pageSize);
       },
     );
-  }
-
-  static String _formatDateOnly(DateTime date) {
-    final year = date.year.toString().padLeft(4, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-    return '$year-$month-$day';
+    return rows.map(table.fromJson).toList();
   }
 
   @override
-  Future<List<Expense>> fetchExpenses() async {
-    final rows = await _fetchAll(
-      'expenses',
-      'id, date, description, amount, currency, category, subcategory, bank_description, installment, subscription_id, account_id, created_at',
-    );
-    return [
-      for (final row in rows)
-        Expense.fromJson(row).copyWith(
-          isSynced: true,
-        ),
-    ];
+  Future<void> upsert<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<T> records,
+  ) => _write(
+    () => _client.from(table.name).upsert(records.map(table.toJson).toList()),
+  );
+
+  @override
+  Future<void> markDeleted<T extends SyncRecord>(
+    RemoteTable<T> table,
+    T record,
+  ) => _write(
+    () => _client
+        .from(table.name)
+        .update({'deleted_at': table.toJson(record)['deleted_at']})
+        .eq('id', record.id),
+  );
+
+  Future<void> _write(Future<void> Function() request) async {
+    try {
+      await request();
+    } on PostgrestException catch (error) {
+      if (isRecordRejection(error)) {
+        throw RecordRejectedException(error.message);
+      }
+      rethrow;
+    } on JsonUnsupportedObjectError catch (error) {
+      throw RecordRejectedException('$error');
+    }
   }
 
   @override
-  Future<void> upsertExpense(Expense expense) async {
-    await _client.from('expenses').upsert({
-      'id': expense.id,
-      'date': _formatDateOnly(expense.date),
-      'description': expense.description,
-      'amount': expense.amount,
-      'currency': expense.currency,
-      'category': expense.category,
-      'subcategory': expense.subcategory,
-      'bank_description': expense.bankDescription,
-      'installment': expense.installment,
-      'subscription_id': expense.subscriptionId,
-      'account_id': expense.accountId,
-      'created_at': expense.createdAt.toUtc().toIso8601String(),
-    });
-  }
-
-  @override
-  Future<void> deleteExpense(String id) async {
-    await _client.from('expenses').delete().eq('id', id);
-  }
-
-  @override
-  Future<List<Income>> fetchIncomes() async {
-    final rows = await _fetchAll(
-      'incomes',
-      'id, date, description, amount, currency, category, bank_description, repeat_day, account_id, created_at',
-    );
-    return [
-      for (final row in rows) Income.fromJson(row).copyWith(isSynced: true),
-    ];
-  }
-
-  @override
-  Future<void> upsertIncome(Income income) async {
-    await _client.from('incomes').upsert({
-      'id': income.id,
-      'date': _formatDateOnly(income.date),
-      'description': income.description,
-      'amount': income.amount,
-      'currency': income.currency,
-      'category': income.category,
-      'bank_description': income.bankDescription,
-      'repeat_day': income.repeatDay,
-      'account_id': income.accountId,
-      'created_at': income.createdAt.toUtc().toIso8601String(),
-    });
-  }
-
-  @override
-  Future<void> deleteIncome(String id) async {
-    await _client.from('incomes').delete().eq('id', id);
-  }
-
-  @override
-  Future<List<Account>> fetchAccounts() async {
-    final rows = await _fetchAll(
-      'accounts',
-      'id, name, kind, bank, iban_last4, balance, balance_date, balance_set_at, is_from_statement, counted_day_moves, created_at',
-    );
-    return [
-      for (final row in rows) Account.fromJson(row).copyWith(isSynced: true),
-    ];
-  }
-
-  @override
-  Future<void> upsertAccount(Account account) async {
-    await _client.from('accounts').upsert({
-      'id': account.id,
-      'name': account.name,
-      'kind': account.kind.dbValue,
-      'bank': account.bank,
-      'iban_last4': account.ibanLast4,
-      'balance': account.balance,
-      'balance_date': _formatDateOnly(account.balanceDate),
-      'balance_set_at': account.balanceSetAt.toUtc().toIso8601String(),
-      'is_from_statement': account.isFromStatement,
-      'counted_day_moves': account.countedDayMoves,
-      'created_at': account.createdAt.toUtc().toIso8601String(),
-    });
-  }
-
-  @override
-  Future<void> deleteAccount(String id) async {
-    await _client.from('accounts').delete().eq('id', id);
-  }
-
-  @override
-  Future<List<Subscription>> fetchSubscriptions() async {
-    final rows = await _fetchAll(
-      'subscriptions',
-      'id, name, category, price, currency, billing_cycle, renewal_date, status, payment_method, auto_renew, url, notes, created_at, updated_at',
-    );
-    return [
-      for (final row in rows)
-        Subscription.fromJson(row).copyWith(
-          isSynced: true,
-        ),
-    ];
-  }
-
-  @override
-  Future<void> upsertSubscription(Subscription subscription) async {
-    await _client.from('subscriptions').upsert({
-      'id': subscription.id,
-      'name': subscription.name,
-      'category': subscription.category,
-      'price': subscription.price,
-      'currency': subscription.currency,
-      'billing_cycle': subscription.billingCycle.dbValue,
-      'renewal_date': _formatDateOnly(subscription.renewalDate),
-      'status': subscription.status.dbValue,
-      'payment_method': subscription.paymentMethod,
-      'auto_renew': subscription.autoRenew,
-      'url': subscription.url,
-      'notes': subscription.notes,
-      'created_at': subscription.createdAt.toUtc().toIso8601String(),
-      'updated_at': subscription.updatedAt.toUtc().toIso8601String(),
-    });
-  }
-
-  @override
-  Future<void> deleteSubscription(String id) async {
-    await _client.from('subscriptions').delete().eq('id', id);
-  }
-
-  @override
-  Future<List<Budget>> fetchBudgets() async {
-    final rows = await _fetchAll(
-      'budgets',
-      'id, name, budget_type, amount_limit, currency, period_type, start_date, end_date, category_filter_mode, categories, color_hex, created_at, updated_at, deleted_at',
-    );
-    return [
-      for (final row in rows)
-        Budget.fromJson(row).copyWith(
-          isSynced: true,
-        ),
-    ];
-  }
-
-  @override
-  Future<void> upsertBudget(Budget budget) async {
-    await _client.from('budgets').upsert(budget.toRemoteJson());
+  Future<void> purgeOldDeletions() async {
+    await _client.rpc<void>('purge_deleted_finance_records');
   }
 
   @override
   Future<List<CpiIndex>> fetchCpiIndices() async {
-    final rows = await _fetchAll(
-      'cpi_indices',
-      'period, index_value',
+    final rows = await fetchAllPages(
       key: 'period',
+      fetchPage: (after) async {
+        var query = _client.from('cpi_indices').select('period, index_value');
+        if (after != null) {
+          query = query.gt('period', after);
+        }
+        return query.order('period', ascending: true).limit(_pageSize);
+      },
     );
-    return [
-      for (final row in rows) CpiIndex.fromJson(row),
-    ];
+    return rows.map(CpiIndex.fromJson).toList();
   }
+}
+
+/// Whether [error] is about the sent values: bad data (class 22), a broken
+/// constraint (class 23) or a row that belongs to someone else.
+bool isRecordRejection(PostgrestException error) {
+  final code = error.code ?? '';
+  return RegExp(r'^2[23][0-9A-Z]{3}$').hasMatch(code) ||
+      (code == '42501' && error.message.contains('row-level security'));
 }

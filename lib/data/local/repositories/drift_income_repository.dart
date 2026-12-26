@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/income.dart';
 import '../../../domain/repositories/income_repository.dart';
 import '../app_database.dart';
+import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [IncomeRepository].
 class DriftIncomeRepository implements IncomeRepository {
@@ -15,6 +16,14 @@ class DriftIncomeRepository implements IncomeRepository {
   final AppDatabase _db;
   final DateTime Function() _clock;
   final void Function()? _onLocalMutation;
+
+  /// The same records as the sync engine sees them.
+  late final synced = SyncedTable<$IncomeEntriesTable, IncomeEntry, Income>(
+    db: _db,
+    table: _db.incomeEntries,
+    toDomain: _toDomain,
+    toCompanion: _toCompanion,
+  );
 
   Income _toDomain(IncomeEntry row) {
     return Income(
@@ -107,54 +116,6 @@ class DriftIncomeRepository implements IncomeRepository {
       ),
     );
     _onLocalMutation?.call();
-  }
-
-  /// Returns all local rows (including tombstones) waiting to be pushed.
-  Future<List<Income>> getUnsyncedIncomes() async {
-    final rows = await (_db.select(
-      _db.incomeEntries,
-    )..where((t) => t.isSynced.equals(false))).get();
-    return rows.map(_toDomain).toList();
-  }
-
-  Future<void> markSynced(String id) async {
-    await (_db.update(_db.incomeEntries)..where((t) => t.id.equals(id))).write(
-      const IncomeEntriesCompanion(isSynced: Value(true)),
-    );
-  }
-
-  Future<void> purgeDeleted(String id) async {
-    await (_db.delete(_db.incomeEntries)..where((t) => t.id.equals(id))).go();
-  }
-
-  /// Merges remote rows into SQLite without overwriting locally unsynced edits,
-  /// and removes locally synced rows that no longer exist remotely.
-  Future<void> reconcileFromRemote(List<Income> remoteIncomes) async {
-    await _db.transaction(() async {
-      final localRows = await _db.select(_db.incomeEntries).get();
-      final unsyncedIds = {
-        for (final row in localRows)
-          if (!row.isSynced) row.id,
-      };
-      final remoteIds = {for (final item in remoteIncomes) item.id};
-
-      for (final remote in remoteIncomes) {
-        if (unsyncedIds.contains(remote.id)) {
-          continue;
-        }
-        await _db
-            .into(_db.incomeEntries)
-            .insertOnConflictUpdate(
-              _toCompanion(remote.copyWith(isSynced: true)),
-            );
-      }
-
-      for (final local in localRows) {
-        if (local.isSynced && !remoteIds.contains(local.id)) {
-          await purgeDeleted(local.id);
-        }
-      }
-    });
   }
 
   @override

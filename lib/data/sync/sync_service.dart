@@ -2,6 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_provider.dart';
+import '../../domain/models/account.dart';
+import '../../domain/models/budget.dart';
+import '../../domain/models/expense.dart';
+import '../../domain/models/income.dart';
+import '../../domain/models/subscription.dart';
 import '../../features/auth/auth_providers.dart';
 import '../local/repositories/drift_account_repository.dart';
 import '../local/repositories/drift_budget_repository.dart';
@@ -10,7 +15,9 @@ import '../local/repositories/drift_expense_repository.dart';
 import '../local/repositories/drift_income_repository.dart';
 import '../local/repositories/drift_subscription_repository.dart';
 import '../providers/repository_providers.dart';
+import '../remote/remote_table.dart';
 import '../remote/supabase_remote_datasource.dart';
+import 'sync_channel.dart';
 
 enum SyncPhase { idle, syncing, synced, error }
 
@@ -21,12 +28,16 @@ class SyncState {
     this.lastSyncedAt,
     this.errorMessage,
     this.pendingChanges = 0,
+    this.rejected = const [],
   });
 
   final SyncPhase phase;
   final DateTime? lastSyncedAt;
   final String? errorMessage;
   final int pendingChanges;
+
+  /// Names of the records the server refused.
+  final List<String> rejected;
 
   bool get isSyncing => phase == SyncPhase.syncing;
 
@@ -36,14 +47,29 @@ class SyncState {
     String? errorMessage,
     bool clearError = false,
     int? pendingChanges,
+    List<String>? rejected,
   }) {
     return SyncState(
       phase: phase ?? this.phase,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       pendingChanges: pendingChanges ?? this.pendingChanges,
+      rejected: rejected ?? this.rejected,
     );
   }
+}
+
+/// How much work a sync does. Later values include the earlier ones.
+enum SyncScope {
+  /// Only sends local changes.
+  push,
+
+  /// Also downloads what changed on the server since the last time.
+  changes,
+
+  /// Downloads everything and drops what the server no longer has, which also
+  /// catches rows removed directly in the database.
+  full,
 }
 
 /// Push-then-pull synchronization engine between Drift (SQLite) and Supabase.
@@ -58,155 +84,136 @@ class SyncService {
     required RemoteDataSource remoteDataSource,
     required this._isAuthenticated,
     DateTime Function()? clock,
-  }) : _expenseRepo = expenseRepository,
-       _incomeRepo = incomeRepository,
-       _accountRepo = accountRepository,
-       _subscriptionRepo = subscriptionRepository,
-       _budgetRepo = budgetRepository,
+  }) : _channels = [
+         SyncChannel<Expense>(
+           expenseRepository.synced,
+           RemoteTables.expenses,
+           remoteDataSource,
+         ),
+         SyncChannel<Income>(
+           incomeRepository.synced,
+           RemoteTables.incomes,
+           remoteDataSource,
+         ),
+         SyncChannel<Account>(
+           accountRepository.synced,
+           RemoteTables.accounts,
+           remoteDataSource,
+         ),
+         SyncChannel<Subscription>(
+           subscriptionRepository.synced,
+           RemoteTables.subscriptions,
+           remoteDataSource,
+         ),
+         SyncChannel<Budget>(
+           budgetRepository.synced,
+           RemoteTables.budgets,
+           remoteDataSource,
+         ),
+       ],
        _cpiRepo = cpiRepository,
        _remote = remoteDataSource,
        _clock = clock ?? DateTime.now;
 
-  final DriftExpenseRepository _expenseRepo;
-  final DriftIncomeRepository _incomeRepo;
-  final DriftAccountRepository _accountRepo;
-  final DriftSubscriptionRepository _subscriptionRepo;
-  final DriftBudgetRepository _budgetRepo;
+  final List<SyncChannel> _channels;
   final DriftCpiRepository _cpiRepo;
   final RemoteDataSource _remote;
   final bool Function() _isAuthenticated;
   final DateTime Function() _clock;
 
-  bool _isSyncing = false;
-  bool _needsResync = false;
+  /// Inflation data changes once a month, so it is not asked for every time.
+  static const Duration _cpiMaxAge = Duration(hours: 12);
 
-  Future<SyncResult> synchronize() async {
+  Future<SyncResult>? _running;
+
+  /// Work asked for while a sync was already running.
+  SyncScope? _queued;
+
+  /// Syncs as much as [scope] says. A call during a running sync is added to it
+  /// and gets the same result.
+  Future<SyncResult> synchronize({SyncScope scope = SyncScope.full}) {
     if (!_isAuthenticated()) {
-      return const SyncResult(succeeded: false, skippedUnauthenticated: true);
+      return Future.value(
+        const SyncResult(succeeded: false, skippedUnauthenticated: true),
+      );
     }
-    if (_isSyncing) {
-      _needsResync = true;
-      return const SyncResult(succeeded: true, skippedAlreadyRunning: true);
+    final running = _running;
+    if (running != null) {
+      final queued = _queued;
+      if (queued == null || scope.index > queued.index) {
+        _queued = scope;
+      }
+      return running;
     }
+    return _running = _run(scope);
+  }
 
-    _isSyncing = true;
+  Future<SyncResult> _run(SyncScope first) async {
     try {
-      do {
-        _needsResync = false;
-        await _pushExpenses();
-        await _pushIncomes();
-        await _pushAccounts();
-        await _pushSubscriptions();
-        await _pushBudgets();
-        await _pullAll();
-      } while (_needsResync && _isAuthenticated());
-
-      return SyncResult(succeeded: true, syncedAt: _clock());
+      SyncScope? scope = first;
+      while (scope != null && _isAuthenticated()) {
+        _queued = null;
+        await _syncOnce(scope);
+        scope = _queued;
+      }
+      final rejected = [for (final c in _channels) ...c.rejectedLabels];
+      return SyncResult(
+        succeeded: true,
+        syncedAt: _clock(),
+        pendingChanges: rejected.length,
+        rejected: rejected,
+      );
     } catch (error) {
-      final remaining = await countPending();
       return SyncResult(
         succeeded: false,
         errorMessage: _friendlyError(error),
-        pendingChanges: remaining,
+        pendingChanges: await countPending(),
+        rejected: [for (final c in _channels) ...c.rejectedLabels],
       );
     } finally {
-      _isSyncing = false;
+      _running = null;
+      _queued = null;
     }
   }
 
-  Future<void> _pushExpenses() async {
-    final pending = await _expenseRepo.getUnsyncedExpenses();
-    for (final expense in pending) {
-      if (expense.isDeleted) {
-        await _remote.deleteExpense(expense.id);
-        await _expenseRepo.purgeDeleted(expense.id);
-      } else {
-        await _remote.upsertExpense(expense);
-        await _expenseRepo.markSynced(expense.id);
+  Future<void> _syncOnce(SyncScope scope) async {
+    final isFull = scope == SyncScope.full;
+    for (final channel in _channels) {
+      await channel.push(retryRejected: isFull);
+    }
+    if (scope == SyncScope.push) {
+      return;
+    }
+    final now = _clock();
+    for (final channel in _channels) {
+      await channel.pull(isFull: isFull, now: now);
+    }
+    final cpiPulledAt = await _cpiRepo.lastPulledAt();
+    if (isFull ||
+        cpiPulledAt == null ||
+        now.difference(cpiPulledAt).abs() > _cpiMaxAge) {
+      await _cpiRepo.replaceAllFromRemote(
+        await _remote.fetchCpiIndices(),
+        pulledAt: now,
+      );
+    }
+    if (isFull) {
+      try {
+        await _remote.purgeOldDeletions();
+      } catch (error) {
+        // Only housekeeping: the records themselves are already in step.
+        debugPrint('Eski silinmiş kayıtlar temizlenemedi: $error');
       }
     }
-  }
-
-  Future<void> _pushIncomes() async {
-    final pending = await _incomeRepo.getUnsyncedIncomes();
-    for (final income in pending) {
-      if (income.isDeleted) {
-        await _remote.deleteIncome(income.id);
-        await _incomeRepo.purgeDeleted(income.id);
-      } else {
-        await _remote.upsertIncome(income);
-        await _incomeRepo.markSynced(income.id);
-      }
-    }
-  }
-
-  Future<void> _pushAccounts() async {
-    final pending = await _accountRepo.getUnsyncedAccounts();
-    for (final account in pending) {
-      if (account.isDeleted) {
-        await _remote.deleteAccount(account.id);
-        await _accountRepo.purgeDeleted(account.id);
-      } else {
-        await _remote.upsertAccount(account);
-        await _accountRepo.markSynced(account.id);
-      }
-    }
-  }
-
-  Future<void> _pushSubscriptions() async {
-    final pending = await _subscriptionRepo.getUnsyncedSubscriptions();
-    for (final sub in pending) {
-      if (sub.isDeleted) {
-        await _remote.deleteSubscription(sub.id);
-        await _subscriptionRepo.purgeDeleted(sub.id);
-      } else {
-        await _remote.upsertSubscription(sub);
-        await _subscriptionRepo.markSynced(sub.id);
-      }
-    }
-  }
-
-  Future<void> _pushBudgets() async {
-    final pending = await _budgetRepo.getUnsyncedBudgets();
-    for (final budget in pending) {
-      // `public.budgets` has `deleted_at`, so soft-deletes sync as tombstones.
-      await _remote.upsertBudget(budget);
-      await _budgetRepo.markSynced(budget.id);
-    }
-  }
-
-  Future<void> _pullAll() async {
-    final remoteExpenses = await _remote.fetchExpenses();
-    await _expenseRepo.reconcileFromRemote(remoteExpenses);
-
-    final remoteIncomes = await _remote.fetchIncomes();
-    await _incomeRepo.reconcileFromRemote(remoteIncomes);
-
-    final remoteAccounts = await _remote.fetchAccounts();
-    await _accountRepo.reconcileFromRemote(remoteAccounts);
-
-    final remoteSubs = await _remote.fetchSubscriptions();
-    await _subscriptionRepo.reconcileFromRemote(remoteSubs);
-
-    final remoteBudgets = await _remote.fetchBudgets();
-    await _budgetRepo.reconcileFromRemote(remoteBudgets);
-
-    final remoteCpi = await _remote.fetchCpiIndices();
-    await _cpiRepo.replaceAllFromRemote(remoteCpi);
   }
 
   /// Number of local changes that have not reached the server yet.
   Future<int> countPending() async {
-    final exp = await _expenseRepo.getUnsyncedExpenses();
-    final inc = await _incomeRepo.getUnsyncedIncomes();
-    final acc = await _accountRepo.getUnsyncedAccounts();
-    final sub = await _subscriptionRepo.getUnsyncedSubscriptions();
-    final bud = await _budgetRepo.getUnsyncedBudgets();
-    return exp.length +
-        inc.length +
-        acc.length +
-        sub.length +
-        bud.length;
+    var count = 0;
+    for (final channel in _channels) {
+      count += await channel.countPending();
+    }
+    return count;
   }
 
   String _friendlyError(Object error) {
@@ -228,7 +235,7 @@ class SyncResult {
     this.errorMessage,
     this.pendingChanges = 0,
     this.skippedUnauthenticated = false,
-    this.skippedAlreadyRunning = false,
+    this.rejected = const [],
   });
 
   final bool succeeded;
@@ -236,11 +243,20 @@ class SyncResult {
   final String? errorMessage;
   final int pendingChanges;
   final bool skippedUnauthenticated;
-  final bool skippedAlreadyRunning;
+
+  /// Names of the records the server refused; the others were synced.
+  final List<String> rejected;
+
+  String? get rejectedMessage => rejected.isEmpty
+      ? null
+      : '${rejected.length} kayıt gönderilemedi: ${rejected.join(', ')}';
 }
 
 class SyncControllerNotifier extends Notifier<SyncState> {
   static const String _ownerKey = 'local_data_owner_id';
+  static const Duration _resumeInterval = Duration(minutes: 1);
+
+  DateTime? _lastPulledAt;
 
   @override
   SyncState build() => const SyncState();
@@ -262,8 +278,8 @@ class SyncControllerNotifier extends Notifier<SyncState> {
     await prefs.setString(_ownerKey, userId);
   }
 
-  /// Runs a full push-then-pull sync and returns the resulting [SyncResult].
-  Future<SyncResult> syncNow() async {
+  /// Runs a sync, a full one unless [scope] says otherwise.
+  Future<SyncResult> syncNow({SyncScope scope = SyncScope.full}) async {
     final service = ref.read(syncServiceProvider);
     if (service == null) {
       return const SyncResult(succeeded: false, skippedUnauthenticated: true);
@@ -275,33 +291,47 @@ class SyncControllerNotifier extends Notifier<SyncState> {
 
     state = state.copyWith(phase: SyncPhase.syncing, clearError: true);
     await _claimLocalData(user.id);
-    final result = await service.synchronize();
+    final result = await service.synchronize(scope: scope);
 
-    if (result.skippedUnauthenticated || result.skippedAlreadyRunning) {
+    if (result.skippedUnauthenticated) {
       return result;
     }
 
     if (result.succeeded) {
+      if (scope != SyncScope.push) {
+        _lastPulledAt = result.syncedAt;
+      }
       state = SyncState(
         phase: SyncPhase.synced,
         lastSyncedAt: result.syncedAt ?? ref.read(nowProvider),
-        pendingChanges: 0,
+        pendingChanges: result.pendingChanges,
+        rejected: result.rejected,
       );
     } else {
       state = state.copyWith(
         phase: SyncPhase.error,
         errorMessage: result.errorMessage,
         pendingChanges: result.pendingChanges,
+        rejected: result.rejected,
       );
     }
     return result;
   }
 
-  /// Fires a non-blocking background sync after a local Drift mutation.
-  void syncSilently() {
+  /// Starts a background sync, by default only sending what just changed here.
+  void syncSilently({SyncScope scope = SyncScope.push}) {
     Future<void>.microtask(() async {
-      await syncNow();
+      await syncNow(scope: scope);
     });
+  }
+
+  /// Gets changes made elsewhere when the user returns to the app.
+  void refreshOnResume() {
+    final last = _lastPulledAt;
+    if (last == null ||
+        ref.read(clockProvider)().difference(last).abs() > _resumeInterval) {
+      syncSilently(scope: SyncScope.changes);
+    }
   }
 }
 

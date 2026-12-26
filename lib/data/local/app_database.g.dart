@@ -4977,6 +4977,274 @@ class MerchantLogoCacheEntriesCompanion
   }
 }
 
+class $SyncCheckpointsTable extends SyncCheckpoints
+    with TableInfo<$SyncCheckpointsTable, SyncCheckpoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncCheckpointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<DateTime> cursor = GeneratedColumn<DateTime>(
+    'cursor',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pulledAtMeta = const VerificationMeta(
+    'pulledAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pulledAt = GeneratedColumn<DateTime>(
+    'pulled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [name, cursor, pulledAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_checkpoints';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncCheckpoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    }
+    if (data.containsKey('pulled_at')) {
+      context.handle(
+        _pulledAtMeta,
+        pulledAt.isAcceptableOrUnknown(data['pulled_at']!, _pulledAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pulledAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {name};
+  @override
+  SyncCheckpoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncCheckpoint(
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cursor'],
+      ),
+      pulledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}pulled_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncCheckpointsTable createAlias(String alias) {
+    return $SyncCheckpointsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncCheckpoint extends DataClass implements Insertable<SyncCheckpoint> {
+  final String name;
+
+  /// Newest server-side change seen so far.
+  final DateTime? cursor;
+  final DateTime pulledAt;
+  const SyncCheckpoint({
+    required this.name,
+    this.cursor,
+    required this.pulledAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || cursor != null) {
+      map['cursor'] = Variable<DateTime>(cursor);
+    }
+    map['pulled_at'] = Variable<DateTime>(pulledAt);
+    return map;
+  }
+
+  SyncCheckpointsCompanion toCompanion(bool nullToAbsent) {
+    return SyncCheckpointsCompanion(
+      name: Value(name),
+      cursor: cursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cursor),
+      pulledAt: Value(pulledAt),
+    );
+  }
+
+  factory SyncCheckpoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncCheckpoint(
+      name: serializer.fromJson<String>(json['name']),
+      cursor: serializer.fromJson<DateTime?>(json['cursor']),
+      pulledAt: serializer.fromJson<DateTime>(json['pulledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'name': serializer.toJson<String>(name),
+      'cursor': serializer.toJson<DateTime?>(cursor),
+      'pulledAt': serializer.toJson<DateTime>(pulledAt),
+    };
+  }
+
+  SyncCheckpoint copyWith({
+    String? name,
+    Value<DateTime?> cursor = const Value.absent(),
+    DateTime? pulledAt,
+  }) => SyncCheckpoint(
+    name: name ?? this.name,
+    cursor: cursor.present ? cursor.value : this.cursor,
+    pulledAt: pulledAt ?? this.pulledAt,
+  );
+  SyncCheckpoint copyWithCompanion(SyncCheckpointsCompanion data) {
+    return SyncCheckpoint(
+      name: data.name.present ? data.name.value : this.name,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      pulledAt: data.pulledAt.present ? data.pulledAt.value : this.pulledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncCheckpoint(')
+          ..write('name: $name, ')
+          ..write('cursor: $cursor, ')
+          ..write('pulledAt: $pulledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(name, cursor, pulledAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncCheckpoint &&
+          other.name == this.name &&
+          other.cursor == this.cursor &&
+          other.pulledAt == this.pulledAt);
+}
+
+class SyncCheckpointsCompanion extends UpdateCompanion<SyncCheckpoint> {
+  final Value<String> name;
+  final Value<DateTime?> cursor;
+  final Value<DateTime> pulledAt;
+  final Value<int> rowid;
+  const SyncCheckpointsCompanion({
+    this.name = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.pulledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncCheckpointsCompanion.insert({
+    required String name,
+    this.cursor = const Value.absent(),
+    required DateTime pulledAt,
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       pulledAt = Value(pulledAt);
+  static Insertable<SyncCheckpoint> custom({
+    Expression<String>? name,
+    Expression<DateTime>? cursor,
+    Expression<DateTime>? pulledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (name != null) 'name': name,
+      if (cursor != null) 'cursor': cursor,
+      if (pulledAt != null) 'pulled_at': pulledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncCheckpointsCompanion copyWith({
+    Value<String>? name,
+    Value<DateTime?>? cursor,
+    Value<DateTime>? pulledAt,
+    Value<int>? rowid,
+  }) {
+    return SyncCheckpointsCompanion(
+      name: name ?? this.name,
+      cursor: cursor ?? this.cursor,
+      pulledAt: pulledAt ?? this.pulledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<DateTime>(cursor.value);
+    }
+    if (pulledAt.present) {
+      map['pulled_at'] = Variable<DateTime>(pulledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncCheckpointsCompanion(')
+          ..write('name: $name, ')
+          ..write('cursor: $cursor, ')
+          ..write('pulledAt: $pulledAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4991,6 +5259,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BudgetEntriesTable budgetEntries = $BudgetEntriesTable(this);
   late final $MerchantLogoCacheEntriesTable merchantLogoCacheEntries =
       $MerchantLogoCacheEntriesTable(this);
+  late final $SyncCheckpointsTable syncCheckpoints = $SyncCheckpointsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5003,6 +5274,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     cpiIndexEntries,
     budgetEntries,
     merchantLogoCacheEntries,
+    syncCheckpoints,
   ];
 }
 
@@ -7473,6 +7745,183 @@ typedef $$MerchantLogoCacheEntriesTableProcessedTableManager =
       MerchantLogoCacheEntry,
       PrefetchHooks Function()
     >;
+typedef $$SyncCheckpointsTableCreateCompanionBuilder =
+    SyncCheckpointsCompanion Function({
+      required String name,
+      Value<DateTime?> cursor,
+      required DateTime pulledAt,
+      Value<int> rowid,
+    });
+typedef $$SyncCheckpointsTableUpdateCompanionBuilder =
+    SyncCheckpointsCompanion Function({
+      Value<String> name,
+      Value<DateTime?> cursor,
+      Value<DateTime> pulledAt,
+      Value<int> rowid,
+    });
+
+class $$SyncCheckpointsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncCheckpointsTable> {
+  $$SyncCheckpointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pulledAt => $composableBuilder(
+    column: $table.pulledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncCheckpointsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncCheckpointsTable> {
+  $$SyncCheckpointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pulledAt => $composableBuilder(
+    column: $table.pulledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncCheckpointsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncCheckpointsTable> {
+  $$SyncCheckpointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get pulledAt =>
+      $composableBuilder(column: $table.pulledAt, builder: (column) => column);
+}
+
+class $$SyncCheckpointsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncCheckpointsTable,
+          SyncCheckpoint,
+          $$SyncCheckpointsTableFilterComposer,
+          $$SyncCheckpointsTableOrderingComposer,
+          $$SyncCheckpointsTableAnnotationComposer,
+          $$SyncCheckpointsTableCreateCompanionBuilder,
+          $$SyncCheckpointsTableUpdateCompanionBuilder,
+          (
+            SyncCheckpoint,
+            BaseReferences<
+              _$AppDatabase,
+              $SyncCheckpointsTable,
+              SyncCheckpoint
+            >,
+          ),
+          SyncCheckpoint,
+          PrefetchHooks Function()
+        > {
+  $$SyncCheckpointsTableTableManager(
+    _$AppDatabase db,
+    $SyncCheckpointsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncCheckpointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncCheckpointsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncCheckpointsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> name = const Value.absent(),
+                Value<DateTime?> cursor = const Value.absent(),
+                Value<DateTime> pulledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncCheckpointsCompanion(
+                name: name,
+                cursor: cursor,
+                pulledAt: pulledAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String name,
+                Value<DateTime?> cursor = const Value.absent(),
+                required DateTime pulledAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncCheckpointsCompanion.insert(
+                name: name,
+                cursor: cursor,
+                pulledAt: pulledAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncCheckpointsTable, SyncCheckpoint>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SyncCheckpointsTable,
+                    SyncCheckpoint
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncCheckpointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncCheckpointsTable,
+      SyncCheckpoint,
+      $$SyncCheckpointsTableFilterComposer,
+      $$SyncCheckpointsTableOrderingComposer,
+      $$SyncCheckpointsTableAnnotationComposer,
+      $$SyncCheckpointsTableCreateCompanionBuilder,
+      $$SyncCheckpointsTableUpdateCompanionBuilder,
+      (
+        SyncCheckpoint,
+        BaseReferences<_$AppDatabase, $SyncCheckpointsTable, SyncCheckpoint>,
+      ),
+      SyncCheckpoint,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7494,4 +7943,6 @@ class $AppDatabaseManager {
         _db,
         _db.merchantLogoCacheEntries,
       );
+  $$SyncCheckpointsTableTableManager get syncCheckpoints =>
+      $$SyncCheckpointsTableTableManager(_db, _db.syncCheckpoints);
 }

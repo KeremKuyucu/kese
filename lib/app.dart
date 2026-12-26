@@ -28,18 +28,27 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refreshDate);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = ref.read(currentUserProvider);
       if (user != null) {
         _lastSyncedUserId = user.id;
-        ref.read(syncControllerProvider.notifier).syncSilently();
+        ref
+            .read(syncControllerProvider.notifier)
+            .syncSilently(scope: SyncScope.changes);
       }
       _notificationTaps = ref
           .read(notificationGatewayProvider)
           .openedRoutes
           .listen((route) => ref.read(goRouterProvider).go(route));
     });
+  }
+
+  void _onResume() {
+    _refreshDate();
+    if (ref.read(currentUserProvider) != null) {
+      ref.read(syncControllerProvider.notifier).refreshOnResume();
+    }
   }
 
   /// Android can keep the app in memory for days; move "today" along with it.
@@ -63,7 +72,9 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
       final user = next.value;
       if (user != null && user.id != _lastSyncedUserId) {
         _lastSyncedUserId = user.id;
-        ref.read(syncControllerProvider.notifier).syncSilently();
+        ref
+            .read(syncControllerProvider.notifier)
+            .syncSilently(scope: SyncScope.changes);
       } else if (user == null) {
         _lastSyncedUserId = null;
       }

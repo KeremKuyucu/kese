@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'sync_record.dart';
+
 /// Billing cycle values matching `public.subscriptions.billing_cycle`.
 enum BillingCycle {
   monthly('monthly', 'Aylık'),
@@ -41,7 +43,7 @@ enum SubscriptionStatus {
 /// Immutable subscription domain model matching `public.subscriptions` plus
 /// offline-first sync metadata (`deletedAt`, `isSynced`).
 @immutable
-class Subscription {
+class Subscription implements SyncRecord {
   const Subscription({
     required this.id,
     required this.name,
@@ -61,6 +63,7 @@ class Subscription {
     this.isSynced = false,
   });
 
+  @override
   final String id;
   final String name;
   final String category;
@@ -74,8 +77,11 @@ class Subscription {
   final String? url;
   final String? notes;
   final DateTime createdAt;
+  @override
   final DateTime updatedAt;
+  @override
   final DateTime? deletedAt;
+  @override
   final bool isSynced;
 
   bool get isDeleted => deletedAt != null;

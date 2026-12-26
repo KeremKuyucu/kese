@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/expense.dart';
 import '../../../domain/repositories/expense_repository.dart';
 import '../app_database.dart';
+import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [ExpenseRepository].
 class DriftExpenseRepository implements ExpenseRepository {
@@ -15,6 +16,14 @@ class DriftExpenseRepository implements ExpenseRepository {
   final AppDatabase _db;
   final DateTime Function() _clock;
   final void Function()? _onLocalMutation;
+
+  /// The same records as the sync engine sees them.
+  late final synced = SyncedTable<$ExpenseEntriesTable, ExpenseEntry, Expense>(
+    db: _db,
+    table: _db.expenseEntries,
+    toDomain: _toDomain,
+    toCompanion: _toCompanion,
+  );
 
   Expense _toDomain(ExpenseEntry row) {
     return Expense(
@@ -122,59 +131,6 @@ class DriftExpenseRepository implements ExpenseRepository {
       ),
     );
     _onLocalMutation?.call();
-  }
-
-  /// Returns all local rows (including tombstones) waiting to be pushed.
-  Future<List<Expense>> getUnsyncedExpenses() async {
-    final rows = await (_db.select(
-      _db.expenseEntries,
-    )..where((t) => t.isSynced.equals(false))).get();
-    return rows.map(_toDomain).toList();
-  }
-
-  Future<void> markSynced(String id) async {
-    await (_db.update(_db.expenseEntries)..where((t) => t.id.equals(id))).write(
-      const ExpenseEntriesCompanion(isSynced: Value(true)),
-    );
-  }
-
-  Future<void> purgeDeleted(String id) async {
-    await (_db.delete(_db.expenseEntries)..where((t) => t.id.equals(id))).go();
-  }
-
-  /// Merges remote rows into SQLite without overwriting locally unsynced edits,
-  /// and removes locally synced rows that no longer exist remotely.
-  Future<void> reconcileFromRemote(List<Expense> remoteExpenses) async {
-    await _db.transaction(() async {
-      final localRows = await _db.select(_db.expenseEntries).get();
-      final unsyncedIds = {
-        for (final row in localRows)
-          if (!row.isSynced) row.id,
-      };
-      final remoteIds = {for (final item in remoteExpenses) item.id};
-
-      for (final remote in remoteExpenses) {
-        if (unsyncedIds.contains(remote.id)) {
-          continue;
-        }
-        final synced = remote.copyWith(
-          updatedAt: remote.updatedAt,
-          clearDeletedAt: true,
-          isSynced: true,
-        );
-        await _db
-            .into(_db.expenseEntries)
-            .insertOnConflictUpdate(_toCompanion(synced));
-      }
-
-      for (final local in localRows) {
-        if (local.isSynced && !remoteIds.contains(local.id)) {
-          await (_db.delete(
-            _db.expenseEntries,
-          )..where((t) => t.id.equals(local.id))).go();
-        }
-      }
-    });
   }
 
   @override

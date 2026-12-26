@@ -136,6 +136,18 @@ class MerchantLogoCacheEntries extends Table {
   Set<Column<Object>> get primaryKey => {normalizedKey};
 }
 
+/// How far each table was downloaded, so later syncs ask only for changes.
+class SyncCheckpoints extends Table {
+  TextColumn get name => text()();
+
+  /// Newest server-side change seen so far.
+  DateTimeColumn get cursor => dateTime().nullable()();
+  DateTimeColumn get pulledAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {name};
+}
+
 @DriftDatabase(
   tables: [
     ExpenseEntries,
@@ -145,6 +157,7 @@ class MerchantLogoCacheEntries extends Table {
     CpiIndexEntries,
     BudgetEntries,
     MerchantLogoCacheEntries,
+    SyncCheckpoints,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -152,7 +165,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -187,6 +200,9 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 4 && from < 7) {
         await m.addColumn(incomeEntries, incomeEntries.accountId);
       }
+      if (from < 8) {
+        await m.createTable(syncCheckpoints);
+      }
     },
   );
 
@@ -199,6 +215,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(subscriptionEntries).go();
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();
+      await delete(syncCheckpoints).go();
     });
   }
 }

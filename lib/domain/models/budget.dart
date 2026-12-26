@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'sync_record.dart';
+
 /// Budget type matching `public.budgets.budget_type`.
 enum BudgetType {
   expense('expense', 'Gider Bütçesi'),
@@ -60,7 +62,7 @@ enum CategoryFilterMode {
 /// Immutable budget domain model matching `public.budgets` 1:1 plus offline
 /// sync metadata (`isSynced`).
 @immutable
-class Budget {
+class Budget implements SyncRecord {
   const Budget({
     required this.id,
     required this.name,
@@ -79,6 +81,7 @@ class Budget {
     this.isSynced = false,
   });
 
+  @override
   final String id;
   final String name;
   final BudgetType budgetType;
@@ -91,8 +94,11 @@ class Budget {
   final List<String> categories;
   final String colorHex;
   final DateTime createdAt;
+  @override
   final DateTime updatedAt;
+  @override
   final DateTime? deletedAt;
+  @override
   final bool isSynced;
 
   bool get isSavings => budgetType == BudgetType.savings;

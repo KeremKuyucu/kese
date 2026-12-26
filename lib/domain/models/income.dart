@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
+import 'sync_record.dart';
+
 /// Immutable income domain model matching `public.incomes` plus offline-first
 /// sync metadata (`updatedAt`, `deletedAt`, `isSynced`).
 @immutable
-class Income {
+class Income implements SyncRecord {
   const Income({
     required this.id,
     required this.date,
@@ -20,6 +22,7 @@ class Income {
     this.isSynced = false,
   });
 
+  @override
   final String id;
   final DateTime date;
   final String description;
@@ -36,8 +39,11 @@ class Income {
   /// Account this was paid into, for records entered by hand.
   final String? accountId;
   final DateTime createdAt;
+  @override
   final DateTime updatedAt;
+  @override
   final DateTime? deletedAt;
+  @override
   final bool isSynced;
 
   bool get isDeleted => deletedAt != null;
@@ -88,7 +94,10 @@ class Income {
       repeatDay: json['repeat_day'] as int?,
       accountId: json['account_id'] as String?,
       createdAt: createdAt,
-      updatedAt: createdAt,
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+      deletedAt: json['deleted_at'] != null
+          ? DateTime.parse(json['deleted_at'] as String)
+          : null,
     );
   }
 

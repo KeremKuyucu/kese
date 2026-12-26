@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'sync_record.dart';
+
 enum AccountKind {
   bank('bank', 'Banka Hesabı'),
   savings('savings', 'Birikim'),
@@ -20,7 +22,7 @@ enum AccountKind {
 /// since then are counted on top of it and never written into it, so nothing
 /// adds up twice.
 @immutable
-class Account {
+class Account implements SyncRecord {
   const Account({
     required this.id,
     required this.name,
@@ -38,6 +40,7 @@ class Account {
     this.isSynced = false,
   });
 
+  @override
   final String id;
   final String name;
   final AccountKind kind;
@@ -56,8 +59,11 @@ class Account {
   /// statement may list more of that day. `null` means all of them are.
   final double? countedDayMoves;
   final DateTime createdAt;
+  @override
   final DateTime updatedAt;
+  @override
   final DateTime? deletedAt;
+  @override
   final bool isSynced;
 
   bool get isDeleted => deletedAt != null;
@@ -131,7 +137,48 @@ class Account {
           ? null
           : double.parse(dayMoves.toString()),
       createdAt: createdAt,
-      updatedAt: createdAt,
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+      deletedAt: json['deleted_at'] != null
+          ? DateTime.parse(json['deleted_at'] as String)
+          : null,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is Account &&
+            other.id == id &&
+            other.name == name &&
+            other.kind == kind &&
+            other.bank == bank &&
+            other.ibanLast4 == ibanLast4 &&
+            other.balance == balance &&
+            other.balanceDate == balanceDate &&
+            other.balanceSetAt == balanceSetAt &&
+            other.isFromStatement == isFromStatement &&
+            other.countedDayMoves == countedDayMoves &&
+            other.createdAt == createdAt &&
+            other.updatedAt == updatedAt &&
+            other.deletedAt == deletedAt &&
+            other.isSynced == isSynced);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    bank,
+    ibanLast4,
+    balance,
+    balanceDate,
+    balanceSetAt,
+    isFromStatement,
+    countedDayMoves,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  );
 }
