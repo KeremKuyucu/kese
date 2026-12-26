@@ -305,6 +305,15 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
                     ),
                 ],
               ),
+              if (_category == IncomeCategories.refund) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Gelire katılmaz, o ayın harcamasından düşülür.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: context.semanticColors.mutedText,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

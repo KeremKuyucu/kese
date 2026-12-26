@@ -202,25 +202,23 @@ void main() {
       );
     });
 
-    test('alerts at 80 and 100 percent with a separate key for each', () {
-      List<BudgetAlert> at(double spent) => planBudgetAlerts([
-        progress(
-          budget(BudgetType.expense, 1000),
-          expenses: [expense(DateTime(2026, 12, 3), spent)],
-        ),
-      ]);
-      expect(at(799), isEmpty);
-      expect(at(800).single.key, endsWith('|80'));
-      expect(at(1000).single.key, endsWith('|100'));
-      expect(
-        planBudgetAlerts([
-          progress(
-            budget(BudgetType.savings, 100),
-            incomes: [income(DateTime(2026, 12, 1), 500)],
-          ),
-        ]),
-        isEmpty,
-      );
+    test('asks for the statement on Mondays or the first of the month', () {
+      // The 15th is a Tuesday.
+      final weekly = planStatementReminders(weekly: true, now: now);
+      expect(weekly.first.when, DateTime(2026, 12, 21, 10));
+      expect(weekly.last.when, DateTime(2027, 1, 25, 10));
+
+      final monthly = planStatementReminders(weekly: false, now: now);
+      expect(monthly.first.when, DateTime(2027, 1, 1, 10));
+      expect(monthly.first.body, startsWith('Aralık hareketlerini'));
+
+      // Still ahead on the very day, gone once its hour has passed.
+      DateTime firstAt(int hour) => planStatementReminders(
+        weekly: false,
+        now: DateTime(2026, 12, 1, hour),
+      ).first.when;
+      expect(firstAt(8), DateTime(2026, 12, 1, 10));
+      expect(firstAt(10), DateTime(2027, 1, 1, 10));
     });
   });
 }

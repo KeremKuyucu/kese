@@ -12,7 +12,6 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_subscripti
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
-import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
@@ -48,7 +47,6 @@ class _RecordingGateway implements NotificationGateway {
   int permissionRequests = 0;
   List<ScheduledReminder> reminders = const [];
   Completer<bool>? permissionAnswer;
-  final List<BudgetAlert> alerts = [];
 
   @override
   Stream<String> get openedRoutes => const Stream.empty();
@@ -63,9 +61,6 @@ class _RecordingGateway implements NotificationGateway {
   Future<void> replaceReminders(List<ScheduledReminder> items) async {
     reminders = items;
   }
-
-  @override
-  Future<void> showBudgetAlert(BudgetAlert alert) async => alerts.add(alert);
 }
 
 void main() {
@@ -276,7 +271,7 @@ void main() {
     expect(visibleIds(), isNot(contains(older.id)));
   });
 
-  testWidgets('notifications are planned, asked once and alerts not repeated', (
+  testWidgets('notifications are planned and permission is asked once', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -289,18 +284,25 @@ void main() {
     await pumpApp(tester, const Size(390, 844), extra: overrides);
     expect(gateway.permissionRequests, 1);
     expect(gateway.reminders, isNotEmpty);
-    final firstAlerts = gateway.alerts.length;
 
     await tester.pumpWidget(const SizedBox());
     await pumpApp(tester, const Size(390, 844), extra: overrides);
     expect(gateway.permissionRequests, 1);
-    expect(gateway.alerts.length, firstAlerts);
 
     await tester.tap(find.byTooltip('Tema Ayarları'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bildirimler'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abonelik yenilemeleri'));
+    await tester.pumpAndSettle();
+    expect(gateway.reminders.map((r) => r.kind).toSet(), {
+      ReminderKind.statement,
+    });
+    final monthly = gateway.reminders.first.when;
+    await tester.tap(find.text('Her hafta'));
+    await tester.pumpAndSettle();
+    expect(gateway.reminders.first.when, isNot(monthly));
+    await tester.tap(find.text('Ekstre hatırlatması'));
     await tester.pumpAndSettle();
     expect(gateway.reminders, isEmpty);
     expect(tester.takeException(), isNull);
@@ -312,30 +314,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final gateway = _RecordingGateway()..permissionAnswer = Completer<bool>();
-    final budget = Budget(
-      id: 'tight',
-      name: 'Dar bütçe',
-      amountLimit: 1,
-      startDate: DateTime(2026, 12),
-      createdAt: refDate,
-      updatedAt: refDate,
-    );
     await pumpApp(
       tester,
       const Size(390, 844),
       extra: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         notificationGatewayProvider.overrideWithValue(gateway),
-        budgetsStreamProvider.overrideWith((_) => Stream.value([budget])),
       ],
     );
     expect(gateway.reminders, isNotEmpty);
-    expect(gateway.alerts, isEmpty);
-
-    gateway.permissionAnswer!.complete(true);
-    await tester.pumpAndSettle();
-    expect(gateway.alerts.single.key, startsWith('tight|'));
-    expect(prefs.getStringList('notif_budget_alerts_sent'), hasLength(1));
   });
 
   group('unsent changes', () {

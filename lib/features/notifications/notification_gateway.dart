@@ -19,8 +19,6 @@ abstract class NotificationGateway {
 
   /// Replaces every previously scheduled reminder with [reminders].
   Future<void> replaceReminders(List<ScheduledReminder> reminders);
-
-  Future<void> showBudgetAlert(BudgetAlert alert);
 }
 
 /// Used where notifications are unavailable (web, tests).
@@ -35,16 +33,13 @@ class NoopNotificationGateway implements NotificationGateway {
 
   @override
   Future<void> replaceReminders(List<ScheduledReminder> reminders) async {}
-
-  @override
-  Future<void> showBudgetAlert(BudgetAlert alert) async {}
 }
 
 class AndroidNotificationGateway implements NotificationGateway {
   AndroidNotificationGateway._(this._plugin);
 
   static const String subscriptionsRoute = '/subscriptions';
-  static const String budgetsRoute = '/budgets';
+  static const String statementRoute = '/transactions/import';
 
   static const NotificationDetails _renewalDetails = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -53,13 +48,11 @@ class AndroidNotificationGateway implements NotificationGateway {
       channelDescription: 'Yaklaşan abonelik ödemeleri',
     ),
   );
-  static const NotificationDetails _budgetDetails = NotificationDetails(
+  static const NotificationDetails _statementDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'budget_alerts',
-      'Bütçe uyarıları',
-      channelDescription: 'Bütçe limitine yaklaşınca haber verir',
-      importance: Importance.high,
-      priority: Priority.high,
+      'statement_reminders',
+      'Ekstre hatırlatmaları',
+      channelDescription: 'Banka hareketlerini yükleme zamanı',
     ),
   );
 
@@ -126,29 +119,18 @@ class AndroidNotificationGateway implements NotificationGateway {
         item.when.hour,
       );
       if (!when.isAfter(now)) continue;
+      final isRenewal = item.kind == ReminderKind.renewal;
       await _plugin.zonedSchedule(
         id: i,
         title: item.title,
         body: item.body,
         scheduledDate: when,
-        notificationDetails: _renewalDetails,
+        notificationDetails: isRenewal ? _renewalDetails : _statementDetails,
         // Inexact alarms need no special permission; a few minutes don't matter.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: subscriptionsRoute,
+        payload: isRenewal ? subscriptionsRoute : statementRoute,
       );
     }
-  }
-
-  @override
-  Future<void> showBudgetAlert(BudgetAlert alert) {
-    return _plugin.show(
-      // Kept clear of the small sequential reminder ids.
-      id: 0x40000000 | (alert.key.hashCode & 0x3FFFFFFF),
-      title: alert.title,
-      body: alert.body,
-      notificationDetails: _budgetDetails,
-      payload: budgetsRoute,
-    );
   }
 }
 

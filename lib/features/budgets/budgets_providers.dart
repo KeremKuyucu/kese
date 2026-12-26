@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../data/providers/repository_providers.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
+import '../transactions/money_flow.dart';
 
 /// Budget enriched with computed spending progress for its current period.
 @immutable
@@ -43,6 +46,7 @@ class BudgetWithProgress {
   bool get isOverBudget => !budget.isSavings && currentAmount > budget.limitAmount;
 }
 
+/// Refunds are expected as negative [expenses], see [MoneyFlow.spending].
 List<BudgetWithProgress> computeBudgetsWithProgress({
   required List<Budget> budgets,
   required List<Expense> expenses,
@@ -79,7 +83,7 @@ BudgetWithProgress _buildProgress(
     }
   }
 
-  var current = spent;
+  var current = math.max(0.0, spent);
   if (budget.isSavings) {
     var earned = 0.0;
     for (final income in incomes) {
@@ -101,16 +105,14 @@ BudgetWithProgress _buildProgress(
 final budgetsWithProgressProvider =
     Provider<AsyncValue<List<BudgetWithProgress>>>((ref) {
       final budgetsAsync = ref.watch(budgetsStreamProvider);
-      final expensesAsync = ref.watch(expensesStreamProvider);
-      final incomesAsync = ref.watch(incomesStreamProvider);
+      final flow = ref.watch(moneyFlowProvider).value;
       final now = ref.watch(nowProvider);
 
       return budgetsAsync.whenData((budgets) {
-        final expenses = expensesAsync.value ?? const [];
         return computeBudgetsWithProgress(
           budgets: budgets,
-          expenses: expenses,
-          incomes: incomesAsync.value ?? const [],
+          expenses: flow?.spending ?? const [],
+          incomes: flow?.earnings ?? const [],
           referenceDate: now,
         );
       });

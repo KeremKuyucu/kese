@@ -76,6 +76,7 @@ class AnalysisScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 _CategoriesCard(
                   categories: data.categories,
+                  otherRefunds: data.otherRefunds,
                   comparison: data.comparison,
                 ),
               ],
@@ -132,7 +133,7 @@ class _MonthlyChartCard extends StatelessWidget {
 
     BarChartRodData rod(double value, Color color, bool selected) {
       return BarChartRodData(
-        toY: value,
+        toY: math.max(0, value),
         width: barWidth,
         color: selected ? color : color.withValues(alpha: 0.55),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
@@ -581,9 +582,14 @@ class _ComparisonCard extends StatelessWidget {
 }
 
 class _CategoriesCard extends StatelessWidget {
-  const _CategoriesCard({required this.categories, required this.comparison});
+  const _CategoriesCard({
+    required this.categories,
+    required this.otherRefunds,
+    required this.comparison,
+  });
 
   final List<CategoryTotal> categories;
+  final double otherRefunds;
   final SpendingComparison comparison;
 
   @override
@@ -627,6 +633,22 @@ class _CategoriesCard extends StatelessWidget {
                 total: total,
                 largest: categories.first.amount,
                 showChange: showChange,
+              ),
+            if (otherRefunds > 0)
+              Row(
+                children: [
+                  Icon(Icons.undo_rounded, size: 18, color: semantic.mutedText),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('Diğer iadeler')),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppFormatters.wholeCurrency(-otherRefunds),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ],
               ),
           ],
         ),
@@ -742,13 +764,14 @@ class _CategoryRowState extends State<_CategoryRow> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        '%${(amount / item.amount * 100).round()}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: semantic.mutedText,
-                          fontFeatures: AppTheme.tabularFigures,
+                      if (amount > 0)
+                        Text(
+                          '%${(amount / item.amount * 100).round()}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: semantic.mutedText,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
-                      ),
                       const SizedBox(width: 10),
                       Text(
                         AppFormatters.wholeCurrency(amount),

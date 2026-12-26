@@ -7,6 +7,7 @@ import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/income.dart';
 import '../transactions/expense_labels.dart';
+import '../transactions/money_flow.dart';
 
 DateTime _addMonths(DateTime month, int offset) =>
     DateTime(month.year, month.month + offset);
@@ -92,15 +93,20 @@ class AnalysisData {
     required this.months,
     required this.selected,
     required this.categories,
+    required this.otherRefunds,
     required this.comparison,
   });
 
   final List<MonthTotals> months;
   final MonthTotals selected;
   final List<CategoryTotal> categories;
+
+  /// Money back that no category in [categories] could be lowered by.
+  final double otherRefunds;
   final SpendingComparison comparison;
 }
 
+/// Refunds are expected as negative [expenses], see [MoneyFlow.spending].
 AnalysisData computeAnalysis({
   required List<Expense> expenses,
   required List<Income> incomes,
@@ -120,6 +126,7 @@ AnalysisData computeAnalysis({
   final selectedByCategory = <String, double>{};
   final baseByCategory = <String, double>{};
   final selectedByGroup = <String, Map<String?, double>>{};
+  var otherRefunds = 0.0;
   var comparedCurrent = 0.0;
   var comparedPrevious = 0.0;
 
@@ -129,8 +136,14 @@ AnalysisData computeAnalysis({
 
     final isSelected = month == selected;
     if (!isSelected && month != baseMonth) continue;
-    final label = ExpenseCategories.fromKey(expense.category).key;
     final isCompared = throughDay == null || expense.date.day <= throughDay;
+    if (expense.category == IncomeCategories.refund) {
+      if (isSelected) otherRefunds -= expense.amount;
+      if (isCompared && isSelected) comparedCurrent += expense.amount;
+      if (isCompared && !isSelected) comparedPrevious += expense.amount;
+      continue;
+    }
+    final label = ExpenseCategories.fromKey(expense.category).key;
     if (isSelected) {
       selectedByCategory[label] =
           (selectedByCategory[label] ?? 0) + expense.amount;
@@ -167,6 +180,12 @@ AnalysisData computeAnalysis({
     }
   }
 
+  // More came back than was bought this month: there is no share to draw.
+  selectedByCategory.removeWhere((_, amount) {
+    if (amount > 0) return false;
+    otherRefunds -= amount;
+    return true;
+  });
   final categories = [
     for (final entry in selectedByCategory.entries)
       CategoryTotal(
@@ -187,6 +206,7 @@ AnalysisData computeAnalysis({
     ],
     selected: totalsFor(selected),
     categories: categories,
+    otherRefunds: otherRefunds,
     comparison: SpendingComparison(
       baseMonth: baseMonth,
       current: comparedCurrent,
@@ -251,15 +271,14 @@ final analysisDataProvider = Provider.autoDispose<AsyncValue<AnalysisData>>((
   ref,
 ) {
   final filter = ref.watch(analysisFilterProvider);
-  final incomes = ref.watch(incomesStreamProvider).value ?? const [];
   final cpi = ref.watch(cpiCalculatorProvider);
   final now = ref.watch(nowProvider);
   return ref
-      .watch(expensesStreamProvider)
+      .watch(moneyFlowProvider)
       .whenData(
-        (expenses) => computeAnalysis(
-          expenses: expenses,
-          incomes: incomes,
+        (flow) => computeAnalysis(
+          expenses: flow.spending,
+          incomes: flow.earnings,
           cpi: cpi,
           now: now,
           selectedMonth: filter.selectedMonth,

@@ -7,6 +7,7 @@ import '../../data/providers/repository_providers.dart';
 import '../../core/constants/categories.dart';
 import '../../domain/models/expense.dart';
 import 'expense_labels.dart';
+import 'money_flow.dart';
 
 /// Sort options for the Transactions screen.
 enum ExpenseSort {
@@ -181,6 +182,7 @@ class TransactionsViewData {
     required this.items,
     required this.dayGroups,
     required this.totalAmount,
+    required this.refundTotal,
     required this.count,
     required this.topCategory,
     required this.topCategoryAmount,
@@ -190,7 +192,9 @@ class TransactionsViewData {
 
   final List<DisplayedExpense> items;
   final List<ExpenseDayGroup> dayGroups;
+  /// What was spent after taking off [refundTotal].
   final double totalAmount;
+  final double refundTotal;
   final int count;
   final String? topCategory;
   final double topCategoryAmount;
@@ -200,24 +204,23 @@ class TransactionsViewData {
 
 final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
   (ref) {
-    final expensesAsync = ref.watch(expensesStreamProvider);
+    final flowAsync = ref.watch(moneyFlowProvider);
     final filter = ref.watch(transactionsFilterProvider);
     final calculator = ref.watch(cpiCalculatorProvider);
 
-    return expensesAsync.whenData((allExpenses) {
-      final monthExpenses = allExpenses.where(
-        (expense) =>
-            filter.isSearchingAllMonths ||
-            expense.date.year == filter.selectedMonth.year &&
-            expense.date.month == filter.selectedMonth.month,
-      );
+    return flowAsync.whenData((flow) {
+      bool isInPeriod(Expense expense) =>
+          filter.isSearchingAllMonths ||
+          expense.date.year == filter.selectedMonth.year &&
+              expense.date.month == filter.selectedMonth.month;
 
-      final monthHasAny = monthExpenses.isNotEmpty;
+      final monthHasAny = flow.expenses.any(isInPeriod);
       final normalizedQuery = MerchantNormalizer.foldTurkish(
         filter.searchQuery.trim(),
       );
 
-      final filtered = monthExpenses.where((expense) {
+      bool isShown(Expense expense) {
+        if (!isInPeriod(expense)) return false;
         if (filter.selectedCategory != null &&
             expense.category != filter.selectedCategory) {
           return false;
@@ -243,18 +246,20 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
           }
         }
         return true;
-      });
+      }
 
       final targetPeriod = calculator.latestPeriod;
-      final displayed = [
-        for (final expense in filtered)
+      List<DisplayedExpense> display(List<Expense> records) => [
+        for (final record in records.where(isShown))
           _mapDisplayed(
-            expense: expense,
+            expense: record,
             isRealCpi: filter.isRealCpi,
             targetPeriod: targetPeriod,
             calculator: calculator,
           ),
       ];
+      final displayed = display(flow.expenses);
+      final refunds = display(flow.refunds);
 
       displayed.sort((a, b) {
         return switch (filter.sort) {
@@ -267,8 +272,9 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
 
       var totalAmount = 0.0;
       final categoryTotals = <String, double>{};
-      for (final item in displayed) {
+      for (final item in [...displayed, ...refunds]) {
         totalAmount += item.displayAmount;
+        if (item.expense.category == IncomeCategories.refund) continue;
         categoryTotals.update(
           item.expense.category,
           (value) => value + item.displayAmount,
@@ -312,6 +318,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
         items: displayed,
         dayGroups: dayGroups,
         totalAmount: totalAmount,
+        refundTotal: refunds.fold(0, (sum, r) => sum - r.displayAmount),
         count: displayed.length,
         topCategory: topCategory,
         topCategoryAmount: topCategoryAmount,

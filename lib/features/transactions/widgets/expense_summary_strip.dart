@@ -98,6 +98,15 @@ class ExpenseSummaryStrip extends StatelessWidget {
                         color: semantic.mutedText,
                       ),
                     ),
+                    if (data.refundTotal > 0)
+                      Text(
+                        '${AppFormatters.currency(data.refundTotal)} iade düşüldü',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: semantic.mutedText,
+                        ),
+                      ),
                   ],
                 ),
               ),

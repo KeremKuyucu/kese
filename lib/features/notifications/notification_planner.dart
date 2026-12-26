@@ -2,36 +2,25 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/utils/formatters.dart';
 import '../../domain/models/subscription.dart';
-import '../budgets/budgets_providers.dart';
+
+enum ReminderKind { renewal, statement }
 
 @immutable
 class ScheduledReminder {
   const ScheduledReminder({
+    required this.kind,
     required this.title,
     required this.body,
     required this.when,
   });
 
+  final ReminderKind kind;
   final String title;
   final String body;
   final DateTime when;
 }
 
-@immutable
-class BudgetAlert {
-  const BudgetAlert({
-    required this.key,
-    required this.title,
-    required this.body,
-  });
-
-  /// Identifies the budget, period and threshold so each alert fires once.
-  final String key;
-  final String title;
-  final String body;
-}
-
-/// Hour of day at which renewal reminders are delivered.
+/// Hour of day at which reminders are delivered.
 const int reminderHour = 10;
 
 /// Reminders for the next renewals of every active subscription.
@@ -64,6 +53,7 @@ List<ScheduledReminder> planRenewalReminders({
         };
         reminders.add(
           ScheduledReminder(
+            kind: ReminderKind.renewal,
             title: '${sub.name} $timing yenileniyor',
             body:
                 '${AppFormatters.currency(sub.price, currency: sub.currency)} • ${AppFormatters.fullDate(renewal)}',
@@ -79,32 +69,35 @@ List<ScheduledReminder> planRenewalReminders({
   return reminders;
 }
 
-/// Alerts for expense budgets that reached 80% or 100% of their limit.
-/// Only the highest reached threshold is returned for each budget.
-List<BudgetAlert> planBudgetAlerts(List<BudgetWithProgress> budgets) {
-  final alerts = <BudgetAlert>[];
-  for (final item in budgets) {
-    final budget = item.budget;
-    if (budget.isSavings || item.rawPercent < 80) continue;
-    final isFull = item.rawPercent >= 100;
-    final period = item.periodStart.toIso8601String().substring(0, 10);
-    final spent = AppFormatters.currency(
-      item.currentAmount,
-      currency: budget.currency,
-    );
-    final limit = AppFormatters.currency(
-      budget.limitAmount,
-      currency: budget.currency,
-    );
-    alerts.add(
-      BudgetAlert(
-        key: '${budget.id}|$period|${isFull ? 100 : 80}',
-        title: isFull
-            ? '${budget.name} bütçesi doldu'
-            : '${budget.name} bütçesinin %${item.rawPercent.floor()} kadarı doldu',
-        body: '$spent / $limit',
+/// Reminders to load a bank statement, on every Monday or first of the month.
+///
+/// Banks send nothing when the card is used, so budgets and the analysis are
+/// only as current as the last statement.
+List<ScheduledReminder> planStatementReminders({
+  required bool weekly,
+  required DateTime now,
+  int count = 6,
+}) {
+  DateTime at(int index) => weekly
+      ? DateTime(
+          now.year,
+          now.month,
+          now.day - now.weekday + DateTime.monday + 7 * index,
+          reminderHour,
+        )
+      : DateTime(now.year, now.month + index, 1, reminderHour);
+
+  final first = at(0).isAfter(now) ? 0 : 1;
+  return [
+    for (var i = first; i < first + count; i++)
+      ScheduledReminder(
+        kind: ReminderKind.statement,
+        title: 'Ekstreni yükleme zamanı',
+        body: weekly
+            ? 'Geçen haftanın hareketlerini ekle, bütçen güncel kalsın.'
+            : '${AppFormatters.monthName(at(i - 1).month)} hareketlerini ekle, '
+                  'bütçen ve analizin güncel kalsın.',
+        when: at(i),
       ),
-    );
-  }
-  return alerts;
+  ];
 }

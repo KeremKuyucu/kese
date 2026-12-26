@@ -571,6 +571,9 @@ abstract final class BudgetPalette {
 
 /// Income sources matching `public.incomes.category`.
 abstract final class IncomeCategories {
+  /// Money back from a purchase; lowers the spending instead of being income.
+  static const String refund = 'İade';
+
   static const List<CategoryMeta> all = [
     CategoryMeta(
       key: 'Maaş',
@@ -603,7 +606,7 @@ abstract final class IncomeCategories {
       color: Color(0xFFFFA726),
     ),
     CategoryMeta(
-      key: 'İade',
+      key: refund,
       label: 'İade',
       icon: Icons.undo_rounded,
       color: Color(0xFFAB47BC),

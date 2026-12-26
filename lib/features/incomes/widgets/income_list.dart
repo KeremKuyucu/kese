@@ -70,6 +70,17 @@ class IncomeList extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (data.refundTotal > 0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Text(
+                      '${AppFormatters.currency(data.refundTotal)} iade gelire '
+                      'katılmadı, harcamadan düşüldü.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                  ),
                 Card(
                   clipBehavior: Clip.antiAlias,
                   child: Column(

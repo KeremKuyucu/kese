@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/constants/categories.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
 import '../../domain/models/subscription.dart';
+import '../transactions/money_flow.dart';
 
 /// Modular blocks shown on the Home screen and configurable via HomeEditScreen.
 enum HomeSectionType {
@@ -194,37 +197,39 @@ class HomeDashboardStats {
 final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   ref,
 ) {
-  final expensesAsync = ref.watch(expensesStreamProvider);
+  final flowAsync = ref.watch(moneyFlowProvider);
   final subsAsync = ref.watch(subscriptionsStreamProvider);
-  final incomes = ref.watch(incomesStreamProvider).value ?? const [];
   final now = ref.watch(nowProvider);
 
-  if (expensesAsync.isLoading && !expensesAsync.hasValue) {
+  if (flowAsync.isLoading && !flowAsync.hasValue) {
     return const AsyncValue.loading();
   }
-  if (expensesAsync.hasError && !expensesAsync.hasValue) {
+  if (flowAsync.hasError && !flowAsync.hasValue) {
     return AsyncValue.error(
-      expensesAsync.error!,
-      expensesAsync.stackTrace ?? StackTrace.current,
+      flowAsync.error!,
+      flowAsync.stackTrace ?? StackTrace.current,
     );
   }
 
-  final expenses = expensesAsync.value ?? const [];
+  final flow = flowAsync.requireValue;
+  final expenses = flow.expenses;
   final subscriptions = subsAsync.value ?? const [];
 
-  final currentMonthExpenses = expenses.where(
-    (e) => e.date.year == now.year && e.date.month == now.month,
-  );
+  bool isThisMonth(DateTime date) =>
+      date.year == now.year && date.month == now.month;
 
   var monthlyTotal = 0.0;
   var monthlyCount = 0;
   final categoryTotals = <String, double>{};
   final chargedSubscriptions = <String?>{};
 
-  for (final expense in currentMonthExpenses) {
-    monthlyTotal += expense.amount;
+  for (final expense in expenses.where((e) => isThisMonth(e.date))) {
     monthlyCount += 1;
     chargedSubscriptions.add(expense.subscriptionId);
+  }
+  for (final expense in flow.spending.where((e) => isThisMonth(e.date))) {
+    monthlyTotal += expense.amount;
+    if (expense.category == IncomeCategories.refund) continue;
     categoryTotals.update(
       expense.category,
       (existing) => existing + expense.amount,
@@ -242,8 +247,8 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   }
 
   var monthlyIncome = 0.0;
-  for (final income in incomes) {
-    if (income.date.year == now.year && income.date.month == now.month) {
+  for (final income in flow.earnings) {
+    if (isThisMonth(income.date)) {
       monthlyIncome += income.amount;
     }
   }
@@ -266,7 +271,7 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   // Build cumulative spending line over the last 30 days.
   final today = DateTime(now.year, now.month, now.day);
   final dailySums = <DateTime, double>{};
-  for (final expense in expenses) {
+  for (final expense in flow.spending) {
     final day = DateTime(
       expense.date.year,
       expense.date.month,
@@ -284,7 +289,8 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   for (var i = 29; i >= 0; i--) {
     final day = today.subtract(Duration(days: i));
     running += dailySums[day] ?? 0.0;
-    points.add(DailySpendingPoint(date: day, total: running));
+    // The money back may be for something bought before these days.
+    points.add(DailySpendingPoint(date: day, total: math.max(0, running)));
   }
 
   final recent = expenses.take(4).toList();

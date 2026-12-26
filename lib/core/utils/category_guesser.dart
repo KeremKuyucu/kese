@@ -52,6 +52,7 @@ final Map<String, RegExp> _keywords = {
   ),
   'Teknoloji': RegExp(
     'google one|cloudflare|github|openai|chatgpt|claude|anthropic|microsoft|'
+    'yapay zeka|proton|'
     'teknosa|mediamarkt|vatan bilgisayar|domain|hosting|robotik|robolink',
   ),
   'Sağlık': RegExp('eczane|hastane|medikal|optik|klinik|dis hekim|saglik'),
@@ -119,7 +120,9 @@ final Map<String, Map<String, RegExp>> _groupKeywords = {
     ),
   },
   'Teknoloji': {
-    'Yapay Zeka': RegExp('openai|chatgpt|claude|anthropic|gemini|google ai'),
+    'Yapay Zeka': RegExp(
+      'openai|chatgpt|claude|anthropic|gemini|google ai|yapay zeka',
+    ),
     'Yazılım & Bulut': RegExp(
       'cloudflare|github|google one|microsoft|domain|hosting|proton|warp|'
       'icloud|yazilim',

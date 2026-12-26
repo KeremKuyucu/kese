@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/providers/repository_providers.dart';
 import '../auth/auth_providers.dart';
-import '../budgets/budgets_providers.dart';
 import 'notification_gateway.dart';
 import 'notification_planner.dart';
 
@@ -18,20 +17,25 @@ class NotificationSettings {
   const NotificationSettings({
     this.renewalReminders = true,
     this.daysBefore = 1,
-    this.budgetAlerts = true,
+    this.statementReminders = true,
+    this.statementWeekly = false,
   });
 
   final bool renewalReminders;
   final int daysBefore;
-  final bool budgetAlerts;
+  final bool statementReminders;
 
-  bool get anyEnabled => renewalReminders || budgetAlerts;
+  /// Every week instead of every month.
+  final bool statementWeekly;
+
+  bool get anyEnabled => renewalReminders || statementReminders;
 }
 
 class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   static const String _renewalsKey = 'notif_renewals';
   static const String _daysKey = 'notif_days_before';
-  static const String _budgetsKey = 'notif_budgets';
+  static const String _statementKey = 'notif_statement';
+  static const String _weeklyKey = 'notif_statement_weekly';
 
   @override
   NotificationSettings build() {
@@ -39,20 +43,28 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     return NotificationSettings(
       renewalReminders: prefs?.getBool(_renewalsKey) ?? true,
       daysBefore: prefs?.getInt(_daysKey) ?? 1,
-      budgetAlerts: prefs?.getBool(_budgetsKey) ?? true,
+      statementReminders: prefs?.getBool(_statementKey) ?? true,
+      statementWeekly: prefs?.getBool(_weeklyKey) ?? false,
     );
   }
 
-  void update({bool? renewalReminders, int? daysBefore, bool? budgetAlerts}) {
+  void update({
+    bool? renewalReminders,
+    int? daysBefore,
+    bool? statementReminders,
+    bool? statementWeekly,
+  }) {
     state = NotificationSettings(
       renewalReminders: renewalReminders ?? state.renewalReminders,
       daysBefore: daysBefore ?? state.daysBefore,
-      budgetAlerts: budgetAlerts ?? state.budgetAlerts,
+      statementReminders: statementReminders ?? state.statementReminders,
+      statementWeekly: statementWeekly ?? state.statementWeekly,
     );
     ref.read(sharedPreferencesProvider)
       ?..setBool(_renewalsKey, state.renewalReminders)
       ..setInt(_daysKey, state.daysBefore)
-      ..setBool(_budgetsKey, state.budgetAlerts);
+      ..setBool(_statementKey, state.statementReminders)
+      ..setBool(_weeklyKey, state.statementWeekly);
   }
 }
 
@@ -61,11 +73,10 @@ final notificationSettingsProvider =
       NotificationSettingsNotifier.new,
     );
 
-/// Keeps device notifications in step with subscriptions, budgets, settings
-/// and sign-in state. Watched once from the app root.
+/// Keeps device notifications in step with subscriptions, settings and
+/// sign-in state. Watched once from the app root.
 final notificationCoordinatorProvider = Provider<void>((ref) {
   const askedKey = 'notif_permission_asked';
-  const sentKey = 'notif_budget_alerts_sent';
   final gateway = ref.watch(notificationGatewayProvider);
   final prefs = ref.watch(sharedPreferencesProvider);
 
@@ -77,11 +88,6 @@ final notificationCoordinatorProvider = Provider<void>((ref) {
     });
   }
 
-  // Alerts wait for the permission answer. Reminders do not, since they can be
-  // scheduled before the user responds.
-  Future<void> permissionAnswer = Future<void>.value();
-  final handledAlerts = {...?prefs?.getStringList(sentKey)};
-
   void updateReminders() {
     final settings = ref.read(notificationSettingsProvider);
     final subscriptions = ref.read(subscriptionsStreamProvider).value;
@@ -89,41 +95,18 @@ final notificationCoordinatorProvider = Provider<void>((ref) {
     if (signedIn && subscriptions == null) {
       return;
     }
-    final reminders = signedIn && settings.renewalReminders
-        ? planRenewalReminders(
-            subscriptions: subscriptions!,
-            daysBefore: settings.daysBefore,
-            now: ref.read(nowProvider),
-          )
-        : const <ScheduledReminder>[];
+    final now = ref.read(nowProvider);
+    final reminders = [
+      if (signedIn && settings.renewalReminders)
+        ...planRenewalReminders(
+          subscriptions: subscriptions!,
+          daysBefore: settings.daysBefore,
+          now: now,
+        ),
+      if (signedIn && settings.statementReminders)
+        ...planStatementReminders(weekly: settings.statementWeekly, now: now),
+    ];
     enqueue(() => gateway.replaceReminders(reminders));
-  }
-
-  Future<void> showAlert(BudgetAlert alert) async {
-    try {
-      await permissionAnswer;
-      await gateway.showBudgetAlert(alert);
-      // Remembered only once shown, so an interrupted alert is retried later.
-      await prefs?.setStringList(sentKey, [
-        ...?prefs.getStringList(sentKey),
-        alert.key,
-      ]);
-    } catch (error) {
-      debugPrint('Bütçe uyarısı gösterilemedi: $error');
-    }
-  }
-
-  void updateBudgetAlerts() {
-    final budgets = ref.read(budgetsWithProgressProvider).value;
-    if (budgets == null ||
-        !ref.read(notificationSettingsProvider).budgetAlerts ||
-        ref.read(currentUserProvider) == null) {
-      return;
-    }
-    for (final alert in planBudgetAlerts(budgets)) {
-      if (!handledAlerts.add(alert.key)) continue;
-      showAlert(alert);
-    }
   }
 
   void askPermissionOnce() {
@@ -134,23 +117,16 @@ final notificationCoordinatorProvider = Provider<void>((ref) {
       return;
     }
     prefs.setBool(askedKey, true);
-    permissionAnswer = gateway
-        .requestPermission()
-        .then<void>((_) {})
-        .catchError((Object error) {
-          debugPrint('Bildirim izni istenemedi: $error');
-        });
+    // Reminders can be scheduled before the user answers.
+    gateway.requestPermission().then<void>((_) {}).catchError((Object error) {
+      debugPrint('Bildirim izni istenemedi: $error');
+    });
   }
 
   ref.listen(currentUserProvider, (_, _) {
     askPermissionOnce();
     updateReminders();
-    updateBudgetAlerts();
   }, fireImmediately: true);
   ref.listen(subscriptionsStreamProvider, (_, _) => updateReminders());
-  ref.listen(budgetsWithProgressProvider, (_, _) => updateBudgetAlerts());
-  ref.listen(notificationSettingsProvider, (_, _) {
-    updateReminders();
-    updateBudgetAlerts();
-  });
+  ref.listen(notificationSettingsProvider, (_, _) => updateReminders());
 });

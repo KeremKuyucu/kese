@@ -8,6 +8,8 @@ import 'notification_providers.dart';
 Future<void> showNotificationSettingsSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    // Above the add button, which would cover the last options.
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (_) => const NotificationSettingsSheet(),
   );
@@ -42,16 +44,22 @@ class _NotificationSettingsSheetState
     }
   }
 
-  void _update({bool? renewalReminders, int? daysBefore, bool? budgetAlerts}) {
+  void _update({
+    bool? renewalReminders,
+    int? daysBefore,
+    bool? statementReminders,
+    bool? statementWeekly,
+  }) {
     AppHaptics.selection();
     ref
         .read(notificationSettingsProvider.notifier)
         .update(
           renewalReminders: renewalReminders,
           daysBefore: daysBefore,
-          budgetAlerts: budgetAlerts,
+          statementReminders: statementReminders,
+          statementWeekly: statementWeekly,
         );
-    if ((renewalReminders ?? false) || (budgetAlerts ?? false)) {
+    if ((renewalReminders ?? false) || (statementReminders ?? false)) {
       _checkPermission();
     }
   }
@@ -113,11 +121,30 @@ class _NotificationSettingsSheetState
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Bütçe uyarıları'),
-              subtitle: const Text('Bütçenin %80 ve %100 kadarı dolduğunda'),
-              value: settings.budgetAlerts,
-              onChanged: (value) => _update(budgetAlerts: value),
+              title: const Text('Ekstre hatırlatması'),
+              subtitle: Text(
+                settings.statementWeekly
+                    ? 'Her pazartesi, saat 10.00 civarında'
+                    : 'Her ayın 1\'inde, saat 10.00 civarında',
+              ),
+              value: settings.statementReminders,
+              onChanged: (value) => _update(statementReminders: value),
             ),
+            if (settings.statementReminders)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (label, weekly) in const [
+                    ('Her ay', false),
+                    ('Her hafta', true),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: settings.statementWeekly == weekly,
+                      onSelected: (_) => _update(statementWeekly: weekly),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

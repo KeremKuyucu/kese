@@ -4,14 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/utils/merchant_normalizer.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/income.dart';
+import '../transactions/money_flow.dart';
 import '../transactions/transactions_providers.dart';
 
 @immutable
 class IncomesViewData {
-  const IncomesViewData({required this.items, required this.total});
+  const IncomesViewData({
+    required this.items,
+    required this.total,
+    required this.refundTotal,
+  });
 
   final List<Income> items;
+  /// Earned money, without [refundTotal].
   final double total;
+  final double refundTotal;
 }
 
 /// Incomes for the month and search text selected on the Transactions screen.
@@ -29,9 +36,12 @@ final incomesViewDataProvider = Provider<AsyncValue<IncomesViewData>>((ref) {
             ).contains(query))
           income,
     ];
+    double sumOf(Iterable<Income> records) =>
+        records.fold(0, (sum, income) => sum + income.amount);
     return IncomesViewData(
       items: items,
-      total: items.fold(0, (sum, income) => sum + income.amount),
+      total: sumOf(items.where((i) => !i.isRefund)),
+      refundTotal: sumOf(items.where((i) => i.isRefund)),
     );
   });
 });

@@ -283,11 +283,17 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
     final hasResults = _result != null;
     final selectedCount = _drafts.where((d) => d.isSelected).length;
-    double selectedTotal({required bool income}) => _drafts
-        .where((d) => d.isSelected && d.isIncome == income)
+    double selectedTotal(bool Function(StatementDraft draft) test) => _drafts
+        .where((d) => d.isSelected && test(d))
         .fold<double>(0, (sum, d) => sum + d.amount);
-    final incomeTotal = selectedTotal(income: true);
-    final expenseTotal = AppFormatters.currency(selectedTotal(income: false));
+    bool isRefund(StatementDraft d) =>
+        d.isIncome && d.category == IncomeCategories.refund;
+    final refundTotal = selectedTotal(isRefund);
+    final incomeTotal = selectedTotal((d) => d.isIncome && !isRefund(d));
+    final hasIncomes = incomeTotal + refundTotal > 0;
+    final expenseTotal = AppFormatters.currency(
+      selectedTotal((d) => !d.isIncome),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -306,10 +312,15 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (incomeTotal > 0) ...[
+                    if (hasIncomes) ...[
                       Text(
-                        'Gider $expenseTotal • '
-                        'Gelir ${AppFormatters.currency(incomeTotal)}',
+                        [
+                          'Gider $expenseTotal',
+                          if (incomeTotal > 0)
+                            'Gelir ${AppFormatters.currency(incomeTotal)}',
+                          if (refundTotal > 0)
+                            'İade ${AppFormatters.currency(refundTotal)}',
+                        ].join(' • '),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: semantic.mutedText,
@@ -328,7 +339,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                       child: Text(
                         _saving
                             ? 'Kaydediliyor...'
-                            : incomeTotal > 0
+                            : hasIncomes
                             ? 'Seçilenleri Kaydet ($selectedCount)'
                             : 'Seçilenleri Kaydet ($selectedCount • $expenseTotal)',
                         maxLines: 1,
