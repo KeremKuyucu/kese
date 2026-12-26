@@ -155,7 +155,8 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
     final now = ref.read(nowProvider);
     final repo = ref.read(budgetRepositoryProvider);
 
-    final effectiveMode = _selectedCategories.isEmpty
+    final effectiveMode =
+        _budgetType == BudgetType.savings || _selectedCategories.isEmpty
         ? CategoryFilterMode.all
         : _categoryFilterMode;
     final effectiveCategories = effectiveMode == CategoryFilterMode.all
@@ -518,6 +519,14 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                 ),
               ),
               const SizedBox(height: 20),
+              if (_budgetType == BudgetType.savings)
+                Text(
+                  'Dönem içindeki gelirinden giderlerin çıkarılır; kalan tutar hedefe sayılır.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: semantic.mutedText,
+                  ),
+                )
+              else ...[
               // Include categories horizontal grid
               Row(
                 children: [
@@ -618,6 +627,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                   },
                 ),
               ),
+              ],
               const SizedBox(height: 22),
               FilledButton(
                 onPressed: _saving ? null : _save,

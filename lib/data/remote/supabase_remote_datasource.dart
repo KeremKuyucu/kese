@@ -3,13 +3,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/cpi_index.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/income.dart';
 import '../../domain/models/subscription.dart';
+import 'keyset_pager.dart';
 
 /// Remote contract matching the live PostgreSQL tables in Supabase.
 abstract class RemoteDataSource {
   Future<List<Expense>> fetchExpenses();
   Future<void> upsertExpense(Expense expense);
   Future<void> deleteExpense(String id);
+
+  Future<List<Income>> fetchIncomes();
+  Future<void> upsertIncome(Income income);
+  Future<void> deleteIncome(String id);
 
   Future<List<Subscription>> fetchSubscriptions();
   Future<void> upsertSubscription(Subscription subscription);
@@ -22,11 +28,33 @@ abstract class RemoteDataSource {
 }
 
 /// Supabase PostgREST implementation sending only columns present in the live
-/// PostgreSQL schema (`expenses`, `subscriptions`, `cpi_indices`).
+/// PostgreSQL schema.
+///
+/// Rows are never filtered by user here: row level security returns only the
+/// signed-in user's records, and `user_id` defaults to `auth.uid()` on insert.
 class SupabaseRemoteDataSource implements RemoteDataSource {
   SupabaseRemoteDataSource(this._client);
 
   final SupabaseClient _client;
+
+  static const int _pageSize = 1000;
+
+  Future<List<Map<String, dynamic>>> _fetchAll(
+    String table,
+    String columns, {
+    String key = 'id',
+  }) {
+    return fetchAllPages(
+      key: key,
+      fetchPage: (after) async {
+        var query = _client.from(table).select(columns);
+        if (after != null) {
+          query = query.gt(key, after);
+        }
+        return query.order(key, ascending: true).limit(_pageSize);
+      },
+    );
+  }
 
   static String _formatDateOnly(DateTime date) {
     final year = date.year.toString().padLeft(4, '0');
@@ -37,15 +65,13 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
 
   @override
   Future<List<Expense>> fetchExpenses() async {
-    final rows = await _client
-        .from('expenses')
-        .select(
-          'id, date, description, amount, currency, category, installment, created_at',
-        )
-        .order('date', ascending: false);
+    final rows = await _fetchAll(
+      'expenses',
+      'id, date, description, amount, currency, category, installment, subscription_id, created_at',
+    );
     return [
       for (final row in rows)
-        Expense.fromJson(Map<String, dynamic>.from(row)).copyWith(
+        Expense.fromJson(row).copyWith(
           isSynced: true,
         ),
     ];
@@ -61,6 +87,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'currency': expense.currency,
       'category': expense.category,
       'installment': expense.installment,
+      'subscription_id': expense.subscriptionId,
       'created_at': expense.createdAt.toUtc().toIso8601String(),
     });
   }
@@ -71,16 +98,43 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   }
 
   @override
+  Future<List<Income>> fetchIncomes() async {
+    final rows = await _fetchAll(
+      'incomes',
+      'id, date, description, amount, currency, category, created_at',
+    );
+    return [
+      for (final row in rows) Income.fromJson(row).copyWith(isSynced: true),
+    ];
+  }
+
+  @override
+  Future<void> upsertIncome(Income income) async {
+    await _client.from('incomes').upsert({
+      'id': income.id,
+      'date': _formatDateOnly(income.date),
+      'description': income.description,
+      'amount': income.amount,
+      'currency': income.currency,
+      'category': income.category,
+      'created_at': income.createdAt.toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteIncome(String id) async {
+    await _client.from('incomes').delete().eq('id', id);
+  }
+
+  @override
   Future<List<Subscription>> fetchSubscriptions() async {
-    final rows = await _client
-        .from('subscriptions')
-        .select(
-          'id, name, category, price, currency, billing_cycle, renewal_date, status, payment_method, auto_renew, url, notes, created_at, updated_at',
-        )
-        .order('renewal_date', ascending: true);
+    final rows = await _fetchAll(
+      'subscriptions',
+      'id, name, category, price, currency, billing_cycle, renewal_date, status, payment_method, auto_renew, url, notes, created_at, updated_at',
+    );
     return [
       for (final row in rows)
-        Subscription.fromJson(Map<String, dynamic>.from(row)).copyWith(
+        Subscription.fromJson(row).copyWith(
           isSynced: true,
         ),
     ];
@@ -113,15 +167,13 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
 
   @override
   Future<List<Budget>> fetchBudgets() async {
-    final rows = await _client
-        .from('budgets')
-        .select(
-          'id, name, budget_type, amount_limit, currency, period_type, start_date, end_date, category_filter_mode, categories, color_hex, created_at, updated_at, deleted_at',
-        )
-        .order('created_at', ascending: true);
+    final rows = await _fetchAll(
+      'budgets',
+      'id, name, budget_type, amount_limit, currency, period_type, start_date, end_date, category_filter_mode, categories, color_hex, created_at, updated_at, deleted_at',
+    );
     return [
       for (final row in rows)
-        Budget.fromJson(Map<String, dynamic>.from(row)).copyWith(
+        Budget.fromJson(row).copyWith(
           isSynced: true,
         ),
     ];
@@ -134,12 +186,13 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
 
   @override
   Future<List<CpiIndex>> fetchCpiIndices() async {
-    final rows = await _client
-        .from('cpi_indices')
-        .select('period, index_value')
-        .order('period', ascending: true);
+    final rows = await _fetchAll(
+      'cpi_indices',
+      'period, index_value',
+      key: 'period',
+    );
     return [
-      for (final row in rows) CpiIndex.fromJson(Map<String, dynamic>.from(row)),
+      for (final row in rows) CpiIndex.fromJson(row),
     ];
   }
 }

@@ -9,6 +9,7 @@ import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import '../auth/auth_providers.dart';
 import '../budgets/budgets_providers.dart';
+import '../notifications/notification_settings_sheet.dart';
 import 'home_providers.dart';
 import 'widgets/home_budgets_preview_card.dart';
 import 'widgets/home_recent_transactions_card.dart';
@@ -18,6 +19,36 @@ import 'widgets/home_upcoming_subs_card.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final auth = ref.read(authControllerProvider.notifier);
+    final pending = await auth.signOut();
+    if (pending == 0 || !context.mounted) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Gönderilmemiş kayıtların var'),
+        content: Text(
+          '$pending değişiklik sunucuya gönderilemedi. Şimdi çıkarsan bunlar silinir. İnternete bağlanıp tekrar deneyebilirsin.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Sil ve çık'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) {
+      await auth.signOut(discardPending: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,6 +93,11 @@ class HomeScreen extends ConsumerWidget {
                   },
           ),
           IconButton(
+            tooltip: 'Analiz',
+            icon: const Icon(Icons.insights_rounded),
+            onPressed: () => context.push(AppRoutes.analysis),
+          ),
+          IconButton(
             tooltip: 'Ana Sayfayı Düzenle',
             icon: const Icon(Icons.tune_rounded),
             onPressed: () => context.push(AppRoutes.homeEdit),
@@ -86,7 +122,10 @@ class HomeScreen extends ConsumerWidget {
                   notifier.toggleDynamicColor();
                 case 'logout':
                   AppHaptics.light();
-                  await ref.read(authControllerProvider.notifier).signOut();
+                  await _signOut(context, ref);
+                case 'notifications':
+                  AppHaptics.light();
+                  await showNotificationSettingsSheet(context);
               }
             },
             itemBuilder: (context) => [
@@ -124,6 +163,16 @@ class HomeScreen extends ConsumerWidget {
                 child: const Text('Dinamik Renkler'),
               ),
               const PopupMenuDivider(),
+              const PopupMenuItem<String>(
+                value: 'notifications',
+                child: Row(
+                  children: [
+                    Icon(Icons.notifications_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Bildirimler'),
+                  ],
+                ),
+              ),
               const PopupMenuItem<String>(
                 value: 'logout',
                 child: Row(

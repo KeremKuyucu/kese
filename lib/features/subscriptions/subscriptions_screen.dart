@@ -7,9 +7,11 @@ import '../../core/utils/app_haptics.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import '../../domain/models/subscription.dart';
+import 'subscription_link_providers.dart';
 import 'subscriptions_providers.dart';
 import 'widgets/subscription_card.dart';
 import 'widgets/subscription_form_sheet.dart';
+import 'widgets/subscription_link_sheet.dart';
 import 'widgets/subscription_summary_grid.dart';
 
 class SubscriptionsScreen extends ConsumerStatefulWidget {
@@ -173,6 +175,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
     final filter = ref.watch(subscriptionsFilterProvider);
     final viewAsync = ref.watch(subscriptionsViewDataProvider);
     final notifier = ref.read(subscriptionsFilterProvider.notifier);
+    final suggestions = ref.watch(subscriptionLinkSuggestionsProvider);
+    final lastCharges = ref.watch(lastSubscriptionChargesProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -196,6 +200,27 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                 const SizedBox(height: 16),
                 SubscriptionSummaryGrid(metrics: data.metrics),
                 const SizedBox(height: 16),
+                if (suggestions.isNotEmpty) ...[
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      onTap: () {
+                        AppHaptics.light();
+                        showSubscriptionLinkSheet(context);
+                      },
+                      leading: Icon(
+                        Icons.link_rounded,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        '${suggestions.length} harcama aboneliklerine benziyor',
+                      ),
+                      subtitle: const Text('İncele ve eşleştir'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 TextField(
                   controller: _searchController,
                   onChanged: notifier.setSearchQuery,
@@ -294,6 +319,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     SubscriptionCard(
                       subscription: data.items[i],
                       referenceDate: now,
+                      lastCharge: lastCharges[data.items[i].id],
                       onMarkPaid: () async {
                         AppHaptics.medium();
                         final target = data.items[i];

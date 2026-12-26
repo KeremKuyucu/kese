@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/cpi_calculator.dart';
+import '../../core/utils/merchant_normalizer.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/expense.dart';
 
@@ -26,6 +27,8 @@ class TransactionsFilterState {
     this.selectedCategory,
     this.sort = ExpenseSort.dateDesc,
     this.isRealCpi = false,
+    this.searchAllMonths = true,
+    this.showIncomes = false,
   });
 
   final DateTime selectedMonth;
@@ -33,6 +36,15 @@ class TransactionsFilterState {
   final String? selectedCategory;
   final ExpenseSort sort;
   final bool isRealCpi;
+
+  /// Whether a search looks through every month instead of the selected one.
+  final bool searchAllMonths;
+
+  /// Whether the screen lists incomes instead of expenses.
+  final bool showIncomes;
+
+  bool get isSearchingAllMonths =>
+      searchAllMonths && searchQuery.trim().isNotEmpty;
 
   bool get hasActiveFilter =>
       searchQuery.trim().isNotEmpty || selectedCategory != null;
@@ -44,6 +56,8 @@ class TransactionsFilterState {
     bool clearCategory = false,
     ExpenseSort? sort,
     bool? isRealCpi,
+    bool? searchAllMonths,
+    bool? showIncomes,
   }) {
     return TransactionsFilterState(
       selectedMonth: selectedMonth ?? this.selectedMonth,
@@ -53,6 +67,8 @@ class TransactionsFilterState {
           : (selectedCategory ?? this.selectedCategory),
       sort: sort ?? this.sort,
       isRealCpi: isRealCpi ?? this.isRealCpi,
+      searchAllMonths: searchAllMonths ?? this.searchAllMonths,
+      showIncomes: showIncomes ?? this.showIncomes,
     );
   }
 }
@@ -90,6 +106,14 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
 
   void setRealCpi(bool value) {
     state = state.copyWith(isRealCpi: value);
+  }
+
+  void setSearchAllMonths(bool value) {
+    state = state.copyWith(searchAllMonths: value);
+  }
+
+  void setShowIncomes(bool value) {
+    state = state.copyWith(showIncomes: value);
   }
 
   void clearFilters() {
@@ -160,12 +184,15 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
     return expensesAsync.whenData((allExpenses) {
       final monthExpenses = allExpenses.where(
         (expense) =>
+            filter.isSearchingAllMonths ||
             expense.date.year == filter.selectedMonth.year &&
             expense.date.month == filter.selectedMonth.month,
       );
 
       final monthHasAny = monthExpenses.isNotEmpty;
-      final normalizedQuery = filter.searchQuery.trim().toLowerCase();
+      final normalizedQuery = MerchantNormalizer.foldTurkish(
+        filter.searchQuery.trim(),
+      );
 
       final filtered = monthExpenses.where((expense) {
         if (filter.selectedCategory != null &&
@@ -173,12 +200,12 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
           return false;
         }
         if (normalizedQuery.isNotEmpty) {
-          final inDesc = expense.description.toLowerCase().contains(
-            normalizedQuery,
-          );
-          final inCat = expense.category.toLowerCase().contains(
-            normalizedQuery,
-          );
+          final inDesc = MerchantNormalizer.foldTurkish(
+            expense.description,
+          ).contains(normalizedQuery);
+          final inCat = MerchantNormalizer.foldTurkish(
+            expense.category,
+          ).contains(normalizedQuery);
           final inInst =
               expense.installment?.toLowerCase().contains(normalizedQuery) ??
               false;

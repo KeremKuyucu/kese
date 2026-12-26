@@ -6,6 +6,7 @@ import '../../core/utils/app_haptics.dart';
 Future<void> showQuickAddSheet(
   BuildContext context, {
   VoidCallback? onAddExpense,
+  VoidCallback? onAddIncome,
   VoidCallback? onImportStatement,
   VoidCallback? onAddSubscription,
   VoidCallback? onAddBudget,
@@ -51,6 +52,17 @@ Future<void> showQuickAddSheet(
                   AppHaptics.light();
                   Navigator.of(sheetContext).pop();
                   onAddExpense?.call();
+                },
+              ),
+              const SizedBox(height: 10),
+              _QuickAddTile(
+                icon: Icons.payments_outlined,
+                title: 'Gelir Ekle',
+                subtitle: 'Maaş, burs veya diğer gelirlerini kaydet',
+                onTap: () {
+                  AppHaptics.light();
+                  Navigator.of(sheetContext).pop();
+                  onAddIncome?.call();
                 },
               ),
               const SizedBox(height: 10),

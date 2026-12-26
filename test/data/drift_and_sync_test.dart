@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_finance_tracker/data/local/app_database.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
@@ -10,12 +13,14 @@ import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeRemoteDataSource implements RemoteDataSource {
   final Map<String, Expense> expenses = {};
+  final Map<String, Income> incomes = {};
   final Map<String, Subscription> subscriptions = {};
   final Map<String, Budget> budgets = {};
   final List<CpiIndex> cpiIndices = [];
@@ -37,6 +42,24 @@ class _FakeRemoteDataSource implements RemoteDataSource {
   Future<void> deleteExpense(String id) async {
     if (shouldFail) throw Exception('SocketException: offline');
     expenses.remove(id);
+  }
+
+  @override
+  Future<List<Income>> fetchIncomes() async {
+    if (shouldFail) throw Exception('SocketException: offline');
+    return incomes.values.toList();
+  }
+
+  @override
+  Future<void> upsertIncome(Income income) async {
+    if (shouldFail) throw Exception('SocketException: offline');
+    incomes[income.id] = income.copyWith(isSynced: true);
+  }
+
+  @override
+  Future<void> deleteIncome(String id) async {
+    if (shouldFail) throw Exception('SocketException: offline');
+    incomes.remove(id);
   }
 
   @override
@@ -81,6 +104,7 @@ void main() {
 
   late AppDatabase db;
   late DriftExpenseRepository expenseRepo;
+  late DriftIncomeRepository incomeRepo;
   late DriftSubscriptionRepository subRepo;
   late DriftCpiRepository cpiRepo;
   late DriftBudgetRepository budgetRepo;
@@ -90,12 +114,14 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     expenseRepo = DriftExpenseRepository(db: db, clock: () => now);
+    incomeRepo = DriftIncomeRepository(db: db, clock: () => now);
     subRepo = DriftSubscriptionRepository(db: db, clock: () => now);
     cpiRepo = DriftCpiRepository(db: db);
     budgetRepo = DriftBudgetRepository(db: db, clock: () => now);
     remote = _FakeRemoteDataSource();
     syncService = SyncService(
       expenseRepository: expenseRepo,
+      incomeRepository: incomeRepo,
       subscriptionRepository: subRepo,
       budgetRepository: budgetRepo,
       cpiRepository: cpiRepo,
@@ -283,6 +309,102 @@ void main() {
     expect(result.pendingChanges, 1);
     expect((await expenseRepo.getExpenses()).length, 1);
     expect((await expenseRepo.getUnsyncedExpenses()).length, 1);
+  });
+
+  test('SyncService syncs incomes and expense subscription links', () async {
+    final income = Income(
+      id: 'inc-1',
+      date: DateTime(2026, 12, 1),
+      description: 'Maaş',
+      amount: 50000,
+      category: 'Maaş',
+      createdAt: now,
+      updatedAt: now,
+    );
+    await incomeRepo.saveIncome(income);
+    await expenseRepo.addExpense(
+      Expense(
+        id: 'exp-linked',
+        date: DateTime(2026, 12, 20),
+        description: 'Spotify',
+        amount: 60,
+        category: 'Abonelik',
+        subscriptionId: 'sub-1',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(await syncService.countPending(), 2);
+
+    expect((await syncService.synchronize()).succeeded, isTrue);
+    expect(await syncService.countPending(), 0);
+    expect(remote.incomes['inc-1']?.amount, 50000);
+    expect(remote.expenses['exp-linked']?.subscriptionId, 'sub-1');
+    expect(
+      (await expenseRepo.getExpenseById('exp-linked'))?.subscriptionId,
+      'sub-1',
+    );
+
+    await incomeRepo.softDeleteIncome('inc-1');
+    expect(await incomeRepo.getIncomes(), isEmpty);
+    await syncService.synchronize();
+    expect(remote.incomes, isEmpty);
+    expect(await incomeRepo.getUnsyncedIncomes(), isEmpty);
+  });
+
+  test('countPending counts changes that could not be uploaded', () async {
+    remote.shouldFail = true;
+    await incomeRepo.saveIncome(
+      Income(
+        id: 'inc-offline',
+        date: now,
+        description: 'Burs',
+        amount: 1000,
+        category: 'Burs',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    final result = await syncService.synchronize();
+    expect(result.succeeded, isFalse);
+    expect(result.pendingChanges, 1);
+    expect((await incomeRepo.getIncomes()).single.id, 'inc-offline');
+  });
+
+  test('Upgrading a version 3 database keeps existing expenses', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftExpenseRepository(db: old, clock: () => now).addExpense(
+      Expense(
+        id: 'old-exp',
+        date: DateTime(2026, 12, 20),
+        description: 'Market',
+        amount: 320.5,
+        category: 'Pazar / Market',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    // Recreate the shape of the version 3 schema.
+    await old.customStatement('DROP TABLE income_entries');
+    await old.customStatement(
+      'ALTER TABLE expense_entries DROP COLUMN subscription_id',
+    );
+    await old.customStatement('PRAGMA user_version = 3');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final expense = (await DriftExpenseRepository(
+      db: upgraded,
+    ).getExpenses()).single;
+    expect(expense.id, 'old-exp');
+    expect(expense.amount, 320.5);
+    expect(expense.subscriptionId, isNull);
+    expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
   test('Expense/Subscription/CpiIndex parse numeric strings from PostgREST', () {

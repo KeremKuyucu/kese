@@ -101,7 +101,7 @@ class _BudgetPreviewRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${AppFormatters.currency(item.spentAmount)} / ${AppFormatters.currency(item.budget.limitAmount)}',
+              '${AppFormatters.currency(item.currentAmount)} / ${AppFormatters.currency(item.budget.limitAmount)}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: semantic.mutedText,
                 fontFeatures: AppTheme.tabularFigures,

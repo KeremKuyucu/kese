@@ -1,0 +1,306 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter_finance_tracker/app.dart';
+import 'package:flutter_finance_tracker/core/theme/theme_provider.dart';
+import 'package:flutter_finance_tracker/data/local/app_database.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
+import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
+import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
+import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
+import 'package:flutter_finance_tracker/domain/models/budget.dart';
+import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
+import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
+import 'package:flutter_finance_tracker/features/incomes/widgets/income_form_sheet.dart';
+import 'package:flutter_finance_tracker/features/notifications/notification_gateway.dart';
+import 'package:flutter_finance_tracker/features/notifications/notification_planner.dart';
+import 'package:flutter_finance_tracker/features/notifications/notification_providers.dart';
+import 'package:flutter_finance_tracker/features/transactions/transactions_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_overrides.dart';
+
+/// Remote that is always unreachable.
+class _OfflineRemote implements RemoteDataSource {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw Exception('SocketException: offline');
+}
+
+class _RecordingGateway implements NotificationGateway {
+  int permissionRequests = 0;
+  List<ScheduledReminder> reminders = const [];
+  Completer<bool>? permissionAnswer;
+  final List<BudgetAlert> alerts = [];
+
+  @override
+  Stream<String> get openedRoutes => const Stream.empty();
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return permissionAnswer?.future ?? true;
+  }
+
+  @override
+  Future<void> replaceReminders(List<ScheduledReminder> items) async {
+    reminders = items;
+  }
+
+  @override
+  Future<void> showBudgetAlert(BudgetAlert alert) async => alerts.add(alert);
+}
+
+void main() {
+  final refDate = DateTime(2026, 12, 21);
+
+  setUpAll(() => initializeDateFormatting('tr_TR'));
+
+  Income salary() => Income(
+    id: 'salary',
+    date: DateTime(2026, 12, 1),
+    description: 'Aralık maaşı',
+    amount: 90000,
+    category: 'Maaş',
+    createdAt: refDate,
+    updatedAt: refDate,
+  );
+
+  Future<void> pumpApp(
+    WidgetTester tester,
+    Size size, {
+    List<Income> incomes = const [],
+    List<Override> extra = const [],
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...buildMockAppOverrides(refDate, incomes: incomes),
+          ...extra,
+        ],
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openTransactions(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('İşlemler'),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final size in [const Size(390, 844), const Size(360, 740)]) {
+    testWidgets('analysis screen renders at ${size.width.toInt()} wide', (
+      tester,
+    ) async {
+      await pumpApp(tester, size, incomes: [salary()]);
+      await tester.tap(find.byTooltip('Analiz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aylık gelir ve gider'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('12 ay'));
+      await tester.tap(find.text('Tablo olarak göster'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(
+        find.text('Kategoriler'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Zam mı, daha çok harcama mı?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('income can be added and listed at ${size.width.toInt()} wide', (
+      tester,
+    ) async {
+      await pumpApp(tester, size);
+      expect(find.text('Bu ayın gelirini ekle'), findsOneWidget);
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gelir Ekle'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IncomeFormSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextFormField).first, '45.000,50');
+      await tester.ensureVisible(find.text('Geliri Kaydet'));
+      await tester.tap(find.text('Geliri Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IncomeFormSheet), findsNothing);
+      expect(find.text('Bu ayın gelirini ekle'), findsNothing);
+
+      await openTransactions(tester);
+      await tester.tap(find.text('Gelirler'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('45.000,50'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('search looks through all months and ignores Turkish letters', () async {
+    final container = ProviderContainer(
+      overrides: buildMockAppOverrides(refDate),
+    );
+    addTearDown(container.dispose);
+    container.listen(transactionsViewDataProvider, (_, _) {});
+    final all = await container.read(expensesStreamProvider.future);
+    final older = all.firstWhere((e) => e.date.month != refDate.month);
+    final notifier = container.read(transactionsFilterProvider.notifier);
+
+    Set<String> visibleIds() => {
+      for (final item
+          in container.read(transactionsViewDataProvider).value!.items)
+        item.expense.id,
+    };
+
+    expect(visibleIds(), isNot(contains(older.id)));
+    notifier.setSearchQuery(older.description.toUpperCase());
+    expect(visibleIds(), contains(older.id));
+    notifier.setSearchAllMonths(false);
+    expect(visibleIds(), isNot(contains(older.id)));
+  });
+
+  testWidgets('notifications are planned, asked once and alerts not repeated', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final gateway = _RecordingGateway();
+    final overrides = [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      notificationGatewayProvider.overrideWithValue(gateway),
+    ];
+    await pumpApp(tester, const Size(390, 844), extra: overrides);
+    expect(gateway.permissionRequests, 1);
+    expect(gateway.reminders, isNotEmpty);
+    final firstAlerts = gateway.alerts.length;
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, const Size(390, 844), extra: overrides);
+    expect(gateway.permissionRequests, 1);
+    expect(gateway.alerts.length, firstAlerts);
+
+    await tester.tap(find.byTooltip('Tema Ayarları'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bildirimler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abonelik yenilemeleri'));
+    await tester.pumpAndSettle();
+    expect(gateway.reminders, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reminders do not wait for the permission answer', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final gateway = _RecordingGateway()..permissionAnswer = Completer<bool>();
+    final budget = Budget(
+      id: 'tight',
+      name: 'Dar bütçe',
+      amountLimit: 1,
+      startDate: DateTime(2026, 12),
+      createdAt: refDate,
+      updatedAt: refDate,
+    );
+    await pumpApp(
+      tester,
+      const Size(390, 844),
+      extra: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        notificationGatewayProvider.overrideWithValue(gateway),
+        budgetsStreamProvider.overrideWith((_) => Stream.value([budget])),
+      ],
+    );
+    expect(gateway.reminders, isNotEmpty);
+    expect(gateway.alerts, isEmpty);
+
+    gateway.permissionAnswer!.complete(true);
+    await tester.pumpAndSettle();
+    expect(gateway.alerts.single.key, startsWith('tight|'));
+    expect(prefs.getStringList('notif_budget_alerts_sent'), hasLength(1));
+  });
+
+  group('unsent changes', () {
+    late AppDatabase db;
+    late FakeAuthService auth;
+    late ProviderContainer container;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      db = AppDatabase(NativeDatabase.memory());
+      auth = FakeAuthService(initialUser: FakeAuthService.defaultUser);
+      final service = SyncService(
+        expenseRepository: DriftExpenseRepository(db: db),
+        incomeRepository: DriftIncomeRepository(db: db),
+        subscriptionRepository: DriftSubscriptionRepository(db: db),
+        budgetRepository: DriftBudgetRepository(db: db),
+        cpiRepository: DriftCpiRepository(db: db),
+        remoteDataSource: _OfflineRemote(),
+        isAuthenticated: () => true,
+      );
+      container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          syncServiceProvider.overrideWithValue(service),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          authServiceProvider.overrideWithValue(auth as AuthService),
+        ],
+      );
+      await DriftIncomeRepository(db: db).saveIncome(salary());
+    });
+
+    tearDown(() async {
+      container.dispose();
+      auth.dispose();
+      await db.close();
+    });
+
+    Future<int> storedIncomes() async =>
+        (await DriftIncomeRepository(db: db).getIncomes()).length;
+
+    test('signing out offline keeps them until the user agrees', () async {
+      final controller = container.read(authControllerProvider.notifier);
+      expect(await controller.signOut(), 1);
+      expect(auth.currentUser, isNotNull);
+      expect(await storedIncomes(), 1);
+
+      expect(await controller.signOut(discardPending: true), 0);
+      expect(auth.currentUser, isNull);
+      expect(await storedIncomes(), 0);
+    });
+
+    test('data of another account is cleared before syncing', () async {
+      await prefs.setString('local_data_owner_id', 'someone-else');
+      await container.read(syncControllerProvider.notifier).syncNow();
+      expect(await storedIncomes(), 0);
+      expect(prefs.getString('local_data_owner_id'), 'test-user-id');
+    });
+  });
+}

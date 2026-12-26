@@ -165,7 +165,8 @@ class HomeDashboardStats {
     required this.monthlyExpenseCount,
     required this.topCategory,
     required this.topCategoryAmount,
-    required this.monthlyFixedSubscriptions,
+    required this.monthlyIncomeTotal,
+    required this.pendingSubscriptions,
     required this.last30DaysPoints,
     required this.upcomingSubscriptions,
     required this.recentExpenses,
@@ -175,13 +176,19 @@ class HomeDashboardStats {
   final int monthlyExpenseCount;
   final String? topCategory;
   final double topCategoryAmount;
-  final double monthlyFixedSubscriptions;
+  final double monthlyIncomeTotal;
+
+  /// Monthly cost of active subscriptions whose charge is not among this
+  /// month's expenses yet. Matched ones are already part of the expense total.
+  final double pendingSubscriptions;
   final List<DailySpendingPoint> last30DaysPoints;
   final List<Subscription> upcomingSubscriptions;
   final List<Expense> recentExpenses;
 
   double get combinedMonthlyLoad =>
-      monthlyExpenseTotal + monthlyFixedSubscriptions;
+      monthlyExpenseTotal + pendingSubscriptions;
+
+  double get monthlyBalance => monthlyIncomeTotal - monthlyExpenseTotal;
 }
 
 final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
@@ -189,6 +196,7 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
 ) {
   final expensesAsync = ref.watch(expensesStreamProvider);
   final subsAsync = ref.watch(subscriptionsStreamProvider);
+  final incomes = ref.watch(incomesStreamProvider).value ?? const [];
   final now = ref.watch(nowProvider);
 
   if (expensesAsync.isLoading && !expensesAsync.hasValue) {
@@ -211,10 +219,12 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   var monthlyTotal = 0.0;
   var monthlyCount = 0;
   final categoryTotals = <String, double>{};
+  final chargedSubscriptions = <String?>{};
 
   for (final expense in currentMonthExpenses) {
     monthlyTotal += expense.amount;
     monthlyCount += 1;
+    chargedSubscriptions.add(expense.subscriptionId);
     categoryTotals.update(
       expense.category,
       (existing) => existing + expense.amount,
@@ -231,11 +241,20 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
     }
   }
 
-  var fixedMonthly = 0.0;
+  var monthlyIncome = 0.0;
+  for (final income in incomes) {
+    if (income.date.year == now.year && income.date.month == now.month) {
+      monthlyIncome += income.amount;
+    }
+  }
+
+  var pendingSubscriptions = 0.0;
   final upcoming = <Subscription>[];
   for (final sub in subscriptions) {
     if (sub.status == SubscriptionStatus.active) {
-      fixedMonthly += sub.rawMonthlyEquivalent;
+      if (!chargedSubscriptions.contains(sub.id)) {
+        pendingSubscriptions += sub.rawMonthlyEquivalent;
+      }
       final days = sub.daysUntilRenewal(now);
       if (days >= 0 && days <= 7) {
         upcoming.add(sub);
@@ -276,7 +295,8 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
       monthlyExpenseCount: monthlyCount,
       topCategory: topCategory,
       topCategoryAmount: topCategoryAmount,
-      monthlyFixedSubscriptions: fixedMonthly,
+      monthlyIncomeTotal: monthlyIncome,
+      pendingSubscriptions: pendingSubscriptions,
       last30DaysPoints: points,
       upcomingSubscriptions: upcoming,
       recentExpenses: recent,

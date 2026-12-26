@@ -8,6 +8,7 @@ import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
+import '../incomes/widgets/income_list.dart';
 import 'transactions_providers.dart';
 import 'widgets/expense_form_sheet.dart';
 import 'widgets/expense_summary_strip.dart';
@@ -250,7 +251,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Giderler')),
+                    ButtonSegment(value: true, label: Text('Gelirler')),
+                  ],
+                  selected: {filter.showIncomes},
+                  onSelectionChanged: (values) {
+                    AppHaptics.selection();
+                    notifier.setShowIncomes(values.first);
+                  },
+                ),
+              ),
+            ),
+            if (!filter.showIncomes)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: viewAsync.when(
                   loading: () => const SizedBox.shrink(),
                   error: (_, _) => const SizedBox.shrink(),
@@ -268,7 +287,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   controller: _searchController,
                   onChanged: notifier.setSearchQuery,
                   decoration: InputDecoration(
-                    hintText: 'Harcama veya kategori ara...',
+                    hintText: filter.showIncomes
+                        ? 'Gelir ara...'
+                        : 'Harcama veya kategori ara...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: filter.searchQuery.isNotEmpty
                         ? IconButton(
@@ -284,7 +305,37 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ),
               ),
             ),
+            if (filter.searchQuery.trim().isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Tüm aylar'),
+                        selected: filter.searchAllMonths,
+                        onSelected: (_) {
+                          AppHaptics.selection();
+                          notifier.setSearchAllMonths(true);
+                        },
+                      ),
+                      ChoiceChip(
+                        label: Text(
+                          'Yalnızca ${AppFormatters.monthYear(filter.selectedMonth)}',
+                        ),
+                        selected: !filter.searchAllMonths,
+                        onSelected: (_) {
+                          AppHaptics.selection();
+                          notifier.setSearchAllMonths(false);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             // Horizontally scrollable filter & Nominal/Reel (TÜFE) chip bar
+            if (!filter.showIncomes)
             SliverToBoxAdapter(
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -350,6 +401,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            if (filter.showIncomes)
+              const SliverPadding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 96),
+                sliver: SliverToBoxAdapter(child: IncomeList()),
+              )
+            else
             viewAsync.when(
               loading: () => const SliverFillRemaining(
                 child: Center(child: CircularProgressIndicator()),

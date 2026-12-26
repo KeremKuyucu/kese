@@ -4,6 +4,7 @@ import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../incomes/widgets/income_form_sheet.dart';
 import '../home_providers.dart';
 
 /// Balanced, borderless Material 3 summary cards for the Home screen.
@@ -26,7 +27,10 @@ class HomeSummaryCards extends StatelessWidget {
         : null;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _BalanceCard(stats: stats),
+        const SizedBox(height: 10),
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,7 +217,7 @@ class HomeSummaryCards extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Harcama: ${AppFormatters.currency(stats.monthlyExpenseTotal)}  •  Abonelik: ${AppFormatters.currency(stats.monthlyFixedSubscriptions)}',
+                        'Harcama: ${AppFormatters.currency(stats.monthlyExpenseTotal)}  •  Bekleyen abonelik: ${AppFormatters.currency(stats.pendingSubscriptions)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -235,6 +239,69 @@ class HomeSummaryCards extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// This month's income and what is left of it after expenses.
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.stats});
+
+  final HomeDashboardStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+
+    if (stats.monthlyIncomeTotal <= 0) {
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: () => showIncomeFormSheet(context),
+          leading: Icon(Icons.payments_outlined, color: semantic.income),
+          title: const Text('Bu ayın gelirini ekle'),
+          subtitle: const Text('Ay sonuna ne kaldığını gör'),
+          trailing: const Icon(Icons.add_rounded),
+        ),
+      );
+    }
+
+    final isNegative = stats.monthlyBalance < 0;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isNegative ? 'Gelirini Aştın' : 'Bu Ay Kalan',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                AppFormatters.currency(stats.monthlyBalance),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isNegative ? semantic.expense : semantic.income,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Gelir: ${AppFormatters.currency(stats.monthlyIncomeTotal)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: semantic.mutedText,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

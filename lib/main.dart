@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'config/supabase_config.dart';
 import 'core/theme/theme_provider.dart';
+import 'features/notifications/notification_gateway.dart';
+import 'features/notifications/notification_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,9 +21,13 @@ Future<void> main() async {
       authFlowType: AuthFlowType.pkce,
     ),
   );
+  final notifications = await createNotificationGateway();
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        notificationGatewayProvider.overrideWithValue(notifications),
+      ],
       child: const FinanceTrackerApp(),
     ),
   );

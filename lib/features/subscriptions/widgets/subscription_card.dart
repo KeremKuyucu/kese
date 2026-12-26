@@ -4,6 +4,7 @@ import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../domain/models/expense.dart';
 import '../../../domain/models/subscription.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
 
@@ -15,6 +16,7 @@ class SubscriptionCard extends StatelessWidget {
     required this.subscription,
     required this.referenceDate,
     required this.onMarkPaid,
+    this.lastCharge,
     required this.onReactivate,
     required this.onEdit,
     required this.onDelete,
@@ -23,6 +25,9 @@ class SubscriptionCard extends StatelessWidget {
   final Subscription subscription;
   final DateTime referenceDate;
   final VoidCallback onMarkPaid;
+
+  /// Newest card charge matched to this subscription.
+  final Expense? lastCharge;
   final VoidCallback onReactivate;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -174,6 +179,35 @@ class SubscriptionCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (lastCharge != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Son Çekim:',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: semantic.mutedText,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${AppFormatters.currency(lastCharge!.amount, currency: lastCharge!.currency)} • ${AppFormatters.shortDayMonth(lastCharge!.date)}',
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (subscription.paymentMethod != null &&
                 subscription.paymentMethod!.trim().isNotEmpty) ...[
               const SizedBox(height: 6),

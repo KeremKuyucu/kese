@@ -12,6 +12,7 @@ class ExpenseEntries extends Table {
   TextColumn get currency => text().withDefault(const Constant('TRY'))();
   TextColumn get category => text()();
   TextColumn get installment => text().nullable()();
+  TextColumn get subscriptionId => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -35,6 +36,23 @@ class SubscriptionEntries extends Table {
   BoolColumn get autoRenew => boolean().withDefault(const Constant(true))();
   TextColumn get url => text().nullable()();
   TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Local SQLite cache table for `public.incomes` plus offline sync columns.
+class IncomeEntries extends Table {
+  TextColumn get id => text()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get description => text()();
+  RealColumn get amount => real()();
+  TextColumn get currency => text().withDefault(const Constant('TRY'))();
+  TextColumn get category => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -94,6 +112,7 @@ class MerchantLogoCacheEntries extends Table {
 @DriftDatabase(
   tables: [
     ExpenseEntries,
+    IncomeEntries,
     SubscriptionEntries,
     CpiIndexEntries,
     BudgetEntries,
@@ -105,7 +124,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +137,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 3) {
         await m.createTable(merchantLogoCacheEntries);
       }
+      if (from < 4) {
+        await m.createTable(incomeEntries);
+        await m.addColumn(expenseEntries, expenseEntries.subscriptionId);
+      }
     },
   );
 
@@ -125,6 +148,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> clearRemoteCachedTables() {
     return transaction(() async {
       await delete(expenseEntries).go();
+      await delete(incomeEntries).go();
       await delete(subscriptionEntries).go();
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();

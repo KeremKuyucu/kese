@@ -1,0 +1,37 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/utils/merchant_normalizer.dart';
+import '../../data/providers/repository_providers.dart';
+import '../../domain/models/income.dart';
+import '../transactions/transactions_providers.dart';
+
+@immutable
+class IncomesViewData {
+  const IncomesViewData({required this.items, required this.total});
+
+  final List<Income> items;
+  final double total;
+}
+
+/// Incomes for the month and search text selected on the Transactions screen.
+final incomesViewDataProvider = Provider<AsyncValue<IncomesViewData>>((ref) {
+  final filter = ref.watch(transactionsFilterProvider);
+  return ref.watch(incomesStreamProvider).whenData((all) {
+    final query = MerchantNormalizer.foldTurkish(filter.searchQuery.trim());
+    final items = [
+      for (final income in all)
+        if ((filter.isSearchingAllMonths ||
+                (income.date.year == filter.selectedMonth.year &&
+                    income.date.month == filter.selectedMonth.month)) &&
+            MerchantNormalizer.foldTurkish(
+              '${income.description} ${income.category}',
+            ).contains(query))
+          income,
+    ];
+    return IncomesViewData(
+      items: items,
+      total: items.fold(0, (sum, income) => sum + income.amount),
+    );
+  });
+});

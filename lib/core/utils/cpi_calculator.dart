@@ -26,6 +26,10 @@ class CpiCalculator {
   String? get latestPeriod =>
       _sortedPeriods.isEmpty ? null : _sortedPeriods.last;
 
+  /// Whether an official index exists for the month of [date], as opposed to
+  /// falling back to a neighbouring month.
+  bool hasPeriod(DateTime date) => _byPeriod.containsKey(periodKey(date));
+
   /// Resolves the CPI value for [period], falling back to the closest prior
   /// period, or the earliest available period if [period] precedes all data.
   double? _resolveCpi(String period) {

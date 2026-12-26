@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'data/sync/sync_service.dart';
 import 'features/auth/auth_providers.dart';
+import 'features/notifications/notification_providers.dart';
 
 class FinanceTrackerApp extends ConsumerStatefulWidget {
   const FinanceTrackerApp({super.key});
@@ -17,6 +20,7 @@ class FinanceTrackerApp extends ConsumerStatefulWidget {
 
 class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
   String? _lastSyncedUserId;
+  StreamSubscription<String>? _notificationTaps;
 
   @override
   void initState() {
@@ -27,7 +31,17 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
         _lastSyncedUserId = user.id;
         ref.read(syncControllerProvider.notifier).syncSilently();
       }
+      _notificationTaps = ref
+          .read(notificationGatewayProvider)
+          .openedRoutes
+          .listen((route) => ref.read(goRouterProvider).go(route));
     });
+  }
+
+  @override
+  void dispose() {
+    _notificationTaps?.cancel();
+    super.dispose();
   }
 
   @override
@@ -42,6 +56,7 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
       }
     });
 
+    ref.watch(notificationCoordinatorProvider);
     final router = ref.watch(goRouterProvider);
     final themeState = ref.watch(appThemeProvider);
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
+import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
@@ -71,6 +72,7 @@ List<Override> buildMockAppOverrides(
   DateTime refDate, {
   AuthService? authService,
   bool signedInByDefault = true,
+  List<Income> incomes = const [],
 }) {
   return [
     nowProvider.overrideWithValue(refDate),
@@ -92,6 +94,11 @@ List<Override> buildMockAppOverrides(
         initialExpenses: TestFixtures.expenses(refDate),
         clock: () => refDate,
       );
+      ref.onDispose(repo.dispose);
+      return repo;
+    }),
+    incomeRepositoryProvider.overrideWith((ref) {
+      final repo = InMemoryIncomeRepository(initialIncomes: incomes);
       ref.onDispose(repo.dispose);
       return repo;
     }),

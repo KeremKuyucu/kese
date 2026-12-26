@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/app_haptics.dart';
+import '../../features/analysis/analysis_screen.dart';
 import '../../features/auth/auth_providers.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/budgets/budgets_screen.dart';
 import '../../features/budgets/widgets/budget_form_sheet.dart';
 import '../../features/home/home_edit_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/incomes/widgets/income_form_sheet.dart';
 import '../../features/shared/quick_add_sheet.dart';
 import '../../features/subscriptions/subscriptions_screen.dart';
 import '../../features/subscriptions/widgets/subscription_form_sheet.dart';
@@ -34,6 +36,7 @@ abstract final class AppRoutes {
   static const String loginCallback = '/login-callback';
   static const String home = '/home';
   static const String homeEdit = '/home/edit';
+  static const String analysis = '/home/analysis';
   static const String transactions = '/transactions';
   static const String statementImport = '/transactions/import';
   static const String subscriptions = '/subscriptions';
@@ -144,6 +147,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: rootNavigatorKey,
                     builder: (context, state) => const HomeEditScreen(),
                   ),
+                  GoRoute(
+                    path: 'analysis',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const AnalysisScreen(),
+                  ),
                 ],
               ),
             ],
@@ -216,6 +224,7 @@ class AppShellScaffold extends StatelessWidget {
           showQuickAddSheet(
             context,
             onAddExpense: () => showExpenseFormSheet(context),
+            onAddIncome: () => showIncomeFormSheet(context),
             onImportStatement: () => context.push(AppRoutes.statementImport),
             onAddSubscription: () => showSubscriptionFormSheet(context),
             onAddBudget: () => showBudgetFormSheet(context),

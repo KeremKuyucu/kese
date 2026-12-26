@@ -138,6 +138,9 @@ void main() {
     // Open QuickAddSheet -> Bütçe Ekle
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
+    // The wide test font makes the sheet scroll on this small screen.
+    await tester.ensureVisible(find.text('Bütçe Ekle'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bütçe Ekle'));
     await tester.pumpAndSettle();
     expect(find.byType(BudgetFormSheet), findsOneWidget);
@@ -154,8 +157,15 @@ void main() {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    for (final option in ['Harcama Ekle', 'Abonelik Ekle', 'Bütçe Ekle']) {
+    for (final option in [
+      'Harcama Ekle',
+      'Gelir Ekle',
+      'Abonelik Ekle',
+      'Bütçe Ekle',
+    ]) {
       await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(option));
       await tester.pumpAndSettle();
       await tester.tap(find.text(option));
       await tester.pumpAndSettle();

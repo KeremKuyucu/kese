@@ -134,7 +134,7 @@ class BudgetCard extends StatelessWidget {
               children: [
                 Text(
                   AppFormatters.currency(
-                    item.spentAmount,
+                    item.currentAmount,
                     currency: budget.currency,
                   ),
                   style: theme.textTheme.titleLarge?.copyWith(
@@ -212,6 +212,9 @@ class BudgetCard extends StatelessWidget {
 
   String _buildCategoriesSummary() {
     final budget = item.budget;
+    if (budget.isSavings) {
+      return 'Gelir − gider';
+    }
     if (budget.categoryFilterMode == CategoryFilterMode.all ||
         budget.categories.isEmpty) {
       return 'Tüm Kategoriler';

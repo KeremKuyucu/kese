@@ -12,6 +12,7 @@ class Expense {
     this.currency = 'TRY',
     required this.category,
     this.installment,
+    this.subscriptionId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -27,6 +28,9 @@ class Expense {
 
   /// Optional installment badge such as `'2/6'`.
   final String? installment;
+
+  /// Id of the subscription this card charge pays for, when matched.
+  final String? subscriptionId;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -44,6 +48,8 @@ class Expense {
     String? category,
     String? installment,
     bool clearInstallment = false,
+    String? subscriptionId,
+    bool clearSubscriptionId = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -58,6 +64,9 @@ class Expense {
       currency: currency ?? this.currency,
       category: category ?? this.category,
       installment: clearInstallment ? null : (installment ?? this.installment),
+      subscriptionId: clearSubscriptionId
+          ? null
+          : (subscriptionId ?? this.subscriptionId),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -79,6 +88,7 @@ class Expense {
       currency: (json['currency'] as String?) ?? 'TRY',
       category: json['category'] as String,
       installment: json['installment'] as String?,
+      subscriptionId: json['subscription_id'] as String?,
       createdAt: createdAt,
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
@@ -102,6 +112,7 @@ class Expense {
       'currency': currency,
       'category': category,
       'installment': installment,
+      'subscription_id': subscriptionId,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
       'deleted_at': deletedAt?.toUtc().toIso8601String(),
@@ -120,6 +131,7 @@ class Expense {
             other.currency == currency &&
             other.category == category &&
             other.installment == installment &&
+            other.subscriptionId == subscriptionId &&
             other.createdAt == createdAt &&
             other.updatedAt == updatedAt &&
             other.deletedAt == deletedAt &&
@@ -135,6 +147,7 @@ class Expense {
     currency,
     category,
     installment,
+    subscriptionId,
     createdAt,
     updatedAt,
     deletedAt,

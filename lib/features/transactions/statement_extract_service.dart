@@ -68,6 +68,8 @@ class ExtractedExpenseDraft {
     this.merchantDomain,
     this.isSelected = true,
     this.isPossibleDuplicate = false,
+    this.matchedSubscriptionId,
+    this.linkToSubscription = true,
   });
 
   final DateTime date;
@@ -80,6 +82,15 @@ class ExtractedExpenseDraft {
   final bool isSelected;
   final bool isPossibleDuplicate;
 
+  /// Subscription this charge appears to pay for, if any.
+  final String? matchedSubscriptionId;
+
+  /// Whether the user keeps the suggested subscription match.
+  final bool linkToSubscription;
+
+  String? get subscriptionId =>
+      linkToSubscription ? matchedSubscriptionId : null;
+
   ExtractedExpenseDraft copyWith({
     DateTime? date,
     String? description,
@@ -91,6 +102,8 @@ class ExtractedExpenseDraft {
     String? merchantDomain,
     bool? isSelected,
     bool? isPossibleDuplicate,
+    String? matchedSubscriptionId,
+    bool? linkToSubscription,
   }) {
     return ExtractedExpenseDraft(
       date: date ?? this.date,
@@ -102,6 +115,9 @@ class ExtractedExpenseDraft {
       merchantDomain: merchantDomain ?? this.merchantDomain,
       isSelected: isSelected ?? this.isSelected,
       isPossibleDuplicate: isPossibleDuplicate ?? this.isPossibleDuplicate,
+      matchedSubscriptionId:
+          matchedSubscriptionId ?? this.matchedSubscriptionId,
+      linkToSubscription: linkToSubscription ?? this.linkToSubscription,
     );
   }
 

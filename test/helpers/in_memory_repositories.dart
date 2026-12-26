@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 
@@ -407,5 +409,50 @@ class InMemoryMerchantLogoRepository implements MerchantLogoRepository {
     for (final logo in logos) {
       _items[logo.normalizedKey] = logo;
     }
+  }
+}
+
+/// Reactive in-memory implementation of [IncomeRepository] for tests.
+class InMemoryIncomeRepository implements IncomeRepository {
+  InMemoryIncomeRepository({List<Income> initialIncomes = const []})
+    : _items = {for (final income in initialIncomes) income.id: income};
+
+  final Map<String, Income> _items;
+  final StreamController<List<Income>> _controller =
+      StreamController<List<Income>>.broadcast();
+
+  List<Income> _snapshot() =>
+      _items.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+
+  @override
+  Stream<List<Income>> watchIncomes() {
+    return Stream<List<Income>>.multi((multi) {
+      multi.add(_snapshot());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Income>> getIncomes() async => _snapshot();
+
+  @override
+  Future<void> saveIncome(Income income) async {
+    _items[income.id] = income;
+    _controller.add(_snapshot());
+  }
+
+  @override
+  Future<void> softDeleteIncome(String id) async {
+    _items.remove(id);
+    _controller.add(_snapshot());
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
   }
 }

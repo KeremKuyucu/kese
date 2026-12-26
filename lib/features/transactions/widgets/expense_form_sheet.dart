@@ -15,6 +15,7 @@ import '../../../domain/models/expense.dart';
 import '../../../domain/models/merchant_logo.dart';
 import '../../merchants/merchant_logo_providers.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
+import '../../subscriptions/subscription_link_providers.dart';
 
 /// Opens the create/edit expense modal bottom sheet.
 Future<void> showExpenseFormSheet(
@@ -54,6 +55,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   late String _category;
   late DateTime _selectedDate;
   late bool _userPickedCategory;
+  String? _subscriptionId;
   bool _saving = false;
 
   Timer? _autocompleteDebounce;
@@ -81,6 +83,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     _category = initial?.category ?? ExpenseCategories.all.first.key;
     _selectedDate = initial?.date ?? widget.initialDate ?? DateTime.now();
     _userPickedCategory = _isEditing;
+    _subscriptionId = initial?.subscriptionId;
 
     _descController.addListener(_onDescriptionChanged);
     _descFocusNode.addListener(_onDescriptionFocusChanged);
@@ -241,6 +244,8 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         date: _selectedDate,
         installment: installment,
         clearInstallment: installment == null,
+        subscriptionId: _subscriptionId,
+        clearSubscriptionId: _subscriptionId == null,
         updatedAt: now,
         isSynced: false,
       );
@@ -254,11 +259,17 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         currency: 'TRY',
         category: _category,
         installment: installment,
+        subscriptionId: _subscriptionId,
         createdAt: now,
         updatedAt: now,
         isSynced: false,
       );
       await repo.addExpense(expense);
+    }
+    final subscriptionId = _subscriptionId;
+    if (subscriptionId != null &&
+        subscriptionId != widget.initialExpense?.subscriptionId) {
+      await ref.read(subscriptionLinkerProvider).settle({subscriptionId});
     }
 
     if (pickedSuggestion != null) {
@@ -309,6 +320,8 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
+    final subscriptions =
+        ref.watch(subscriptionsStreamProvider).value ?? const [];
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -454,6 +467,32 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                   return null;
                 },
               ),
+              if (subscriptions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  initialValue:
+                      subscriptions.any((sub) => sub.id == _subscriptionId)
+                      ? _subscriptionId
+                      : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Abonelik Ödemesi (Opsiyonel)',
+                    prefixIcon: Icon(Icons.autorenew_rounded),
+                  ),
+                  items: [
+                    const DropdownMenuItem(child: Text('Abonelik değil')),
+                    for (final sub in subscriptions)
+                      DropdownMenuItem(
+                        value: sub.id,
+                        child: Text(sub.name, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    AppHaptics.selection();
+                    setState(() => _subscriptionId = value);
+                  },
+                ),
+              ],
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _saving ? null : _save,

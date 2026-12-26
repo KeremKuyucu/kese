@@ -60,6 +60,13 @@ class ExpenseTile extends StatelessWidget {
                           color: semantic.mutedText,
                         ),
                       ),
+                      if (expense.subscriptionId != null)
+                        Icon(
+                          Icons.autorenew_rounded,
+                          size: 14,
+                          color: theme.colorScheme.primary,
+                          semanticLabel: 'Abonelik ödemesi',
+                        ),
                       if (expense.installment != null &&
                           expense.installment!.trim().isNotEmpty)
                         Container(

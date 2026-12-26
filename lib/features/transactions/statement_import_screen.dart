@@ -17,6 +17,7 @@ import '../../domain/models/expense.dart';
 import '../merchants/merchant_logo_providers.dart';
 import '../merchants/merchant_logo_service.dart';
 import '../merchants/widgets/merchant_logo_avatar.dart';
+import '../subscriptions/subscription_link_providers.dart';
 import 'statement_extract_providers.dart';
 import 'statement_extract_service.dart';
 import 'widgets/image_redactor_dialog.dart';
@@ -163,11 +164,20 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
             redactedRegionsCount: _redactedRegionsCount,
           );
       final existing = ref.read(expensesStreamProvider).value ?? const [];
+      final matcher = ref.read(subscriptionMatcherProvider);
       final annotated = [
         for (final draft in result.expenses)
           draft.copyWith(
             isPossibleDuplicate: _matchesExisting(draft, existing),
             isSelected: !_matchesExisting(draft, existing),
+            matchedSubscriptionId: matcher
+                .match(
+                  description: draft.description,
+                  amount: draft.amount,
+                  date: draft.date,
+                  installment: draft.installment,
+                )
+                ?.id,
           ),
       ];
 
@@ -272,6 +282,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           currency: 'TRY',
           category: draft.category,
           installment: draft.installment,
+          subscriptionId: draft.subscriptionId,
           createdAt: now,
           updatedAt: now,
           isSynced: false,
@@ -279,9 +290,15 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       );
     }
 
+    final linkedIds = {for (final draft in selected) ?draft.subscriptionId};
+    await ref.read(subscriptionLinkerProvider).settle(linkedIds);
+
     if (mounted) {
-      final message =
+      final imported =
           '${AppFormatters.itemCount(selected.length, 'harcama')} içe aktarıldı.';
+      final message = linkedIds.isEmpty
+          ? imported
+          : '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.';
       Navigator.of(context).pop();
       ScaffoldMessenger.of(
         context,
@@ -647,6 +664,13 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     AppSemanticColors semantic,
   ) {
     final meta = ExpenseCategories.fromKey(draft.category);
+    final matchedSubscription = draft.matchedSubscriptionId == null
+        ? null
+        : ref
+              .watch(subscriptionsStreamProvider)
+              .value
+              ?.where((sub) => sub.id == draft.matchedSubscriptionId)
+              .firstOrNull;
 
     return Card(
       child: InkWell(
@@ -759,6 +783,32 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                             ),
                           ),
                         ),
+                        if (matchedSubscription != null)
+                          FilterChip(
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            avatar: draft.linkToSubscription
+                                ? null
+                                : const Icon(Icons.autorenew_rounded, size: 14),
+                            label: Text(
+                              'Abonelik: ${matchedSubscription.name}',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            selected: draft.linkToSubscription,
+                            onSelected: (value) {
+                              AppHaptics.selection();
+                              setState(() {
+                                final copy = List<ExtractedExpenseDraft>.from(
+                                  _drafts,
+                                );
+                                copy[index] = copy[index].copyWith(
+                                  linkToSubscription: value,
+                                );
+                                _drafts = copy;
+                              });
+                            },
+                          ),
                         if (draft.installment != null)
                           Container(
                             padding: const EdgeInsets.symmetric(

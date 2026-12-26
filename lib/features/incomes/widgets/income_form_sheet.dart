@@ -1,0 +1,262 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/constants/categories.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/app_haptics.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../data/providers/repository_providers.dart';
+import '../../../domain/models/income.dart';
+
+/// Opens the create/edit income modal bottom sheet.
+Future<void> showIncomeFormSheet(
+  BuildContext context, {
+  Income? initialIncome,
+  DateTime? initialDate,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) =>
+        IncomeFormSheet(initialIncome: initialIncome, initialDate: initialDate),
+  );
+}
+
+class IncomeFormSheet extends ConsumerStatefulWidget {
+  const IncomeFormSheet({super.key, this.initialIncome, this.initialDate});
+
+  final Income? initialIncome;
+  final DateTime? initialDate;
+
+  @override
+  ConsumerState<IncomeFormSheet> createState() => _IncomeFormSheetState();
+}
+
+class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
+  static const Uuid _uuid = Uuid();
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _descController;
+  late final TextEditingController _amountController;
+  late String _category;
+  late DateTime _date;
+  bool _saving = false;
+
+  bool get _isEditing => widget.initialIncome != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialIncome;
+    _descController = TextEditingController(text: initial?.description ?? '');
+    _amountController = TextEditingController(
+      text: initial?.amount.toStringAsFixed(2).replaceAll('.', ',') ?? '',
+    );
+    _category = initial?.category ?? IncomeCategories.all.first.key;
+    _date = initial?.date ?? widget.initialDate ?? DateTime.now();
+  }
+
+  @override
+  void dispose() {
+    _descController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      locale: const Locale('tr', 'TR'),
+    );
+    if (picked != null) {
+      setState(() => _date = picked);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false) || _saving) {
+      return;
+    }
+    AppHaptics.medium();
+    setState(() => _saving = true);
+
+    final now = ref.read(nowProvider);
+    final typed = _descController.text.trim();
+    await ref
+        .read(incomeRepositoryProvider)
+        .saveIncome(
+          Income(
+            id: widget.initialIncome?.id ?? _uuid.v4(),
+            date: DateTime(_date.year, _date.month, _date.day),
+            description: typed.isEmpty ? _category : typed,
+            amount: AppFormatters.parseAmount(_amountController.text)!,
+            currency: widget.initialIncome?.currency ?? 'TRY',
+            category: _category,
+            createdAt: widget.initialIncome?.createdAt ?? now,
+            updatedAt: now,
+          ),
+        );
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _delete() async {
+    final target = widget.initialIncome;
+    if (target == null || _saving) {
+      return;
+    }
+    AppHaptics.heavy();
+    setState(() => _saving = true);
+
+    final repo = ref.read(incomeRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await repo.softDeleteIncome(target.id);
+    navigator.pop();
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('"${target.description}" silindi.'),
+        action: SnackBarAction(
+          label: 'Geri Al',
+          onPressed: () {
+            AppHaptics.light();
+            repo.saveIncome(target);
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isEditing ? 'Geliri Düzenle' : 'Yeni Gelir',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Kapat',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Tutar (₺)',
+                  hintText: '0,00',
+                  prefixText: '₺ ',
+                ),
+                validator: (value) {
+                  final parsed = AppFormatters.parseAmount(value ?? '');
+                  if (parsed == null || parsed <= 0) {
+                    return '0\'dan büyük geçerli bir tutar girin.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _descController,
+                decoration: const InputDecoration(
+                  labelText: 'Açıklama (Opsiyonel)',
+                  hintText: 'Örn: Aralık maaşı',
+                  prefixIcon: Icon(Icons.edit_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: _pickDate,
+                borderRadius: BorderRadius.circular(14),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Tarih',
+                    prefixIcon: Icon(Icons.calendar_today_outlined),
+                  ),
+                  child: Text(AppFormatters.fullDate(_date)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Gelir Türü', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final meta in IncomeCategories.all)
+                    ChoiceChip(
+                      selected: _category == meta.key,
+                      avatar: Icon(meta.icon, size: 16, color: meta.color),
+                      label: Text(meta.label),
+                      onSelected: (_) {
+                        AppHaptics.selection();
+                        setState(() => _category = meta.key);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: Text(
+                  _isEditing ? 'Değişiklikleri Kaydet' : 'Geliri Kaydet',
+                ),
+              ),
+              if (_isEditing) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _delete,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: semantic.expense,
+                    side: BorderSide(
+                      color: semantic.expense.withValues(alpha: 0.45),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                  label: const Text('Geliri Sil'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

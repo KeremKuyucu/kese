@@ -543,3 +543,55 @@ abstract final class BudgetPalette {
     return const Color(0xFF9BB0F8);
   }
 }
+
+/// Income sources matching `public.incomes.category`.
+abstract final class IncomeCategories {
+  static const List<CategoryMeta> all = [
+    CategoryMeta(
+      key: 'Maaş',
+      label: 'Maaş',
+      icon: Icons.payments_outlined,
+      color: Color(0xFF26A69A),
+    ),
+    CategoryMeta(
+      key: 'Burs',
+      label: 'Burs',
+      icon: Icons.school_rounded,
+      color: Color(0xFF5C6BC0),
+    ),
+    CategoryMeta(
+      key: 'Ek İş',
+      label: 'Ek İş',
+      icon: Icons.work_outline_rounded,
+      color: Color(0xFF42A5F5),
+    ),
+    CategoryMeta(
+      key: 'Aile Desteği',
+      label: 'Aile Desteği',
+      icon: Icons.volunteer_activism_outlined,
+      color: Color(0xFFEC407A),
+    ),
+    CategoryMeta(
+      key: 'Yatırım',
+      label: 'Yatırım',
+      icon: Icons.trending_up_rounded,
+      color: Color(0xFFFFA726),
+    ),
+    CategoryMeta(
+      key: 'İade',
+      label: 'İade',
+      icon: Icons.undo_rounded,
+      color: Color(0xFFAB47BC),
+    ),
+    CategoryMeta(
+      key: 'Diğer',
+      label: 'Diğer',
+      icon: Icons.category_rounded,
+      color: Color(0xFF78909C),
+    ),
+  ];
+
+  static CategoryMeta fromKey(String key) {
+    return all.firstWhere((meta) => meta.key == key, orElse: () => all.last);
+  }
+}
