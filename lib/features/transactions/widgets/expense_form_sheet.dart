@@ -14,6 +14,7 @@ import '../../../core/utils/merchant_normalizer.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/expense.dart';
 import '../../../domain/models/merchant_logo.dart';
+import '../../accounts/widgets/account_field.dart';
 import '../../merchants/merchant_logo_providers.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
 import '../../subscriptions/subscription_link_providers.dart';
@@ -66,6 +67,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   late DateTime _selectedDate;
   late bool _userPickedCategory;
   String? _subscriptionId;
+  String? _accountId;
   bool _saving = false;
 
   Timer? _autocompleteDebounce;
@@ -103,6 +105,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     _selectedDate = initial?.date ?? widget.initialDate ?? DateTime.now();
     _userPickedCategory = _isEditing;
     _subscriptionId = initial?.subscriptionId;
+    _accountId = initial == null
+        ? lastUsedAccountId(ref)
+        : initial.accountId;
 
     _descController.addListener(_onDescriptionChanged);
     _descFocusNode.addListener(_onDescriptionFocusChanged);
@@ -269,6 +274,8 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         clearInstallment: installment == null,
         subscriptionId: _subscriptionId,
         clearSubscriptionId: _subscriptionId == null,
+        accountId: _accountId,
+        clearAccountId: _accountId == null,
         updatedAt: now,
         isSynced: false,
       );
@@ -285,7 +292,8 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         subcategory: _shownGroup,
         installment: installment,
         subscriptionId: _subscriptionId,
-        createdAt: now,
+        accountId: _accountId,
+        createdAt: ref.read(clockProvider)(),
         updatedAt: now,
         isSynced: false,
       );
@@ -531,6 +539,13 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                   return null;
                 },
               ),
+              // A statement brings the balance along with its records.
+              if (widget.initialExpense?.bankDescription == null)
+                AccountField(
+                  label: 'Ödenen Hesap (Opsiyonel)',
+                  accountId: _accountId,
+                  onChanged: (id) => setState(() => _accountId = id),
+                ),
               if (subscriptions.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(

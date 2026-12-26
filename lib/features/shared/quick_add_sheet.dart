@@ -69,7 +69,7 @@ Future<void> showQuickAddSheet(
               _QuickAddTile(
                 icon: Icons.document_scanner_outlined,
                 title: 'Ekstre Yükle',
-                subtitle: 'PDF, Excel veya görsel ekstreden toplu harcama al',
+                subtitle: 'PDF veya Excel ekstreden toplu harcama al',
                 onTap: () {
                   AppHaptics.light();
                   Navigator.of(sheetContext).pop();

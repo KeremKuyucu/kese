@@ -1,5 +1,6 @@
 import '../../../core/utils/bank_name_cleaner.dart';
 import '../../../core/utils/merchant_normalizer.dart';
+import '../../../domain/models/account.dart';
 import '../statement_draft.dart';
 import 'merchant_memory.dart';
 import 'statement_parser.dart';
@@ -44,7 +45,7 @@ class StatementOwner {
     ).hasMatch(type);
     final isCash = !isTransfer && RegExp(r'\bpara cekme\b').hasMatch(type);
     final isOwn =
-        type.startsWith('birikim hesab') ||
+        entry.ownPot == AccountKind.savings ||
         (isTransfer &&
             (names.any((name) => name.hasMatch(text)) ||
                 RegExp(r'\bhesabim').hasMatch(text) ||
@@ -65,7 +66,7 @@ class StatementOwner {
       name = '${entry.type} ücreti';
       category = 'Finans';
       group = 'Ücret & Vergi';
-    } else if (RegExp('yatirim hesab|portfoy').hasMatch(text)) {
+    } else if (entry.ownPot == AccountKind.investment) {
       name = 'Yatırım hesabı';
       category = isIncome ? 'Yatırım' : 'Finans';
       group = isIncome ? null : 'Yatırım';

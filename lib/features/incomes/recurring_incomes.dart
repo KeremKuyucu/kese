@@ -60,6 +60,7 @@ List<Income> planRecurringIncomes(List<Income> incomes, DateTime today) {
             currency: current.currency,
             category: current.category,
             repeatDay: day,
+            accountId: current.accountId,
             createdAt: today,
             updatedAt: today,
           ),

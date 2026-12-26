@@ -161,6 +161,9 @@ abstract final class AppFormatters {
       }
     } else if (hasComma) {
       cleaned = cleaned.replaceAll(',', '.');
+    } else if (RegExp(r'^-?[1-9]\d{0,2}(\.\d{3})+$').hasMatch(cleaned)) {
+      // `12.500` is twelve thousand five hundred in Turkish.
+      cleaned = cleaned.replaceAll('.', '');
     }
 
     final value = double.tryParse(cleaned);

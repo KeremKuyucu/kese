@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../accounts/account_balances.dart';
+
 /// Editable record read from a statement, before it is saved.
 @immutable
 class StatementDraft {
@@ -83,6 +85,7 @@ class StatementReadResult {
     this.skippedCount = 0,
     this.brokenBalances = 0,
     this.foreignCurrencyRows = 0,
+    this.balance,
   });
 
   final String period;
@@ -92,4 +95,7 @@ class StatementReadResult {
   final int skippedCount;
   final int brokenBalances;
   final int foreignCurrencyRows;
+
+  /// `null` when the bank is not known.
+  final StatementBalance? balance;
 }

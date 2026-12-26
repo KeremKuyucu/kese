@@ -15,6 +15,7 @@ class ExpenseEntries extends Table {
   TextColumn get bankDescription => text().nullable()();
   TextColumn get installment => text().nullable()();
   TextColumn get subscriptionId => text().nullable()();
+  TextColumn get accountId => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -57,6 +58,28 @@ class IncomeEntries extends Table {
   TextColumn get category => text()();
   TextColumn get bankDescription => text().nullable()();
   IntColumn get repeatDay => integer().nullable()();
+  TextColumn get accountId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Local SQLite cache table for `public.accounts` plus offline sync columns.
+class AccountEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get kind => text()();
+  TextColumn get bank => text().nullable()();
+  TextColumn get ibanLast4 => text().nullable()();
+  RealColumn get balance => real()();
+  DateTimeColumn get balanceDate => dateTime()();
+  DateTimeColumn get balanceSetAt => dateTime()();
+  BoolColumn get isFromStatement => boolean()();
+  RealColumn get countedDayMoves => real().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -117,6 +140,7 @@ class MerchantLogoCacheEntries extends Table {
   tables: [
     ExpenseEntries,
     IncomeEntries,
+    AccountEntries,
     SubscriptionEntries,
     CpiIndexEntries,
     BudgetEntries,
@@ -128,7 +152,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,6 +180,13 @@ class AppDatabase extends _$AppDatabase {
       if (from == 4 || from == 5) {
         await m.addColumn(incomeEntries, incomeEntries.bankDescription);
       }
+      if (from < 7) {
+        await m.createTable(accountEntries);
+        await m.addColumn(expenseEntries, expenseEntries.accountId);
+      }
+      if (from >= 4 && from < 7) {
+        await m.addColumn(incomeEntries, incomeEntries.accountId);
+      }
     },
   );
 
@@ -164,6 +195,7 @@ class AppDatabase extends _$AppDatabase {
     return transaction(() async {
       await delete(expenseEntries).go();
       await delete(incomeEntries).go();
+      await delete(accountEntries).go();
       await delete(subscriptionEntries).go();
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();

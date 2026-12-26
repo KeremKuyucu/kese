@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_finance_tracker/data/local/app_database.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_account_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_l
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
+import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
@@ -21,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _FakeRemoteDataSource implements RemoteDataSource {
   final Map<String, Expense> expenses = {};
   final Map<String, Income> incomes = {};
+  final Map<String, Account> accounts = {};
   final Map<String, Subscription> subscriptions = {};
   final Map<String, Budget> budgets = {};
   final List<CpiIndex> cpiIndices = [];
@@ -61,6 +64,17 @@ class _FakeRemoteDataSource implements RemoteDataSource {
     if (shouldFail) throw Exception('SocketException: offline');
     incomes.remove(id);
   }
+
+  @override
+  Future<List<Account>> fetchAccounts() async => accounts.values.toList();
+
+  @override
+  Future<void> upsertAccount(Account account) async {
+    accounts[account.id] = account.copyWith(isSynced: true);
+  }
+
+  @override
+  Future<void> deleteAccount(String id) async => accounts.remove(id);
 
   @override
   Future<List<Subscription>> fetchSubscriptions() async {
@@ -105,6 +119,7 @@ void main() {
   late AppDatabase db;
   late DriftExpenseRepository expenseRepo;
   late DriftIncomeRepository incomeRepo;
+  late DriftAccountRepository accountRepo;
   late DriftSubscriptionRepository subRepo;
   late DriftCpiRepository cpiRepo;
   late DriftBudgetRepository budgetRepo;
@@ -115,6 +130,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     expenseRepo = DriftExpenseRepository(db: db, clock: () => now);
     incomeRepo = DriftIncomeRepository(db: db, clock: () => now);
+    accountRepo = DriftAccountRepository(db: db, clock: () => now);
     subRepo = DriftSubscriptionRepository(db: db, clock: () => now);
     cpiRepo = DriftCpiRepository(db: db);
     budgetRepo = DriftBudgetRepository(db: db, clock: () => now);
@@ -122,6 +138,7 @@ void main() {
     syncService = SyncService(
       expenseRepository: expenseRepo,
       incomeRepository: incomeRepo,
+      accountRepository: accountRepo,
       subscriptionRepository: subRepo,
       budgetRepository: budgetRepo,
       cpiRepository: cpiRepo,
@@ -376,6 +393,76 @@ void main() {
     expect((await incomeRepo.getIncomes()).single.id, 'inc-offline');
   });
 
+  test('accounts and the records paid from them are synced', () async {
+    final account = Account(
+      id: 'acc',
+      name: 'Enpara Yatırım',
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+      ibanLast4: '1234',
+      balance: 1500.5,
+      balanceDate: DateTime(2026, 12, 20),
+      balanceSetAt: now,
+      isFromStatement: true,
+      countedDayMoves: 100,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await accountRepo.saveAccounts([account]);
+    await expenseRepo.addExpense(
+      Expense(
+        id: 'paid',
+        date: DateTime(2026, 12, 20),
+        description: 'Kafe',
+        amount: 60,
+        category: 'Yeme-İçme',
+        accountId: 'acc',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(await syncService.countPending(), 2);
+    expect((await syncService.synchronize()).succeeded, isTrue);
+    expect(remote.expenses['paid']?.accountId, 'acc');
+
+    final saved = (await accountRepo.getAccounts()).single;
+    expect(
+      (saved.kind, saved.bank, saved.ibanLast4, saved.balance),
+      (AccountKind.investment, 'Enpara', '1234', 1500.5),
+    );
+    expect((saved.balanceDate, saved.balanceSetAt), (account.balanceDate, now));
+    expect((saved.isFromStatement, saved.countedDayMoves), (true, 100));
+
+    await accountRepo.softDeleteAccount('acc');
+    await syncService.synchronize();
+    expect(remote.accounts, isEmpty);
+    expect(await syncService.countPending(), 0);
+  });
+
+  /// Back to the shape before version 7.
+  Future<void> dropAccounts(AppDatabase db) async {
+    await db.customStatement('DROP TABLE account_entries');
+    for (final table in ['expense_entries', 'income_entries']) {
+      await db.customStatement('ALTER TABLE $table DROP COLUMN account_id');
+    }
+  }
+
+  test('Upgrading a version 6 database adds accounts', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await dropAccounts(old);
+    await old.customStatement('PRAGMA user_version = 6');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    expect(await DriftAccountRepository(db: upgraded).getAccounts(), isEmpty);
+    expect(await DriftExpenseRepository(db: upgraded).getExpenses(), isEmpty);
+    expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
+  });
+
   test('Upgrading a version 3 database keeps existing expenses', () async {
     final dir = await Directory.systemTemp.createTemp('kese_migration');
     addTearDown(() => dir.delete(recursive: true));
@@ -398,7 +485,8 @@ void main() {
     await old.customStatement(
       'ALTER TABLE expense_entries DROP COLUMN subscription_id',
     );
-    for (final column in ['bank_description', 'subcategory']) {
+    await old.customStatement('DROP TABLE account_entries');
+    for (final column in ['bank_description', 'subcategory', 'account_id']) {
       await old.customStatement(
         'ALTER TABLE expense_entries DROP COLUMN $column',
       );
@@ -436,6 +524,7 @@ void main() {
     await old.customStatement(
       'ALTER TABLE income_entries DROP COLUMN repeat_day',
     );
+    await dropAccounts(old);
     for (final column in [
       'income_entries DROP COLUMN bank_description',
       'expense_entries DROP COLUMN bank_description',
@@ -469,6 +558,7 @@ void main() {
     );
     final old = AppDatabase(NativeDatabase(file));
     await DriftExpenseRepository(db: old).addExpense(expense);
+    await dropAccounts(old);
     for (final column in [
       'income_entries DROP COLUMN bank_description',
       'expense_entries DROP COLUMN bank_description',

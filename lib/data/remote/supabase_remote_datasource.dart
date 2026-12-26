@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/cpi_index.dart';
 import '../../domain/models/expense.dart';
@@ -16,6 +17,10 @@ abstract class RemoteDataSource {
   Future<List<Income>> fetchIncomes();
   Future<void> upsertIncome(Income income);
   Future<void> deleteIncome(String id);
+
+  Future<List<Account>> fetchAccounts();
+  Future<void> upsertAccount(Account account);
+  Future<void> deleteAccount(String id);
 
   Future<List<Subscription>> fetchSubscriptions();
   Future<void> upsertSubscription(Subscription subscription);
@@ -67,7 +72,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   Future<List<Expense>> fetchExpenses() async {
     final rows = await _fetchAll(
       'expenses',
-      'id, date, description, amount, currency, category, subcategory, bank_description, installment, subscription_id, created_at',
+      'id, date, description, amount, currency, category, subcategory, bank_description, installment, subscription_id, account_id, created_at',
     );
     return [
       for (final row in rows)
@@ -90,6 +95,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'bank_description': expense.bankDescription,
       'installment': expense.installment,
       'subscription_id': expense.subscriptionId,
+      'account_id': expense.accountId,
       'created_at': expense.createdAt.toUtc().toIso8601String(),
     });
   }
@@ -103,7 +109,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   Future<List<Income>> fetchIncomes() async {
     final rows = await _fetchAll(
       'incomes',
-      'id, date, description, amount, currency, category, bank_description, repeat_day, created_at',
+      'id, date, description, amount, currency, category, bank_description, repeat_day, account_id, created_at',
     );
     return [
       for (final row in rows) Income.fromJson(row).copyWith(isSynced: true),
@@ -121,6 +127,7 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
       'category': income.category,
       'bank_description': income.bankDescription,
       'repeat_day': income.repeatDay,
+      'account_id': income.accountId,
       'created_at': income.createdAt.toUtc().toIso8601String(),
     });
   }
@@ -128,6 +135,39 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   @override
   Future<void> deleteIncome(String id) async {
     await _client.from('incomes').delete().eq('id', id);
+  }
+
+  @override
+  Future<List<Account>> fetchAccounts() async {
+    final rows = await _fetchAll(
+      'accounts',
+      'id, name, kind, bank, iban_last4, balance, balance_date, balance_set_at, is_from_statement, counted_day_moves, created_at',
+    );
+    return [
+      for (final row in rows) Account.fromJson(row).copyWith(isSynced: true),
+    ];
+  }
+
+  @override
+  Future<void> upsertAccount(Account account) async {
+    await _client.from('accounts').upsert({
+      'id': account.id,
+      'name': account.name,
+      'kind': account.kind.dbValue,
+      'bank': account.bank,
+      'iban_last4': account.ibanLast4,
+      'balance': account.balance,
+      'balance_date': _formatDateOnly(account.balanceDate),
+      'balance_set_at': account.balanceSetAt.toUtc().toIso8601String(),
+      'is_from_statement': account.isFromStatement,
+      'counted_day_moves': account.countedDayMoves,
+      'created_at': account.createdAt.toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<void> deleteAccount(String id) async {
+    await _client.from('accounts').delete().eq('id', id);
   }
 
   @override

@@ -15,6 +15,7 @@ class Expense {
     this.bankDescription,
     this.installment,
     this.subscriptionId,
+    this.accountId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -41,6 +42,9 @@ class Expense {
   /// Id of the subscription this card charge pays for, when matched.
   final String? subscriptionId;
 
+  /// Account this was paid from, for records entered by hand.
+  final String? accountId;
+
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -62,6 +66,8 @@ class Expense {
     bool clearInstallment = false,
     String? subscriptionId,
     bool clearSubscriptionId = false,
+    String? accountId,
+    bool clearAccountId = false,
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? deletedAt,
@@ -81,6 +87,7 @@ class Expense {
       subscriptionId: clearSubscriptionId
           ? null
           : (subscriptionId ?? this.subscriptionId),
+      accountId: clearAccountId ? null : (accountId ?? this.accountId),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -105,6 +112,7 @@ class Expense {
       bankDescription: json['bank_description'] as String?,
       installment: json['installment'] as String?,
       subscriptionId: json['subscription_id'] as String?,
+      accountId: json['account_id'] as String?,
       createdAt: createdAt,
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'] as String)
@@ -131,6 +139,7 @@ class Expense {
       'bank_description': bankDescription,
       'installment': installment,
       'subscription_id': subscriptionId,
+      'account_id': accountId,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt.toUtc().toIso8601String(),
       'deleted_at': deletedAt?.toUtc().toIso8601String(),
@@ -152,6 +161,7 @@ class Expense {
             other.bankDescription == bankDescription &&
             other.installment == installment &&
             other.subscriptionId == subscriptionId &&
+            other.accountId == accountId &&
             other.createdAt == createdAt &&
             other.updatedAt == updatedAt &&
             other.deletedAt == deletedAt &&
@@ -170,6 +180,7 @@ class Expense {
     bankDescription,
     installment,
     subscriptionId,
+    accountId,
     createdAt,
     updatedAt,
     deletedAt,

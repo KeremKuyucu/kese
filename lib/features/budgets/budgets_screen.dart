@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
+import '../accounts/widgets/accounts_card.dart';
 import 'budgets_providers.dart';
 import 'widgets/budget_card.dart';
 import 'widgets/budget_form_sheet.dart';
@@ -53,6 +54,8 @@ class BudgetsScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
+                const AccountsCard(),
+                const SizedBox(height: 12),
                 for (var i = 0; i < budgets.length; i++) ...[
                   BudgetCard(
                     item: budgets[i],

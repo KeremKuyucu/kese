@@ -11,6 +11,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/income.dart';
 import '../../../domain/repositories/income_repository.dart';
+import '../../accounts/widgets/account_field.dart';
 import '../../transactions/transactions_providers.dart';
 
 /// Opens the create/edit income modal bottom sheet.
@@ -73,6 +74,7 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
   late String _category;
   late DateTime _date;
   late bool _repeats;
+  String? _accountId;
   bool _userChoseRepeat = false;
   bool _saving = false;
   bool _saveFailed = false;
@@ -89,6 +91,7 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
     );
     _category = initial?.category ?? IncomeCategories.all.first.key;
     _date = initial?.date ?? widget.initialDate ?? DateTime.now();
+    _accountId = initial == null ? lastUsedAccountId(ref) : initial.accountId;
     _repeats = initial == null
         ? IncomeCategories.isUsuallyMonthly(_category)
         : initial.repeatDay != null;
@@ -151,7 +154,9 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
               category: _category,
               bankDescription: widget.initialIncome?.bankDescription,
               repeatDay: _repeats ? _repeatDay : null,
-              createdAt: widget.initialIncome?.createdAt ?? now,
+              accountId: _accountId,
+              createdAt:
+                  widget.initialIncome?.createdAt ?? ref.read(clockProvider)(),
               updatedAt: now,
             ),
           );
@@ -279,6 +284,12 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
                   child: Text(AppFormatters.fullDate(_date)),
                 ),
               ),
+              if (widget.initialIncome?.bankDescription == null)
+                AccountField(
+                  label: 'Yatan Hesap (Opsiyonel)',
+                  accountId: _accountId,
+                  onChanged: (id) => setState(() => _accountId = id),
+                ),
               const SizedBox(height: 16),
               Text('Gelir Türü', style: theme.textTheme.labelLarge),
               const SizedBox(height: 8),

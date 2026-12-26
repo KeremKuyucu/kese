@@ -4,6 +4,7 @@ import 'package:flutter_finance_tracker/core/utils/formatters.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/features/budgets/budgets_screen.dart';
 import 'package:flutter_finance_tracker/features/subscriptions/subscriptions_screen.dart';
 import 'package:flutter_finance_tracker/features/subscriptions/widgets/subscription_card.dart';
 import 'package:flutter_finance_tracker/features/transactions/widgets/expense_form_sheet.dart';
@@ -267,6 +268,16 @@ void main() {
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('/ ₺12.000,00'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(BudgetsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Tatiller'), findsOneWidget);
     expect(find.text('/ ₺12.000,00'), findsOneWidget);
     expect(tester.takeException(), isNull);

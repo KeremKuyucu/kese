@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/theme_provider.dart';
 import '../../features/auth/auth_providers.dart';
+import '../local/repositories/drift_account_repository.dart';
 import '../local/repositories/drift_budget_repository.dart';
 import '../local/repositories/drift_cpi_repository.dart';
 import '../local/repositories/drift_expense_repository.dart';
@@ -50,6 +51,7 @@ class SyncService {
   SyncService({
     required DriftExpenseRepository expenseRepository,
     required DriftIncomeRepository incomeRepository,
+    required DriftAccountRepository accountRepository,
     required DriftSubscriptionRepository subscriptionRepository,
     required DriftBudgetRepository budgetRepository,
     required DriftCpiRepository cpiRepository,
@@ -58,6 +60,7 @@ class SyncService {
     DateTime Function()? clock,
   }) : _expenseRepo = expenseRepository,
        _incomeRepo = incomeRepository,
+       _accountRepo = accountRepository,
        _subscriptionRepo = subscriptionRepository,
        _budgetRepo = budgetRepository,
        _cpiRepo = cpiRepository,
@@ -66,6 +69,7 @@ class SyncService {
 
   final DriftExpenseRepository _expenseRepo;
   final DriftIncomeRepository _incomeRepo;
+  final DriftAccountRepository _accountRepo;
   final DriftSubscriptionRepository _subscriptionRepo;
   final DriftBudgetRepository _budgetRepo;
   final DriftCpiRepository _cpiRepo;
@@ -91,6 +95,7 @@ class SyncService {
         _needsResync = false;
         await _pushExpenses();
         await _pushIncomes();
+        await _pushAccounts();
         await _pushSubscriptions();
         await _pushBudgets();
         await _pullAll();
@@ -135,6 +140,19 @@ class SyncService {
     }
   }
 
+  Future<void> _pushAccounts() async {
+    final pending = await _accountRepo.getUnsyncedAccounts();
+    for (final account in pending) {
+      if (account.isDeleted) {
+        await _remote.deleteAccount(account.id);
+        await _accountRepo.purgeDeleted(account.id);
+      } else {
+        await _remote.upsertAccount(account);
+        await _accountRepo.markSynced(account.id);
+      }
+    }
+  }
+
   Future<void> _pushSubscriptions() async {
     final pending = await _subscriptionRepo.getUnsyncedSubscriptions();
     for (final sub in pending) {
@@ -164,6 +182,9 @@ class SyncService {
     final remoteIncomes = await _remote.fetchIncomes();
     await _incomeRepo.reconcileFromRemote(remoteIncomes);
 
+    final remoteAccounts = await _remote.fetchAccounts();
+    await _accountRepo.reconcileFromRemote(remoteAccounts);
+
     final remoteSubs = await _remote.fetchSubscriptions();
     await _subscriptionRepo.reconcileFromRemote(remoteSubs);
 
@@ -178,9 +199,14 @@ class SyncService {
   Future<int> countPending() async {
     final exp = await _expenseRepo.getUnsyncedExpenses();
     final inc = await _incomeRepo.getUnsyncedIncomes();
+    final acc = await _accountRepo.getUnsyncedAccounts();
     final sub = await _subscriptionRepo.getUnsyncedSubscriptions();
     final bud = await _budgetRepo.getUnsyncedBudgets();
-    return exp.length + inc.length + sub.length + bud.length;
+    return exp.length +
+        inc.length +
+        acc.length +
+        sub.length +
+        bud.length;
   }
 
   String _friendlyError(Object error) {

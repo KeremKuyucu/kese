@@ -114,6 +114,17 @@ class $ExpenseEntriesTable extends ExpenseEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -174,6 +185,7 @@ class $ExpenseEntriesTable extends ExpenseEntries
     bankDescription,
     installment,
     subscriptionId,
+    accountId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -273,6 +285,12 @@ class $ExpenseEntriesTable extends ExpenseEntries
         ),
       );
     }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -350,6 +368,10 @@ class $ExpenseEntriesTable extends ExpenseEntries
         DriftSqlType.string,
         data['${effectivePrefix}subscription_id'],
       ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -386,6 +408,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
   final String? bankDescription;
   final String? installment;
   final String? subscriptionId;
+  final String? accountId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -401,6 +424,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     this.bankDescription,
     this.installment,
     this.subscriptionId,
+    this.accountId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -426,6 +450,9 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     }
     if (!nullToAbsent || subscriptionId != null) {
       map['subscription_id'] = Variable<String>(subscriptionId);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -456,6 +483,9 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       subscriptionId: subscriptionId == null && nullToAbsent
           ? const Value.absent()
           : Value(subscriptionId),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -481,6 +511,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       bankDescription: serializer.fromJson<String?>(json['bankDescription']),
       installment: serializer.fromJson<String?>(json['installment']),
       subscriptionId: serializer.fromJson<String?>(json['subscriptionId']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -501,6 +532,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       'bankDescription': serializer.toJson<String?>(bankDescription),
       'installment': serializer.toJson<String?>(installment),
       'subscriptionId': serializer.toJson<String?>(subscriptionId),
+      'accountId': serializer.toJson<String?>(accountId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -519,6 +551,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     Value<String?> bankDescription = const Value.absent(),
     Value<String?> installment = const Value.absent(),
     Value<String?> subscriptionId = const Value.absent(),
+    Value<String?> accountId = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -538,6 +571,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     subscriptionId: subscriptionId.present
         ? subscriptionId.value
         : this.subscriptionId,
+    accountId: accountId.present ? accountId.value : this.accountId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -565,6 +599,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
       subscriptionId: data.subscriptionId.present
           ? data.subscriptionId.value
           : this.subscriptionId,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -585,6 +620,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
           ..write('bankDescription: $bankDescription, ')
           ..write('installment: $installment, ')
           ..write('subscriptionId: $subscriptionId, ')
+          ..write('accountId: $accountId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -605,6 +641,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
     bankDescription,
     installment,
     subscriptionId,
+    accountId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -624,6 +661,7 @@ class ExpenseEntry extends DataClass implements Insertable<ExpenseEntry> {
           other.bankDescription == this.bankDescription &&
           other.installment == this.installment &&
           other.subscriptionId == this.subscriptionId &&
+          other.accountId == this.accountId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
@@ -641,6 +679,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
   final Value<String?> bankDescription;
   final Value<String?> installment;
   final Value<String?> subscriptionId;
+  final Value<String?> accountId;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -657,6 +696,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     this.bankDescription = const Value.absent(),
     this.installment = const Value.absent(),
     this.subscriptionId = const Value.absent(),
+    this.accountId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -674,6 +714,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     this.bankDescription = const Value.absent(),
     this.installment = const Value.absent(),
     this.subscriptionId = const Value.absent(),
+    this.accountId = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -697,6 +738,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     Expression<String>? bankDescription,
     Expression<String>? installment,
     Expression<String>? subscriptionId,
+    Expression<String>? accountId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -714,6 +756,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
       if (bankDescription != null) 'bank_description': bankDescription,
       if (installment != null) 'installment': installment,
       if (subscriptionId != null) 'subscription_id': subscriptionId,
+      if (accountId != null) 'account_id': accountId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -733,6 +776,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     Value<String?>? bankDescription,
     Value<String?>? installment,
     Value<String?>? subscriptionId,
+    Value<String?>? accountId,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -750,6 +794,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
       bankDescription: bankDescription ?? this.bankDescription,
       installment: installment ?? this.installment,
       subscriptionId: subscriptionId ?? this.subscriptionId,
+      accountId: accountId ?? this.accountId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -791,6 +836,9 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
     if (subscriptionId.present) {
       map['subscription_id'] = Variable<String>(subscriptionId.value);
     }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -822,6 +870,7 @@ class ExpenseEntriesCompanion extends UpdateCompanion<ExpenseEntry> {
           ..write('bankDescription: $bankDescription, ')
           ..write('installment: $installment, ')
           ..write('subscriptionId: $subscriptionId, ')
+          ..write('accountId: $accountId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -921,6 +970,17 @@ class $IncomeEntriesTable extends IncomeEntries
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -979,6 +1039,7 @@ class $IncomeEntriesTable extends IncomeEntries
     category,
     bankDescription,
     repeatDay,
+    accountId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1057,6 +1118,12 @@ class $IncomeEntriesTable extends IncomeEntries
         repeatDay.isAcceptableOrUnknown(data['repeat_day']!, _repeatDayMeta),
       );
     }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1126,6 +1193,10 @@ class $IncomeEntriesTable extends IncomeEntries
         DriftSqlType.int,
         data['${effectivePrefix}repeat_day'],
       ),
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1160,6 +1231,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
   final String category;
   final String? bankDescription;
   final int? repeatDay;
+  final String? accountId;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -1173,6 +1245,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     required this.category,
     this.bankDescription,
     this.repeatDay,
+    this.accountId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -1192,6 +1265,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     }
     if (!nullToAbsent || repeatDay != null) {
       map['repeat_day'] = Variable<int>(repeatDay);
+    }
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<String>(accountId);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -1216,6 +1292,9 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       repeatDay: repeatDay == null && nullToAbsent
           ? const Value.absent()
           : Value(repeatDay),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -1239,6 +1318,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       category: serializer.fromJson<String>(json['category']),
       bankDescription: serializer.fromJson<String?>(json['bankDescription']),
       repeatDay: serializer.fromJson<int?>(json['repeatDay']),
+      accountId: serializer.fromJson<String?>(json['accountId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -1257,6 +1337,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
       'category': serializer.toJson<String>(category),
       'bankDescription': serializer.toJson<String?>(bankDescription),
       'repeatDay': serializer.toJson<int?>(repeatDay),
+      'accountId': serializer.toJson<String?>(accountId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -1273,6 +1354,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     String? category,
     Value<String?> bankDescription = const Value.absent(),
     Value<int?> repeatDay = const Value.absent(),
+    Value<String?> accountId = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -1288,6 +1370,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
         ? bankDescription.value
         : this.bankDescription,
     repeatDay: repeatDay.present ? repeatDay.value : this.repeatDay,
+    accountId: accountId.present ? accountId.value : this.accountId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -1307,6 +1390,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           ? data.bankDescription.value
           : this.bankDescription,
       repeatDay: data.repeatDay.present ? data.repeatDay.value : this.repeatDay,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -1325,6 +1409,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           ..write('category: $category, ')
           ..write('bankDescription: $bankDescription, ')
           ..write('repeatDay: $repeatDay, ')
+          ..write('accountId: $accountId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -1343,6 +1428,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
     category,
     bankDescription,
     repeatDay,
+    accountId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1360,6 +1446,7 @@ class IncomeEntry extends DataClass implements Insertable<IncomeEntry> {
           other.category == this.category &&
           other.bankDescription == this.bankDescription &&
           other.repeatDay == this.repeatDay &&
+          other.accountId == this.accountId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
@@ -1375,6 +1462,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
   final Value<String> category;
   final Value<String?> bankDescription;
   final Value<int?> repeatDay;
+  final Value<String?> accountId;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -1389,6 +1477,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     this.category = const Value.absent(),
     this.bankDescription = const Value.absent(),
     this.repeatDay = const Value.absent(),
+    this.accountId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1404,6 +1493,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     required String category,
     this.bankDescription = const Value.absent(),
     this.repeatDay = const Value.absent(),
+    this.accountId = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -1425,6 +1515,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Expression<String>? category,
     Expression<String>? bankDescription,
     Expression<int>? repeatDay,
+    Expression<String>? accountId,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -1440,6 +1531,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       if (category != null) 'category': category,
       if (bankDescription != null) 'bank_description': bankDescription,
       if (repeatDay != null) 'repeat_day': repeatDay,
+      if (accountId != null) 'account_id': accountId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1457,6 +1549,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     Value<String>? category,
     Value<String?>? bankDescription,
     Value<int?>? repeatDay,
+    Value<String?>? accountId,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -1472,6 +1565,7 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
       category: category ?? this.category,
       bankDescription: bankDescription ?? this.bankDescription,
       repeatDay: repeatDay ?? this.repeatDay,
+      accountId: accountId ?? this.accountId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -1507,6 +1601,9 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
     if (repeatDay.present) {
       map['repeat_day'] = Variable<int>(repeatDay.value);
     }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1536,6 +1633,829 @@ class IncomeEntriesCompanion extends UpdateCompanion<IncomeEntry> {
           ..write('category: $category, ')
           ..write('bankDescription: $bankDescription, ')
           ..write('repeatDay: $repeatDay, ')
+          ..write('accountId: $accountId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AccountEntriesTable extends AccountEntries
+    with TableInfo<$AccountEntriesTable, AccountEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bankMeta = const VerificationMeta('bank');
+  @override
+  late final GeneratedColumn<String> bank = GeneratedColumn<String>(
+    'bank',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ibanLast4Meta = const VerificationMeta(
+    'ibanLast4',
+  );
+  @override
+  late final GeneratedColumn<String> ibanLast4 = GeneratedColumn<String>(
+    'iban_last4',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _balanceMeta = const VerificationMeta(
+    'balance',
+  );
+  @override
+  late final GeneratedColumn<double> balance = GeneratedColumn<double>(
+    'balance',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _balanceDateMeta = const VerificationMeta(
+    'balanceDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> balanceDate = GeneratedColumn<DateTime>(
+    'balance_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _balanceSetAtMeta = const VerificationMeta(
+    'balanceSetAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> balanceSetAt = GeneratedColumn<DateTime>(
+    'balance_set_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isFromStatementMeta = const VerificationMeta(
+    'isFromStatement',
+  );
+  @override
+  late final GeneratedColumn<bool> isFromStatement = GeneratedColumn<bool>(
+    'is_from_statement',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_from_statement" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _countedDayMovesMeta = const VerificationMeta(
+    'countedDayMoves',
+  );
+  @override
+  late final GeneratedColumn<double> countedDayMoves = GeneratedColumn<double>(
+    'counted_day_moves',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    kind,
+    bank,
+    ibanLast4,
+    balance,
+    balanceDate,
+    balanceSetAt,
+    isFromStatement,
+    countedDayMoves,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'account_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('bank')) {
+      context.handle(
+        _bankMeta,
+        bank.isAcceptableOrUnknown(data['bank']!, _bankMeta),
+      );
+    }
+    if (data.containsKey('iban_last4')) {
+      context.handle(
+        _ibanLast4Meta,
+        ibanLast4.isAcceptableOrUnknown(data['iban_last4']!, _ibanLast4Meta),
+      );
+    }
+    if (data.containsKey('balance')) {
+      context.handle(
+        _balanceMeta,
+        balance.isAcceptableOrUnknown(data['balance']!, _balanceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_balanceMeta);
+    }
+    if (data.containsKey('balance_date')) {
+      context.handle(
+        _balanceDateMeta,
+        balanceDate.isAcceptableOrUnknown(
+          data['balance_date']!,
+          _balanceDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_balanceDateMeta);
+    }
+    if (data.containsKey('balance_set_at')) {
+      context.handle(
+        _balanceSetAtMeta,
+        balanceSetAt.isAcceptableOrUnknown(
+          data['balance_set_at']!,
+          _balanceSetAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_balanceSetAtMeta);
+    }
+    if (data.containsKey('is_from_statement')) {
+      context.handle(
+        _isFromStatementMeta,
+        isFromStatement.isAcceptableOrUnknown(
+          data['is_from_statement']!,
+          _isFromStatementMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_isFromStatementMeta);
+    }
+    if (data.containsKey('counted_day_moves')) {
+      context.handle(
+        _countedDayMovesMeta,
+        countedDayMoves.isAcceptableOrUnknown(
+          data['counted_day_moves']!,
+          _countedDayMovesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      bank: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bank'],
+      ),
+      ibanLast4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}iban_last4'],
+      ),
+      balance: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}balance'],
+      )!,
+      balanceDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}balance_date'],
+      )!,
+      balanceSetAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}balance_set_at'],
+      )!,
+      isFromStatement: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_from_statement'],
+      )!,
+      countedDayMoves: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}counted_day_moves'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountEntriesTable createAlias(String alias) {
+    return $AccountEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class AccountEntry extends DataClass implements Insertable<AccountEntry> {
+  final String id;
+  final String name;
+  final String kind;
+  final String? bank;
+  final String? ibanLast4;
+  final double balance;
+  final DateTime balanceDate;
+  final DateTime balanceSetAt;
+  final bool isFromStatement;
+  final double? countedDayMoves;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final bool isSynced;
+  const AccountEntry({
+    required this.id,
+    required this.name,
+    required this.kind,
+    this.bank,
+    this.ibanLast4,
+    required this.balance,
+    required this.balanceDate,
+    required this.balanceSetAt,
+    required this.isFromStatement,
+    this.countedDayMoves,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || bank != null) {
+      map['bank'] = Variable<String>(bank);
+    }
+    if (!nullToAbsent || ibanLast4 != null) {
+      map['iban_last4'] = Variable<String>(ibanLast4);
+    }
+    map['balance'] = Variable<double>(balance);
+    map['balance_date'] = Variable<DateTime>(balanceDate);
+    map['balance_set_at'] = Variable<DateTime>(balanceSetAt);
+    map['is_from_statement'] = Variable<bool>(isFromStatement);
+    if (!nullToAbsent || countedDayMoves != null) {
+      map['counted_day_moves'] = Variable<double>(countedDayMoves);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  AccountEntriesCompanion toCompanion(bool nullToAbsent) {
+    return AccountEntriesCompanion(
+      id: Value(id),
+      name: Value(name),
+      kind: Value(kind),
+      bank: bank == null && nullToAbsent ? const Value.absent() : Value(bank),
+      ibanLast4: ibanLast4 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ibanLast4),
+      balance: Value(balance),
+      balanceDate: Value(balanceDate),
+      balanceSetAt: Value(balanceSetAt),
+      isFromStatement: Value(isFromStatement),
+      countedDayMoves: countedDayMoves == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countedDayMoves),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory AccountEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountEntry(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      kind: serializer.fromJson<String>(json['kind']),
+      bank: serializer.fromJson<String?>(json['bank']),
+      ibanLast4: serializer.fromJson<String?>(json['ibanLast4']),
+      balance: serializer.fromJson<double>(json['balance']),
+      balanceDate: serializer.fromJson<DateTime>(json['balanceDate']),
+      balanceSetAt: serializer.fromJson<DateTime>(json['balanceSetAt']),
+      isFromStatement: serializer.fromJson<bool>(json['isFromStatement']),
+      countedDayMoves: serializer.fromJson<double?>(json['countedDayMoves']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'kind': serializer.toJson<String>(kind),
+      'bank': serializer.toJson<String?>(bank),
+      'ibanLast4': serializer.toJson<String?>(ibanLast4),
+      'balance': serializer.toJson<double>(balance),
+      'balanceDate': serializer.toJson<DateTime>(balanceDate),
+      'balanceSetAt': serializer.toJson<DateTime>(balanceSetAt),
+      'isFromStatement': serializer.toJson<bool>(isFromStatement),
+      'countedDayMoves': serializer.toJson<double?>(countedDayMoves),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  AccountEntry copyWith({
+    String? id,
+    String? name,
+    String? kind,
+    Value<String?> bank = const Value.absent(),
+    Value<String?> ibanLast4 = const Value.absent(),
+    double? balance,
+    DateTime? balanceDate,
+    DateTime? balanceSetAt,
+    bool? isFromStatement,
+    Value<double?> countedDayMoves = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    bool? isSynced,
+  }) => AccountEntry(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    kind: kind ?? this.kind,
+    bank: bank.present ? bank.value : this.bank,
+    ibanLast4: ibanLast4.present ? ibanLast4.value : this.ibanLast4,
+    balance: balance ?? this.balance,
+    balanceDate: balanceDate ?? this.balanceDate,
+    balanceSetAt: balanceSetAt ?? this.balanceSetAt,
+    isFromStatement: isFromStatement ?? this.isFromStatement,
+    countedDayMoves: countedDayMoves.present
+        ? countedDayMoves.value
+        : this.countedDayMoves,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  AccountEntry copyWithCompanion(AccountEntriesCompanion data) {
+    return AccountEntry(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      bank: data.bank.present ? data.bank.value : this.bank,
+      ibanLast4: data.ibanLast4.present ? data.ibanLast4.value : this.ibanLast4,
+      balance: data.balance.present ? data.balance.value : this.balance,
+      balanceDate: data.balanceDate.present
+          ? data.balanceDate.value
+          : this.balanceDate,
+      balanceSetAt: data.balanceSetAt.present
+          ? data.balanceSetAt.value
+          : this.balanceSetAt,
+      isFromStatement: data.isFromStatement.present
+          ? data.isFromStatement.value
+          : this.isFromStatement,
+      countedDayMoves: data.countedDayMoves.present
+          ? data.countedDayMoves.value
+          : this.countedDayMoves,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountEntry(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('bank: $bank, ')
+          ..write('ibanLast4: $ibanLast4, ')
+          ..write('balance: $balance, ')
+          ..write('balanceDate: $balanceDate, ')
+          ..write('balanceSetAt: $balanceSetAt, ')
+          ..write('isFromStatement: $isFromStatement, ')
+          ..write('countedDayMoves: $countedDayMoves, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    kind,
+    bank,
+    ibanLast4,
+    balance,
+    balanceDate,
+    balanceSetAt,
+    isFromStatement,
+    countedDayMoves,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountEntry &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.kind == this.kind &&
+          other.bank == this.bank &&
+          other.ibanLast4 == this.ibanLast4 &&
+          other.balance == this.balance &&
+          other.balanceDate == this.balanceDate &&
+          other.balanceSetAt == this.balanceSetAt &&
+          other.isFromStatement == this.isFromStatement &&
+          other.countedDayMoves == this.countedDayMoves &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.isSynced == this.isSynced);
+}
+
+class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> kind;
+  final Value<String?> bank;
+  final Value<String?> ibanLast4;
+  final Value<double> balance;
+  final Value<DateTime> balanceDate;
+  final Value<DateTime> balanceSetAt;
+  final Value<bool> isFromStatement;
+  final Value<double?> countedDayMoves;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const AccountEntriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.bank = const Value.absent(),
+    this.ibanLast4 = const Value.absent(),
+    this.balance = const Value.absent(),
+    this.balanceDate = const Value.absent(),
+    this.balanceSetAt = const Value.absent(),
+    this.isFromStatement = const Value.absent(),
+    this.countedDayMoves = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountEntriesCompanion.insert({
+    required String id,
+    required String name,
+    required String kind,
+    this.bank = const Value.absent(),
+    this.ibanLast4 = const Value.absent(),
+    required double balance,
+    required DateTime balanceDate,
+    required DateTime balanceSetAt,
+    required bool isFromStatement,
+    this.countedDayMoves = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       kind = Value(kind),
+       balance = Value(balance),
+       balanceDate = Value(balanceDate),
+       balanceSetAt = Value(balanceSetAt),
+       isFromStatement = Value(isFromStatement),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<AccountEntry> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? kind,
+    Expression<String>? bank,
+    Expression<String>? ibanLast4,
+    Expression<double>? balance,
+    Expression<DateTime>? balanceDate,
+    Expression<DateTime>? balanceSetAt,
+    Expression<bool>? isFromStatement,
+    Expression<double>? countedDayMoves,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (kind != null) 'kind': kind,
+      if (bank != null) 'bank': bank,
+      if (ibanLast4 != null) 'iban_last4': ibanLast4,
+      if (balance != null) 'balance': balance,
+      if (balanceDate != null) 'balance_date': balanceDate,
+      if (balanceSetAt != null) 'balance_set_at': balanceSetAt,
+      if (isFromStatement != null) 'is_from_statement': isFromStatement,
+      if (countedDayMoves != null) 'counted_day_moves': countedDayMoves,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? kind,
+    Value<String?>? bank,
+    Value<String?>? ibanLast4,
+    Value<double>? balance,
+    Value<DateTime>? balanceDate,
+    Value<DateTime>? balanceSetAt,
+    Value<bool>? isFromStatement,
+    Value<double?>? countedDayMoves,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return AccountEntriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      kind: kind ?? this.kind,
+      bank: bank ?? this.bank,
+      ibanLast4: ibanLast4 ?? this.ibanLast4,
+      balance: balance ?? this.balance,
+      balanceDate: balanceDate ?? this.balanceDate,
+      balanceSetAt: balanceSetAt ?? this.balanceSetAt,
+      isFromStatement: isFromStatement ?? this.isFromStatement,
+      countedDayMoves: countedDayMoves ?? this.countedDayMoves,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (bank.present) {
+      map['bank'] = Variable<String>(bank.value);
+    }
+    if (ibanLast4.present) {
+      map['iban_last4'] = Variable<String>(ibanLast4.value);
+    }
+    if (balance.present) {
+      map['balance'] = Variable<double>(balance.value);
+    }
+    if (balanceDate.present) {
+      map['balance_date'] = Variable<DateTime>(balanceDate.value);
+    }
+    if (balanceSetAt.present) {
+      map['balance_set_at'] = Variable<DateTime>(balanceSetAt.value);
+    }
+    if (isFromStatement.present) {
+      map['is_from_statement'] = Variable<bool>(isFromStatement.value);
+    }
+    if (countedDayMoves.present) {
+      map['counted_day_moves'] = Variable<double>(countedDayMoves.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('kind: $kind, ')
+          ..write('bank: $bank, ')
+          ..write('ibanLast4: $ibanLast4, ')
+          ..write('balance: $balance, ')
+          ..write('balanceDate: $balanceDate, ')
+          ..write('balanceSetAt: $balanceSetAt, ')
+          ..write('isFromStatement: $isFromStatement, ')
+          ..write('countedDayMoves: $countedDayMoves, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -4062,6 +4982,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ExpenseEntriesTable expenseEntries = $ExpenseEntriesTable(this);
   late final $IncomeEntriesTable incomeEntries = $IncomeEntriesTable(this);
+  late final $AccountEntriesTable accountEntries = $AccountEntriesTable(this);
   late final $SubscriptionEntriesTable subscriptionEntries =
       $SubscriptionEntriesTable(this);
   late final $CpiIndexEntriesTable cpiIndexEntries = $CpiIndexEntriesTable(
@@ -4077,6 +4998,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     expenseEntries,
     incomeEntries,
+    accountEntries,
     subscriptionEntries,
     cpiIndexEntries,
     budgetEntries,
@@ -4096,6 +5018,7 @@ typedef $$ExpenseEntriesTableCreateCompanionBuilder =
       Value<String?> bankDescription,
       Value<String?> installment,
       Value<String?> subscriptionId,
+      Value<String?> accountId,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -4114,6 +5037,7 @@ typedef $$ExpenseEntriesTableUpdateCompanionBuilder =
       Value<String?> bankDescription,
       Value<String?> installment,
       Value<String?> subscriptionId,
+      Value<String?> accountId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -4177,6 +5101,11 @@ class $$ExpenseEntriesTableFilterComposer
 
   ColumnFilters<String> get subscriptionId => $composableBuilder(
     column: $table.subscriptionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4260,6 +5189,11 @@ class $$ExpenseEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4330,6 +5264,9 @@ class $$ExpenseEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -4386,6 +5323,7 @@ class $$ExpenseEntriesTableTableManager
                 Value<String?> bankDescription = const Value.absent(),
                 Value<String?> installment = const Value.absent(),
                 Value<String?> subscriptionId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4402,6 +5340,7 @@ class $$ExpenseEntriesTableTableManager
                 bankDescription: bankDescription,
                 installment: installment,
                 subscriptionId: subscriptionId,
+                accountId: accountId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4420,6 +5359,7 @@ class $$ExpenseEntriesTableTableManager
                 Value<String?> bankDescription = const Value.absent(),
                 Value<String?> installment = const Value.absent(),
                 Value<String?> subscriptionId = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4436,6 +5376,7 @@ class $$ExpenseEntriesTableTableManager
                 bankDescription: bankDescription,
                 installment: installment,
                 subscriptionId: subscriptionId,
+                accountId: accountId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4486,6 +5427,7 @@ typedef $$IncomeEntriesTableCreateCompanionBuilder =
       required String category,
       Value<String?> bankDescription,
       Value<int?> repeatDay,
+      Value<String?> accountId,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -4502,6 +5444,7 @@ typedef $$IncomeEntriesTableUpdateCompanionBuilder =
       Value<String> category,
       Value<String?> bankDescription,
       Value<int?> repeatDay,
+      Value<String?> accountId,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -4555,6 +5498,11 @@ class $$IncomeEntriesTableFilterComposer
 
   ColumnFilters<int> get repeatDay => $composableBuilder(
     column: $table.repeatDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4628,6 +5576,11 @@ class $$IncomeEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4686,6 +5639,9 @@ class $$IncomeEntriesTableAnnotationComposer
   GeneratedColumn<int> get repeatDay =>
       $composableBuilder(column: $table.repeatDay, builder: (column) => column);
 
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -4738,6 +5694,7 @@ class $$IncomeEntriesTableTableManager
                 Value<String> category = const Value.absent(),
                 Value<String?> bankDescription = const Value.absent(),
                 Value<int?> repeatDay = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4752,6 +5709,7 @@ class $$IncomeEntriesTableTableManager
                 category: category,
                 bankDescription: bankDescription,
                 repeatDay: repeatDay,
+                accountId: accountId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4768,6 +5726,7 @@ class $$IncomeEntriesTableTableManager
                 required String category,
                 Value<String?> bankDescription = const Value.absent(),
                 Value<int?> repeatDay = const Value.absent(),
+                Value<String?> accountId = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -4782,6 +5741,7 @@ class $$IncomeEntriesTableTableManager
                 category: category,
                 bankDescription: bankDescription,
                 repeatDay: repeatDay,
+                accountId: accountId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -4820,6 +5780,396 @@ typedef $$IncomeEntriesTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $IncomeEntriesTable, IncomeEntry>,
       ),
       IncomeEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$AccountEntriesTableCreateCompanionBuilder =
+    AccountEntriesCompanion Function({
+      required String id,
+      required String name,
+      required String kind,
+      Value<String?> bank,
+      Value<String?> ibanLast4,
+      required double balance,
+      required DateTime balanceDate,
+      required DateTime balanceSetAt,
+      required bool isFromStatement,
+      Value<double?> countedDayMoves,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+typedef $$AccountEntriesTableUpdateCompanionBuilder =
+    AccountEntriesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> kind,
+      Value<String?> bank,
+      Value<String?> ibanLast4,
+      Value<double> balance,
+      Value<DateTime> balanceDate,
+      Value<DateTime> balanceSetAt,
+      Value<bool> isFromStatement,
+      Value<double?> countedDayMoves,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+
+class $$AccountEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountEntriesTable> {
+  $$AccountEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bank => $composableBuilder(
+    column: $table.bank,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ibanLast4 => $composableBuilder(
+    column: $table.ibanLast4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get balance => $composableBuilder(
+    column: $table.balance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get balanceDate => $composableBuilder(
+    column: $table.balanceDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get balanceSetAt => $composableBuilder(
+    column: $table.balanceSetAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFromStatement => $composableBuilder(
+    column: $table.isFromStatement,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get countedDayMoves => $composableBuilder(
+    column: $table.countedDayMoves,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AccountEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountEntriesTable> {
+  $$AccountEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bank => $composableBuilder(
+    column: $table.bank,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ibanLast4 => $composableBuilder(
+    column: $table.ibanLast4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get balance => $composableBuilder(
+    column: $table.balance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get balanceDate => $composableBuilder(
+    column: $table.balanceDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get balanceSetAt => $composableBuilder(
+    column: $table.balanceSetAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isFromStatement => $composableBuilder(
+    column: $table.isFromStatement,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get countedDayMoves => $composableBuilder(
+    column: $table.countedDayMoves,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AccountEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountEntriesTable> {
+  $$AccountEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get bank =>
+      $composableBuilder(column: $table.bank, builder: (column) => column);
+
+  GeneratedColumn<String> get ibanLast4 =>
+      $composableBuilder(column: $table.ibanLast4, builder: (column) => column);
+
+  GeneratedColumn<double> get balance =>
+      $composableBuilder(column: $table.balance, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get balanceDate => $composableBuilder(
+    column: $table.balanceDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get balanceSetAt => $composableBuilder(
+    column: $table.balanceSetAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isFromStatement => $composableBuilder(
+    column: $table.isFromStatement,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get countedDayMoves => $composableBuilder(
+    column: $table.countedDayMoves,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$AccountEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AccountEntriesTable,
+          AccountEntry,
+          $$AccountEntriesTableFilterComposer,
+          $$AccountEntriesTableOrderingComposer,
+          $$AccountEntriesTableAnnotationComposer,
+          $$AccountEntriesTableCreateCompanionBuilder,
+          $$AccountEntriesTableUpdateCompanionBuilder,
+          (
+            AccountEntry,
+            BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
+          ),
+          AccountEntry,
+          PrefetchHooks Function()
+        > {
+  $$AccountEntriesTableTableManager(
+    _$AppDatabase db,
+    $AccountEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String?> bank = const Value.absent(),
+                Value<String?> ibanLast4 = const Value.absent(),
+                Value<double> balance = const Value.absent(),
+                Value<DateTime> balanceDate = const Value.absent(),
+                Value<DateTime> balanceSetAt = const Value.absent(),
+                Value<bool> isFromStatement = const Value.absent(),
+                Value<double?> countedDayMoves = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountEntriesCompanion(
+                id: id,
+                name: name,
+                kind: kind,
+                bank: bank,
+                ibanLast4: ibanLast4,
+                balance: balance,
+                balanceDate: balanceDate,
+                balanceSetAt: balanceSetAt,
+                isFromStatement: isFromStatement,
+                countedDayMoves: countedDayMoves,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String kind,
+                Value<String?> bank = const Value.absent(),
+                Value<String?> ibanLast4 = const Value.absent(),
+                required double balance,
+                required DateTime balanceDate,
+                required DateTime balanceSetAt,
+                required bool isFromStatement,
+                Value<double?> countedDayMoves = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountEntriesCompanion.insert(
+                id: id,
+                name: name,
+                kind: kind,
+                bank: bank,
+                ibanLast4: ibanLast4,
+                balance: balance,
+                balanceDate: balanceDate,
+                balanceSetAt: balanceSetAt,
+                isFromStatement: isFromStatement,
+                countedDayMoves: countedDayMoves,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AccountEntriesTable, AccountEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AccountEntriesTable,
+                    AccountEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AccountEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AccountEntriesTable,
+      AccountEntry,
+      $$AccountEntriesTableFilterComposer,
+      $$AccountEntriesTableOrderingComposer,
+      $$AccountEntriesTableAnnotationComposer,
+      $$AccountEntriesTableCreateCompanionBuilder,
+      $$AccountEntriesTableUpdateCompanionBuilder,
+      (
+        AccountEntry,
+        BaseReferences<_$AppDatabase, $AccountEntriesTable, AccountEntry>,
+      ),
+      AccountEntry,
       PrefetchHooks Function()
     >;
 typedef $$SubscriptionEntriesTableCreateCompanionBuilder =
@@ -6131,6 +7481,8 @@ class $AppDatabaseManager {
       $$ExpenseEntriesTableTableManager(_db, _db.expenseEntries);
   $$IncomeEntriesTableTableManager get incomeEntries =>
       $$IncomeEntriesTableTableManager(_db, _db.incomeEntries);
+  $$AccountEntriesTableTableManager get accountEntries =>
+      $$AccountEntriesTableTableManager(_db, _db.accountEntries);
   $$SubscriptionEntriesTableTableManager get subscriptionEntries =>
       $$SubscriptionEntriesTableTableManager(_db, _db.subscriptionEntries);
   $$CpiIndexEntriesTableTableManager get cpiIndexEntries =>

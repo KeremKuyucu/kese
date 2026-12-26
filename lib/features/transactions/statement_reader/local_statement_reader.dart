@@ -5,6 +5,7 @@ import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/expense.dart';
 import '../../../domain/models/income.dart';
+import '../../accounts/account_balances.dart';
 import '../../auth/auth_providers.dart';
 import '../statement_draft.dart';
 import '../statement_file_picker.dart';
@@ -57,6 +58,7 @@ class DeviceStatementReader implements LocalStatementReader {
       skippedCount: result.skipped,
       brokenBalances: statement.brokenBalances,
       foreignCurrencyRows: statement.foreignCurrencyRows,
+      balance: StatementBalance.of(statement),
     );
   }
 

@@ -1,4 +1,5 @@
 import '../../../core/utils/merchant_normalizer.dart';
+import '../../../domain/models/account.dart';
 import 'statement_sheet.dart';
 
 /// One movement of an account; [amount] is negative when money left it.
@@ -16,12 +17,21 @@ class StatementEntry {
   final double amount;
   final String type;
   final double balance;
+
+  /// The user's own savings or investments this moved money to or from.
+  AccountKind? get ownPot {
+    if (_fold(type).startsWith('birikim hesab')) return AccountKind.savings;
+    return RegExp('yatirim hesab|portfoy').hasMatch(_fold(description))
+        ? AccountKind.investment
+        : null;
+  }
 }
 
 class ParsedStatement {
   const ParsedStatement({
     required this.bankName,
     required this.entries,
+    required this.closingBalance,
     required this.brokenBalances,
     required this.foreignCurrencyRows,
     required this.ownerName,
@@ -31,6 +41,9 @@ class ParsedStatement {
   /// `null` when the layout was understood but the bank was not recognized.
   final String? bankName;
   final List<StatementEntry> entries;
+
+  /// Balance after the newest movement.
+  final double closingBalance;
 
   /// Rows whose balance does not follow from the row before.
   final int brokenBalances;
@@ -45,6 +58,8 @@ const Map<String, List<String>> _bankMarkers = {
   'Enpara': ['enpara'],
   'Papara': ['papara com'],
 };
+
+List<String> get supportedBanks => _bankMarkers.keys.toList();
 
 /// Turns a table into account movements.
 ///
@@ -123,7 +138,7 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
   if (entries.isEmpty) {
     throw const StatementUnreadableException('Dosyada hesap hareketi yok.');
   }
-  final broken = _brokenBalances(entries);
+  final (:broken, :isNewestFirst) = _checkBalances(entries);
   if (broken * 2 > entries.length) {
     throw const StatementUnreadableException(
       'Dosya okundu ama tutarlar bakiyeyle uyuşmadı.',
@@ -136,6 +151,7 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
         .firstOrNull
         ?.key,
     entries: entries,
+    closingBalance: (isNewestFirst ? entries.first : entries.last).balance,
     brokenBalances: broken,
     foreignCurrencyRows: foreign,
     ownerName: _ownerName(text, entries),
@@ -147,7 +163,7 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
 }
 
 /// Files list the newest movement either first or last.
-int _brokenBalances(List<StatementEntry> entries) {
+({int broken, bool isNewestFirst}) _checkBalances(List<StatementEntry> entries) {
   var newestFirst = 0;
   var oldestFirst = 0;
   for (var i = 0; i + 1 < entries.length; i++) {
@@ -156,7 +172,14 @@ int _brokenBalances(List<StatementEntry> entries) {
     if ((b.balance + a.amount - a.balance).abs() > 0.011) newestFirst++;
     if ((a.balance + b.amount - b.balance).abs() > 0.011) oldestFirst++;
   }
-  return newestFirst < oldestFirst ? newestFirst : oldestFirst;
+  // Equal counts say nothing, so the dates decide.
+  final isNewestFirst = newestFirst == oldestFirst
+      ? entries.first.date.isAfter(entries.last.date)
+      : newestFirst < oldestFirst;
+  return (
+    broken: isNewestFirst ? newestFirst : oldestFirst,
+    isNewestFirst: isNewestFirst,
+  );
 }
 
 String? _ownerName(String text, List<StatementEntry> entries) {

@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+import 'package:flutter_finance_tracker/domain/repositories/account_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
@@ -456,6 +458,50 @@ class InMemoryIncomeRepository implements IncomeRepository {
   Future<void> softDeleteIncome(String id) async {
     _items.remove(id);
     _controller.add(_snapshot());
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
+}
+
+/// Reactive in-memory implementation of [AccountRepository] for tests.
+class InMemoryAccountRepository implements AccountRepository {
+  InMemoryAccountRepository({List<Account> initialAccounts = const []})
+    : _items = {for (final account in initialAccounts) account.id: account};
+
+  final Map<String, Account> _items;
+  final StreamController<List<Account>> _controller =
+      StreamController<List<Account>>.broadcast();
+
+  @override
+  Stream<List<Account>> watchAccounts() {
+    return Stream<List<Account>>.multi((multi) {
+      multi.add(_items.values.toList());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<Account>> getAccounts() async => _items.values.toList();
+
+  @override
+  Future<void> saveAccounts(List<Account> accounts) async {
+    for (final account in accounts) {
+      _items[account.id] = account;
+    }
+    _controller.add(_items.values.toList());
+  }
+
+  @override
+  Future<void> softDeleteAccount(String id) async {
+    _items.remove(id);
+    _controller.add(_items.values.toList());
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_finance_tracker/app.dart';
 import 'package:flutter_finance_tracker/core/theme/theme_provider.dart';
 import 'package:flutter_finance_tracker/data/local/app_database.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_account_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
@@ -339,6 +340,7 @@ void main() {
       final service = SyncService(
         expenseRepository: DriftExpenseRepository(db: db),
         incomeRepository: DriftIncomeRepository(db: db),
+        accountRepository: DriftAccountRepository(db: db),
         subscriptionRepository: DriftSubscriptionRepository(db: db),
         budgetRepository: DriftBudgetRepository(db: db),
         cpiRepository: DriftCpiRepository(db: db),

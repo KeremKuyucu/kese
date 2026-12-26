@@ -18,6 +18,8 @@ import '../../domain/models/income.dart';
 import '../merchants/merchant_logo_providers.dart';
 import '../merchants/widgets/merchant_logo_avatar.dart';
 import '../subscriptions/subscription_link_providers.dart';
+import '../../domain/models/account.dart';
+import '../accounts/account_balances.dart';
 import 'statement_draft.dart';
 import 'statement_file_picker.dart';
 import 'statement_reader/duplicate_finder.dart';
@@ -42,6 +44,9 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   String? _errorMessage;
 
   StatementReadResult? _result;
+
+  /// Accounts whose balance this statement changes.
+  List<Account> _accountUpdates = const [];
   List<StatementDraft> _drafts = const [];
 
   String _formatBytes(int bytes) {
@@ -144,9 +149,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       ]),
     );
 
+    final accountUpdates = await _planAccountUpdates(result.balance);
+
     if (mounted) {
       setState(() {
         _result = result;
+        _accountUpdates = accountUpdates;
         // New records first; the rest is only there to double-check.
         _drafts = [
           ...annotated.where((d) => !d.isPossibleDuplicate),
@@ -154,6 +162,16 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         ];
       });
     }
+  }
+
+  Future<List<Account>> _planAccountUpdates(StatementBalance? balance) async {
+    if (balance == null) return const [];
+    return planAccountUpdates(
+      accounts: await ref.read(accountRepositoryProvider).getAccounts(),
+      statement: balance,
+      now: ref.read(clockProvider)(),
+      newId: _uuid.v4(),
+    );
   }
 
   /// Records the bank wrote the same way, in the same direction.
@@ -196,7 +214,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
   Future<void> _saveSelected() async {
     final selected = _drafts.where((d) => d.isSelected).toList();
-    if (selected.isEmpty || _saving) {
+    if ((selected.isEmpty && _accountUpdates.isEmpty) || _saving) {
       return;
     }
     AppHaptics.medium();
@@ -241,11 +259,19 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       await ref.read(incomeRepositoryProvider).saveIncomes(incomes);
     }
 
+    // Planned again, now that every imported record is older than the balance.
+    final accountUpdates = await _planAccountUpdates(_result?.balance);
+    if (accountUpdates.isNotEmpty) {
+      await ref.read(accountRepositoryProvider).saveAccounts(accountUpdates);
+    }
+
     final linkedIds = {for (final draft in selected) ?draft.subscriptionId};
     await ref.read(subscriptionLinkerProvider).settle(linkedIds);
 
     if (mounted) {
-      final imported = '${_countText(selected)} içe aktarıldı.';
+      final imported = selected.isEmpty
+          ? 'Bakiye güncellendi.'
+          : '${_countText(selected)} içe aktarıldı.';
       final message = linkedIds.isEmpty
           ? imported
           : '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.';
@@ -270,6 +296,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     setState(() {
       _selectedFile = null;
       _result = null;
+      _accountUpdates = const [];
       _drafts = const [];
       _errorMessage = null;
     });
@@ -282,6 +309,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final semantic = context.semanticColors;
 
     final hasResults = _result != null;
+    final canSave =
+        hasResults && (_drafts.isNotEmpty || _accountUpdates.isNotEmpty);
     final selectedCount = _drafts.where((d) => d.isSelected).length;
     double selectedTotal(bool Function(StatementDraft draft) test) => _drafts
         .where((d) => d.isSelected && test(d))
@@ -303,7 +332,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         ),
         title: const Text('Ekstre Yükle'),
       ),
-      bottomNavigationBar: hasResults && _drafts.isNotEmpty
+      bottomNavigationBar: canSave
           ? SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -330,7 +359,9 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                       const SizedBox(height: 8),
                     ],
                     FilledButton(
-                      onPressed: selectedCount == 0 || _saving
+                      onPressed:
+                          (selectedCount == 0 && _accountUpdates.isEmpty) ||
+                              _saving
                           ? null
                           : _saveSelected,
                       style: FilledButton.styleFrom(
@@ -339,6 +370,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                       child: Text(
                         _saving
                             ? 'Kaydediliyor...'
+                            : selectedCount == 0 && _accountUpdates.isNotEmpty
+                            ? 'Yalnızca Bakiyeyi Güncelle'
                             : hasIncomes
                             ? 'Seçilenleri Kaydet ($selectedCount)'
                             : 'Seçilenleri Kaydet ($selectedCount • $expenseTotal)',
@@ -356,7 +389,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           16,
           8,
           16,
-          hasResults && _drafts.isNotEmpty ? 24 : 96,
+          canSave ? 24 : 96,
         ),
         children: hasResults
             ? _buildReviewContent(context, theme, scheme, semantic)
@@ -608,6 +641,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                 'transferler, iptaller ve 0 TL\'lik kayıtlar',
             semantic.mutedText,
           ),
+        ..._balanceNotes(result.balance, semantic),
         if (result.foreignCurrencyRows > 0)
           (
             '${result.foreignCurrencyRows} döviz işlemi alınmadı',
@@ -629,6 +663,49 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         const SizedBox(height: 8),
         Text(text, style: theme.textTheme.bodySmall?.copyWith(color: color)),
       ],
+    ];
+  }
+
+  /// What saving this statement does to the account balances.
+  List<(String, Color)> _balanceNotes(
+    StatementBalance? balance,
+    AppSemanticColors semantic,
+  ) {
+    if (balance == null) return const [];
+    final accounts = ref.watch(accountsStreamProvider).value ?? const [];
+    final bankUpdate = _accountUpdates
+        .where((a) => a.kind == AccountKind.bank)
+        .firstOrNull;
+    return [
+      if (bankUpdate != null)
+        (
+          '${bankUpdate.name} bakiyesi '
+              '${AppFormatters.currency(bankUpdate.balance)} olacak',
+          semantic.income,
+        )
+      else
+        (
+          'Hesap bakiyen bu ekstreden daha yeni, değişmeyecek',
+          semantic.mutedText,
+        ),
+      for (final kind in const [AccountKind.savings, AccountKind.investment])
+        if (balance.hasMoves(kind))
+          if (_accountUpdates.where((a) => a.kind == kind).firstOrNull
+              case final update?)
+            (
+              '${update.name} bakiyesi '
+                  '${AppFormatters.currency(update.balance)} olacak',
+              semantic.income,
+            )
+          else if (!accounts.any(
+            (a) => a.kind == kind && a.bank == balance.bank,
+          ))
+            (
+              '${kind.labelTr} hesabına aktarım var. Takip etmek için '
+                  'Bütçeler\'den ${balance.bank} ${kind.labelTr.toLowerCase()} '
+                  'hesabını ekle.',
+              semantic.mutedText,
+            ),
     ];
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
+import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
@@ -69,11 +70,14 @@ List<Override> buildMockAppOverrides(
   DateTime refDate, {
   AuthService? authService,
   bool signedInByDefault = true,
+  DateTime Function()? clock,
   List<Income> incomes = const [],
+  List<Account> accounts = const [],
   IncomeRepository? incomeRepository,
 }) {
   return [
     nowProvider.overrideWithValue(refDate),
+    clockProvider.overrideWithValue(clock ?? () => refDate),
     appDatabaseProvider.overrideWithValue(null),
     remoteDataSourceProvider.overrideWithValue(null),
     syncServiceProvider.overrideWithValue(null),
@@ -98,6 +102,11 @@ List<Override> buildMockAppOverrides(
     incomeRepositoryProvider.overrideWith((ref) {
       final repo =
           incomeRepository ?? InMemoryIncomeRepository(initialIncomes: incomes);
+      ref.onDispose(repo.dispose);
+      return repo;
+    }),
+    accountRepositoryProvider.overrideWith((ref) {
+      final repo = InMemoryAccountRepository(initialAccounts: accounts);
       ref.onDispose(repo.dispose);
       return repo;
     }),

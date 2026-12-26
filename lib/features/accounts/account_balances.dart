@@ -1,0 +1,188 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/providers/repository_providers.dart';
+import '../../domain/models/account.dart';
+import '../../domain/models/expense.dart';
+import '../../domain/models/income.dart';
+import '../transactions/statement_reader/statement_parser.dart';
+
+@immutable
+class AccountBalance {
+  const AccountBalance({
+    required this.account,
+    required this.current,
+    required this.laterRecords,
+  });
+
+  final Account account;
+
+  /// Last known balance plus what was added by hand since then.
+  final double current;
+  final int laterRecords;
+}
+
+/// Counts records entered by hand on top of each account's known balance.
+List<AccountBalance> computeAccountBalances({
+  required List<Account> accounts,
+  required List<Expense> expenses,
+  required List<Income> incomes,
+}) {
+  AccountBalance balanceOf(Account account) {
+    bool isLater(String? accountId, DateTime date, DateTime createdAt) {
+      if (accountId != account.id) return false;
+      final day = DateTime(date.year, date.month, date.day);
+      if (day != account.balanceDate) return day.isAfter(account.balanceDate);
+      return createdAt.isAfter(account.balanceSetAt);
+    }
+
+    var current = account.balance;
+    var count = 0;
+    for (final e in expenses) {
+      if (!isLater(e.accountId, e.date, e.createdAt)) continue;
+      current -= e.amount;
+      count++;
+    }
+    for (final i in incomes) {
+      if (!isLater(i.accountId, i.date, i.createdAt)) continue;
+      current += i.amount;
+      count++;
+    }
+    return AccountBalance(
+      account: account,
+      current: current,
+      laterRecords: count,
+    );
+  }
+
+  return [for (final account in accounts) balanceOf(account)];
+}
+
+/// What a statement says about the money at one bank.
+@immutable
+class StatementBalance {
+  const StatementBalance({
+    required this.bank,
+    required this.ibanLast4,
+    required this.closing,
+    required this.firstDate,
+    required this.lastDate,
+    this.moves = const [],
+  });
+
+  /// `null` when the bank is not known, since no account could be matched.
+  static StatementBalance? of(ParsedStatement statement) {
+    final bank = statement.bankName;
+    if (bank == null) return null;
+    final dates = [for (final e in statement.entries) e.date]..sort();
+    final iban = statement.iban;
+    return StatementBalance(
+      bank: bank,
+      ibanLast4: iban?.substring(iban.length - 4),
+      closing: statement.closingBalance,
+      firstDate: dates.first,
+      lastDate: dates.last,
+      moves: [
+        for (final entry in statement.entries)
+          if (entry.ownPot case final kind?)
+            (kind: kind, date: entry.date, amount: -entry.amount),
+      ],
+    );
+  }
+
+  final String bank;
+  final String? ibanLast4;
+
+  /// The bank's own balance after the newest movement.
+  final double closing;
+  final DateTime firstDate;
+  final DateTime lastDate;
+
+  /// Money put into (or taken out of, if negative) savings and investments.
+  final List<({AccountKind kind, DateTime date, double amount})> moves;
+
+  bool hasMoves(AccountKind kind) => moves.any((move) => move.kind == kind);
+}
+
+/// Accounts to save after loading a statement.
+///
+/// The bank account takes over the statement's closing balance, which stays
+/// right even when some records were not imported. Savings and investments are
+/// not listed in a statement; only the transfers to and from them are.
+List<Account> planAccountUpdates({
+  required List<Account> accounts,
+  required StatementBalance statement,
+  required DateTime now,
+  required String newId,
+}) {
+  final atBank = accounts.where((a) => a.bank == statement.bank).toList();
+  final updates = <Account>[];
+
+  final banks = atBank.where((a) => a.kind == AccountKind.bank);
+  final last4 = statement.ibanLast4;
+  final known = last4 == null
+      ? banks.firstOrNull
+      : banks.where((a) => a.ibanLast4 == last4).firstOrNull ??
+            banks.where((a) => a.ibanLast4 == null).firstOrNull;
+  if (known == null || !statement.lastDate.isBefore(known.balanceDate)) {
+    final account =
+        known ??
+        Account(
+          id: newId,
+          name: banks.isEmpty ? statement.bank : '${statement.bank} •• $last4',
+          bank: statement.bank,
+          balance: 0,
+          balanceDate: statement.lastDate,
+          balanceSetAt: now,
+          createdAt: now,
+          updatedAt: now,
+        );
+    updates.add(
+      account
+          .copyWith(ibanLast4: last4)
+          .withBalance(
+            statement.closing,
+            date: statement.lastDate,
+            setAt: now,
+            isFromStatement: true,
+          ),
+    );
+  }
+
+  for (final kind in const [AccountKind.savings, AccountKind.investment]) {
+    // With several, the statement does not say which one was meant.
+    final pots = atBank.where((a) => a.kind == kind).toList();
+    if (pots.length != 1) continue;
+    final pot = pots.single;
+    if (statement.lastDate.isBefore(pot.balanceDate)) continue;
+
+    double sumOf(bool Function(DateTime date) test) => statement.moves
+        .where((move) => move.kind == kind && test(move.date))
+        .fold(0, (sum, move) => sum + move.amount);
+    var added = sumOf((date) => date.isAfter(pot.balanceDate));
+    final counted = pot.countedDayMoves;
+    if (counted != null && !statement.firstDate.isAfter(pot.balanceDate)) {
+      added += sumOf((date) => date == pot.balanceDate) - counted;
+    }
+    // Hand-set balances keep their date until something really changes them.
+    if (added.abs() < 0.005 && counted == null) continue;
+    updates.add(
+      pot.withBalance(
+        pot.balance + added,
+        date: statement.lastDate,
+        setAt: now,
+        isFromStatement: true,
+        countedDayMoves: sumOf((date) => date == statement.lastDate),
+      ),
+    );
+  }
+  return updates;
+}
+
+final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {
+  return computeAccountBalances(
+    accounts: ref.watch(accountsStreamProvider).value ?? const [],
+    expenses: ref.watch(expensesStreamProvider).value ?? const [],
+    incomes: ref.watch(incomesStreamProvider).value ?? const [],
+  );
+});
