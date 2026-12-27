@@ -32,10 +32,11 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 ### Ana ekrandaki aylık yük (`lib/features/home/home_providers.dart`)
 
-- [ ] Yıllık abonelik ödendiği ay tam, diğer 11 ay 1/12 olarak sayılıyor:
+- [x] Yıllık abonelik ödendiği ay tam, diğer 11 ay 1/12 olarak sayılıyor:
       1.200 TL'lik abonelik yılda 2.300 TL ediyor. Önce karar: ayda 1/12 mi,
       yalnızca ödendiği ay mı gösterilecek? (test)
-- [ ] Haftalık abonelikte ilk ödemeden sonra ayın kalan haftaları sıfırlanıyor. (test)
+- [x] Haftalık abonelikte
+ ilk ödemeden sonra ayın kalan haftaları sıfırlanıyor. (test)
 
 ### Eşitleme ve tarih
 

@@ -181,8 +181,8 @@ class HomeDashboardStats {
   final double topCategoryAmount;
   final double monthlyIncomeTotal;
 
-  /// Monthly cost of active subscriptions whose charge is not among this
-  /// month's expenses yet. Matched ones are already part of the expense total.
+  /// Renewals of active subscriptions that fall in this month and whose charge
+  /// is not among the expenses yet, at their full price.
   final double pendingSubscriptions;
   final List<DailySpendingPoint> last30DaysPoints;
   final List<Subscription> upcomingSubscriptions;
@@ -192,6 +192,39 @@ class HomeDashboardStats {
       monthlyExpenseTotal + pendingSubscriptions;
 
   double get monthlyBalance => monthlyIncomeTotal - monthlyExpenseTotal;
+}
+
+/// How many renewals of [sub] in the month of [now] are still to be paid.
+///
+/// One whose day has passed counts too: it is either late or its expense was
+/// not entered. What was left unpaid in earlier months does not.
+int _pendingRenewals(Subscription sub, DateTime now, DateTime? lastCharge) {
+  // Banks book a charge some days off, but it pays for the renewal it is
+  // closest to.
+  final halfCycle = switch (sub.billingCycle) {
+    BillingCycle.weekly => 3,
+    BillingCycle.monthly => 15,
+    BillingCycle.yearly => 182,
+  };
+  final paidUntil = lastCharge == null
+      ? null
+      : DateTime(
+          lastCharge.year,
+          lastCharge.month,
+          lastCharge.day + halfCycle,
+        );
+  final monthStart = DateTime(now.year, now.month);
+  final nextMonth = DateTime(now.year, now.month + 1);
+  var count = 0;
+  for (
+    var renewal = sub.renewalDate;
+    renewal.isBefore(nextMonth);
+    renewal = sub.nextRenewalDate(fromDate: renewal)
+  ) {
+    final isPaid = paidUntil != null && !renewal.isAfter(paidUntil);
+    if (!renewal.isBefore(monthStart) && !isPaid) count++;
+  }
+  return count;
 }
 
 final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
@@ -221,11 +254,17 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   var monthlyTotal = 0.0;
   var monthlyCount = 0;
   final categoryTotals = <String, double>{};
-  final chargedSubscriptions = <String?>{};
+  final lastCharges = <String, DateTime>{};
 
-  for (final expense in expenses.where((e) => isThisMonth(e.date))) {
-    monthlyCount += 1;
-    chargedSubscriptions.add(expense.subscriptionId);
+  for (final expense in expenses) {
+    if (isThisMonth(expense.date)) monthlyCount += 1;
+    if (expense.subscriptionId case final id?) {
+      lastCharges.update(
+        id,
+        (last) => expense.date.isAfter(last) ? expense.date : last,
+        ifAbsent: () => expense.date,
+      );
+    }
   }
   for (final expense in flow.spending.where((e) => isThisMonth(e.date))) {
     monthlyTotal += expense.amount;
@@ -257,9 +296,9 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   final upcoming = <Subscription>[];
   for (final sub in subscriptions) {
     if (sub.status == SubscriptionStatus.active) {
-      if (!chargedSubscriptions.contains(sub.id)) {
-        pendingSubscriptions += sub.rawMonthlyEquivalent;
-      }
+      pendingSubscriptions +=
+          sub.price * _pendingRenewals(sub, now, lastCharges[sub.id]);
+
       final days = sub.daysUntilRenewal(now);
       if (days >= 0 && days <= 7) {
         upcoming.add(sub);

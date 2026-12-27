@@ -4,6 +4,8 @@ import 'package:flutter_finance_tracker/data/providers/repository_providers.dart
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/subscription.dart';
+
 import 'package:flutter_finance_tracker/features/analysis/analysis_providers.dart';
 import 'package:flutter_finance_tracker/features/budgets/budgets_providers.dart';
 import 'package:flutter_finance_tracker/features/home/home_providers.dart';
@@ -114,6 +116,111 @@ void main() {
       [(200, 150)],
     );
     expect(food.otherRefunds, 30);
+  });
+
+  group('subscriptions waiting to be paid this month', () {
+    Future<double> pendingOn(
+      DateTime today, {
+      required BillingCycle cycle,
+      required DateTime renewal,
+      double price = 100,
+      List<DateTime> charges = const [],
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          expensesStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              for (final (i, date) in charges.indexed)
+                expense(
+                  'Ödeme $i',
+                  price,
+                  'Eğlence',
+                ).copyWith(date: date, subscriptionId: 's'),
+            ]),
+          ),
+          incomesStreamProvider.overrideWith((ref) => Stream.value([])),
+          subscriptionsStreamProvider.overrideWith(
+            (ref) => Stream.value([
+              Subscription(
+                id: 's',
+                name: 'S',
+                price: price,
+                billingCycle: cycle,
+                renewalDate: renewal,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            ]),
+          ),
+          nowProvider.overrideWithValue(today),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(homeDashboardStatsProvider, (_, _) {});
+      await container.read(expensesStreamProvider.future);
+      await container.read(incomesStreamProvider.future);
+      await container.read(subscriptionsStreamProvider.future);
+      return container
+          .read(homeDashboardStatsProvider)
+          .requireValue
+          .pendingSubscriptions;
+    }
+
+    test('a yearly one counts in full, only in its month', () async {
+      Future<double> on(DateTime today, {List<DateTime> charges = const []}) =>
+          pendingOn(
+            today,
+            cycle: BillingCycle.yearly,
+            renewal: DateTime(2027, 3, 15),
+            price: 1200,
+            charges: charges,
+          );
+      expect(await on(DateTime(2026, 12, 21)), 0);
+      expect(await on(DateTime(2027, 2, 28)), 0);
+      expect(await on(DateTime(2027, 3, 1)), 1200);
+      // Its day has passed and no expense shows it.
+      expect(await on(DateTime(2027, 3, 31)), 1200);
+      expect(
+        await on(DateTime(2027, 3, 20), charges: [DateTime(2027, 3, 14)]),
+        0,
+      );
+      // What was left unpaid does not follow into the next months.
+      expect(await on(DateTime(2027, 4)), 0);
+    });
+
+    test('a weekly one counts each week that is left', () async {
+      Future<double> on(DateTime renewal, [List<DateTime> charges = const []]) =>
+          pendingOn(
+            DateTime(2026, 12, 9),
+            cycle: BillingCycle.weekly,
+            renewal: renewal,
+            charges: charges,
+          );
+      expect(await on(DateTime(2026, 12, 14), [DateTime(2026, 12, 7)]), 300);
+      // The renewal date did not follow the payment.
+      expect(await on(DateTime(2026, 12, 7), [DateTime(2026, 12, 8)]), 300);
+      expect(await on(DateTime(2026, 12, 7)), 400);
+      expect(await on(DateTime(2027, 1, 4)), 0);
+    });
+
+    test('a monthly one counts until its payment shows', () async {
+      Future<double> on(DateTime renewal, [List<DateTime> charges = const []]) =>
+          pendingOn(
+            now,
+            cycle: BillingCycle.monthly,
+            renewal: renewal,
+            charges: charges,
+          );
+      expect(await on(DateTime(2026, 12, 25)), 100);
+      expect(await on(DateTime(2026, 12, 5)), 100);
+      expect(await on(DateTime(2027, 1, 5)), 0);
+      // Unpaid for months: this month's renewal is the one that counts.
+      expect(await on(DateTime(2026, 9, 5)), 100);
+      // Paid some days before the date that was entered.
+      expect(await on(DateTime(2026, 12, 25), [DateTime(2026, 12, 15)]), 0);
+      // The one of November came late, so December's is still to come.
+      expect(await on(DateTime(2026, 12, 30), [DateTime(2026, 12, 1)]), 100);
+    });
   });
 
   test('a category lists the refunds it cannot put on a purchase last', () async {
