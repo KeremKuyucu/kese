@@ -247,7 +247,125 @@ void main() {
     expect(statement.entries.last.description, 'MEHMET YILMAZ');
   });
 
+  group('a PDF', () {
+    PdfWord w(String text, double left, double right, double y) =>
+        PdfWord(text, left: left, right: right, y: y);
+    List<PdfWord> header(double y) => [
+      w('Tarih', 42, 65, y),
+      w('Açıklama', 122, 162, y),
+      w('Tutar', 428, 453, y),
+      w('Bakiye', 523, 553, y),
+    ];
+    List<PdfWord> row(
+      String date,
+      String text,
+      String amount,
+      String balance,
+      double y, {
+      String? sign,
+    }) => [
+      w(date, 42, 85, y),
+      w(text, 122, 150, y),
+      if (sign != null) w(sign, 407, 410, y),
+      w(amount, 413, 453, y),
+      w(balance, 513, 553, y),
+    ];
+    ParsedStatement read(List<List<PdfWord>> pages) =>
+        parseStatement([buildPdfSheet(pages)]);
+
+    test('may have dates outside its table', () {
+      final first = [
+        ...header(100),
+        ...row('03.12.2026', 'Market', '-600,00', '400,00', 120),
+        ...row('02.12.2026', 'Kafe', '-50,00', '1.000,00', 140),
+      ];
+      final last = row('01.12.2026', 'Maaş', '1.050,00', '1.050,00', 130);
+      final printed = [
+        w('21.12.2026', 42, 85, 800),
+        w('14:30', 88, 110, 800),
+        w('Enpara', 250, 280, 800),
+        w('08502223672', 283, 330, 800),
+        w('Sayfa'
+, 520, 540, 800),
+        w('1/2', 543, 553, 800),
+      ];
+      final onTop = [w('21.12.2026', 42, 85, 40), w('Ekstre', 122, 150, 40)];
+      // Not below the first column, but the first thing on its line.
+      final indented = [w('21.12.2026', 250, 293, 800)];
+      for (final pages in [
+        [
+          [...first, ...printed],
+          last,
+        ],
+        [
+          first,
+          [...onTop, ...last],
+        ],
+        [
+          first,
+          [...onTop, ...header(100), ...last],
+        ],
+        [
+          [...first, ...indented],
+          [...last, ...printed],
+        ],
+        [
+          // Close enough to be taken for a part of the last movement.
+          [...first, for (final p in printed) w(p.text, p.left, p.right, 160)],
+          last,
+        ],
+      ]) {
+        final statement = read(pages);
+        expect(
+          [for (final e in statement.entries) (e.description, e.amount)],
+          [('Market', -600), ('Kafe', -50), ('Maaş', 1050)],
+        );
+        expect(statement.brokenBalances, 0);
+      }
+      expect(read([[...first, ...printed], last]).bankName, 'Enpara');
+    });
+
+    test('is refused when a movement could not be read', () {
+      for (final (amount, balance, y) in [
+        ('1,050.00', '1,050.00', 160.0),
+        // On another line than its date.
+        ('1.050,00', '1.050,00', 172.0),
+      ]) {
+        expect(
+          () => read([
+            [
+              ...header(100),
+              ...row('03.12.2026', 'Market', '-600,00', '400,00', 120),
+              ...row('02.12.2026', 'Kafe', '-50,00', '1.000,00', 140),
+              w('01.12.2026', 42, 85, 160),
+              w('Maaş', 122, 150, 160),
+              w(amount, 413, 453, y),
+              w(balance, 513, 553, y),
+            ],
+          ]),
+          throwsA(isA<StatementUnreadableException>()),
+        );
+      }
+    });
+
+    test('may use other minus signs', () {
+      for (final minus in ['−', '–']) {
+        final statement = read([
+          [
+            ...header(100),
+            ...row('03.12.2026', 'Market', '600,00', '400,00', 120, sign: minus),
+            ...row('02.12.2026', 'Kafe', '${minus}50,00', '1.000,00', 140),
+            ...row('01.12.2026', 'Maaş', '1.050,00', '1.050,00', 160),
+          ],
+        ]);
+        expect(statement.entries.map((e) => e.amount), [-600, -50, 1050]);
+        expect(statement.entries.first.description, 'Market');
+      }
+    });
+  });
+
   group('classifyStatement', () {
+
     test('own transfers, holds and cancelled payments are left out', () {
       final result = _classify([
         _entry('FAST', 'AYŞE ÖRNEK*0829**1*FAST', 500),

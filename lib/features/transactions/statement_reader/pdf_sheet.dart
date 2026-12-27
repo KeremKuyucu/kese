@@ -106,8 +106,52 @@ class _Column {
   }
 }
 
-final RegExp _money = RegExp(r'^[+-]?\d{1,3}(?:\.?\d{3})*,\d{2}$');
+/// Banks also write a minus as `−` or `–`.
+final RegExp _money = RegExp(r'^[+\-−–]?\d{1,3}(?:\.?\d{3})*,\d{2}$');
+final RegExp _sign = RegExp(r'^[+\-−–]$');
 final RegExp _date = RegExp(r'^\d{2}[./-]\d{2}[./-]\d{2,4}');
+
+/// Times and page numbers, which say nothing about an amount.
+final RegExp _timeOrPage = RegExp(
+  r'^\d{1,2}(?::\d{2}){1,2}$|^\d{1,2}(?:/\d{1,2})?$',
+);
+
+String _withPlainMinus(String text) => text.replaceFirst(RegExp('^[−–]'), '-');
+
+bool _isFirstColumnDate(PdfWord word, List<_Column> columns) =>
+    _date.hasMatch(word.text) && columns.first.distanceTo(word) <= 25;
+
+/// The dates that begin a movement.
+
+///
+/// A date printed at the edge of a page may stand in the first column too, but
+/// has no amount. Anything near a date that could be one makes it a movement:
+/// a row must not get lost only because it could not be read.
+List<PdfWord> _findAnchors(List<PdfWord> words, List<_Column> columns) {
+  final dates = [
+    for (final word in words)
+      if (_isFirstColumnDate(word, columns)) word,
+  ];
+  final withAmount = <PdfWord>{};
+  if (dates.isEmpty) return dates;
+  for (final word in words) {
+    if (_date.hasMatch(word.text) || _timeOrPage.hasMatch(word.text)) continue;
+    final isUnderMoney = columns.any(
+      (column) => column.isMoney && column.distanceTo(word) <= 25,
+    );
+    // Elsewhere a footer may have phone and registry numbers.
+    if (!word.text.contains(
+      isUnderMoney ? RegExp(r'\d') : RegExp(r'\d[.,]\d{2}'),
+    )) {
+      continue;
+    }
+    final nearest = dates.reduce(
+      (a, b) => (b.y - word.y).abs() < (a.y - word.y).abs() ? b : a,
+    );
+    if ((nearest.y - word.y).abs() <= 30) withAmount.add(nearest);
+  }
+  return dates.where(withAmount.contains).toList();
+}
 
 /// Rebuilds table rows from positioned words.
 @visibleForTesting
@@ -120,38 +164,67 @@ StatementSheet buildPdfSheet(List<List<PdfWord>> pages) {
     if (header != null) {
       columns = header.columns;
       rows
-        ..addAll(_plainLines(words.where((w) => w.y < header.top)))
+        ..addAll(
+          _plainLines(
+            words.where((w) => w.y < header.top),
+            indent: header.columns.length,
+          ),
+        )
         ..add([for (final column in header.columns) column.label]);
     }
     if (columns == null) {
       rows.addAll(_plainLines(words));
       continue;
     }
-    final body = words.where((w) => header == null || w.y > header.bottom);
-    final table = _tableRows(body.toList(), columns);
-    // A lost first or last row would not show up in the running balance.
-    final dated = words.where(
-      (w) =>
-          _date.hasMatch(w.text) &&
-          w.y > (header?.top ?? 0) &&
-          columns!.first.distanceTo(w) <= 25,
+    final body = [
+      for (final word in words)
+        if (header == null || word.y > header.bottom) word,
+    ];
+    final anchors = _findAnchors(body, columns);
+    // Lines with a date that is no movement are not part of the table either.
+    bool isStray(PdfWord word) =>
+        _isFirstColumnDate(word, columns!) && !anchors.contains(word);
+    final others = {
+      for (final line in groupPdfLines(body))
+        if (line.any(isStray)) ...line,
+    };
+    final table = _tableRows(
+      [
+        for (final word in body)
+          if (!others.contains(word)) word,
+      ],
+      anchors,
+      columns,
     );
+    // A lost first or last row would not show up in the running balance.
+    final dated = _findAnchors([
+      for (final word in words)
+        if (word.y > (header?.top ?? 0)) word,
+    ], columns);
     if (dated.length != table.length) {
       throw const StatementUnreadableException(
         'PDF tablosundaki bazı satırlar ayrıştırılamadı.',
       );
     }
-    final tableEnd = dated.isEmpty ? 0 : dated.last.y + 30;
+    final tableEnd = anchors.fold(0.0, (y, w) => w.y + 30 > y ? w.y + 30 : y);
     rows
       ..addAll(table)
-      ..addAll(_plainLines(body.where((w) => w.y > tableEnd)));
+      ..addAll(
+        _plainLines(
+          body.where((w) => w.y > tableEnd || others.contains(w)),
+          // A date that begins such a line must not be taken for a movement.
+          indent: columns.length,
+        ),
+      );
   }
   return StatementSheet(rows);
 }
 
 /// Text outside the table: every line split at wide gaps, then every piece
-/// joined with the one right below it, because long names wrap.
-List<List<Object?>> _plainLines(Iterable<PdfWord> words) {
+/// joined with the one right below it, because long names wrap. [indent] is the
+/// number of columns to leave empty.
+List<List<Object?>> _plainLines(Iterable<PdfWord> words, {int indent = 0}) {
+  final empty = List<Object?>.filled(indent, null);
   final lines = <List<PdfWord>>[];
   for (final line in groupPdfLines(words)) {
     final pieces = <PdfWord>[];
@@ -173,12 +246,12 @@ List<List<Object?>> _plainLines(Iterable<PdfWord> words) {
     lines.add(pieces);
   }
   return [
-    for (final line in lines) [for (final piece in line) piece.text],
+    for (final line in lines) [...empty, for (final piece in line) piece.text],
     for (var i = 0; i + 1 < lines.length; i++)
       for (final piece in lines[i])
         for (final below in lines[i + 1])
           if ((below.left - piece.left).abs() < 3)
-            ['${piece.text} ${below.text}'],
+            [...empty, '${piece.text} ${below.text}'],
   ];
 }
 
@@ -250,12 +323,11 @@ List<List<PdfWord>> groupPdfLines(Iterable<PdfWord> words) {
   return null;
 }
 
-List<List<Object?>> _tableRows(List<PdfWord> words, List<_Column> columns) {
-  final anchors = [
-    for (final word in words)
-      if (_date.hasMatch(word.text) && columns.first.distanceTo(word) <= 25)
-        word,
-  ];
+List<List<Object?>> _tableRows(
+  List<PdfWord> words,
+  List<PdfWord> anchors,
+  List<_Column> columns,
+) {
   if (anchors.isEmpty) return const [];
 
   final cells = [
@@ -277,16 +349,20 @@ List<List<Object?>> _tableRows(List<PdfWord> words, List<_Column> columns) {
     if (!column.isMoney || column.distanceTo(word) > 25) continue;
     final row = nearestRow(word.y);
     if ((anchors[row].y - word.y).abs() > 6) continue;
-    var value = word;
+    var value = PdfWord(
+      _withPlainMinus(word.text),
+      left: word.left,
+      right: word.right,
+      y: word.y,
+    );
     for (final other in words) {
       if ((other.y - word.y).abs() > 5) continue;
       final gapBefore = word.left - other.right;
-      if ((other.text == '-' || other.text == '+') &&
-          gapBefore > -1 &&
-          gapBefore < 8) {
+      if (_sign.hasMatch(other.text) && gapBefore > -1 && gapBefore < 8) {
         used.add(other);
         value = PdfWord(
-          '${other.text}${word.text}',
+          '${_withPlainMinus(other.text)}${word.text}',
+
           left: other.left,
           right: word.right,
           y: word.y,

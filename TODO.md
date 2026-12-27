@@ -54,11 +54,12 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 ### Ekstre okuma (`lib/features/transactions/statement_reader/`)
 
-- [ ] `pdf_sheet.dart`: sayfa altındaki ya da ikinci sayfanın üstündeki bir tarih
+- [x] `pdf_sheet.dart`: sayfa altındaki ya da ikinci sayfanın üstündeki bir tarih
       yüzünden PDF'in tamamı reddediliyor. (yapay örnekle test)
-- [ ] `pdf_sheet.dart`: tutar `−` (U+2212) ile yazılmışsa gider, gelir olarak
+- [x] `pdf_sheet.dart`: tutar `−` (U+2212) ile yazılmışsa gider, gelir olarak
       okunuyor. (yapay örnekle test)
-- [ ] `statement_sample.dart`: sansürlü örnekte tireli numaralar tarih sanılıyor.
+- [x] `statement_sample.dart`:
+ sansürlü örnekte tireli numaralar tarih sanılıyor.
       "48-92-25-0012" → "48-92-25-0000", ilk altı hane açık gidiyor. Gün ve ay
       aralığı da kontrol edilmeli. (test)
 
