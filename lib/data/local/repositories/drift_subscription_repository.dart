@@ -38,6 +38,7 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
         row.renewalDate.month,
         row.renewalDate.day,
       ),
+      renewalDay: row.renewalDay,
       status: SubscriptionStatus.fromDbValue(row.status),
       paymentMethod: row.paymentMethod,
       autoRenew: row.autoRenew,
@@ -61,6 +62,7 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
       renewalDate: Value(
         DateTime(sub.renewalDate.year, sub.renewalDate.month, sub.renewalDate.day),
       ),
+      renewalDay: Value(sub.renewalDay),
       status: Value(sub.status.dbValue),
       paymentMethod: Value(sub.paymentMethod),
       autoRenew: Value(sub.autoRenew),
@@ -129,8 +131,7 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
     if (current == null) {
       return;
     }
-    final updated = current.copyWith(
-      renewalDate: current.nextRenewalDate(),
+    final updated = current.renewingOn(current.nextRenewalDate()).copyWith(
       updatedAt: _clock(),
       isSynced: false,
     );
@@ -157,9 +158,8 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
       renewal = current.nextRenewalDate(fromDate: renewal);
     }
 
-    final updated = current.copyWith(
+    final updated = current.renewingOn(renewal).copyWith(
       status: SubscriptionStatus.active,
-      renewalDate: renewal,
       autoRenew: true,
       updatedAt: now,
       isSynced: false,

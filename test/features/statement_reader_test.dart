@@ -262,6 +262,25 @@ void main() {
       expect(result.skipped, 7);
     });
 
+    test('the user\'s name in a note does not make it an own transfer', () {
+      final result = _classify([
+        _entry('EFT', 'ŞİRKET A.Ş.*AYŞE ÖRNEK ARALIK MAAŞ', 45000),
+        _entry('FAST', 'MEHMET YILMAZ*AYŞE ÖRNEK KİRA', -20000),
+        _entry('FAST', 'AYŞE ÖRNEK-Enpara hesabı', -100),
+      ]);
+      expect(result.skipped, 1);
+      expect(
+        [
+          for (final d in result.drafts)
+            (d.description, d.category, d.isSelected, d.isPerson),
+        ],
+        [
+          ('ŞİRKET A.Ş.', 'Maaş', true, false),
+          ('MEHMET YILMAZ', 'Finans', false, true),
+        ],
+      );
+    });
+
     test('people need a decision, shops, refunds and salaries do not', () {
       final result = _classify([
         _entry('POS', 'BİM', -40),

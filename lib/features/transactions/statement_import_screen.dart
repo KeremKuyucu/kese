@@ -149,11 +149,18 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         _annotate(draft, savedRecordId: duplicates[index]),
     ];
 
-    // Look up all logos at once instead of one by one while scrolling.
+    // Only shops are looked up, all at once instead of one by one while
+    // scrolling. Names of people stay on the device.
+    final logos = ref.read(merchantLogoServiceProvider);
+    await logos.keepPrivate([
+      for (final draft in annotated)
+        if (draft.isPerson) ...[draft.description, ?draft.bankDescription],
+    ]);
     unawaited(
-      ref.read(merchantLogoServiceProvider).resolveBatch([
+      logos.resolveBatch([
         for (final draft in annotated)
-          if (!draft.isIncome && draft.note == null) draft.description,
+          if (!draft.isIncome && !draft.isPerson && draft.note == null)
+            draft.description,
       ]),
     );
 
@@ -272,62 +279,85 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     AppHaptics.medium();
     setState(() => _saving = true);
 
-    final repo = ref.read(expenseRepositoryProvider);
+    final repository = ref.read(statementRepositoryProvider);
+    final linker = ref.read(subscriptionLinkerProvider);
+    final logos = ref.read(merchantLogoServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
     final now = ref.read(nowProvider);
-    final accountId = await _statementAccountId();
-    final unlinked = await _findUnlinked(_drafts, _result?.balance);
+    final balance = _result?.balance;
 
-    for (final expense in unlinked.expenses) {
-      await repo.updateExpense(expense.copyWith(accountId: accountId));
-    }
-    for (final draft in selected.where((d) => !d.isIncome)) {
-      await repo.addExpense(
-        Expense(
-          id: _uuid.v4(),
-          date: DateTime(draft.date.year, draft.date.month, draft.date.day),
-          description: draft.description,
-          amount: draft.amount,
-          currency: 'TRY',
-          category: draft.category,
-          subcategory: draft.subcategory,
-          bankDescription: draft.bankDescription,
-          subscriptionId: draft.subscriptionId,
-          accountId: accountId,
-          createdAt: now,
-          updatedAt: now,
-          isSynced: false,
-        ),
+    final _SavedRecords unlinked;
+    final List<Account> accountUpdates;
+    try {
+      final accountId = await _statementAccountId();
+      unlinked = await _findUnlinked(_drafts, balance);
+      // Planned again, now that every imported record is older than the balance.
+      accountUpdates = await _planAccountUpdates(balance);
+      // However they are filed, names of people are not looked up later.
+      await logos.keepPrivate([
+        for (final draft in selected)
+          if (draft.isPerson) draft.description,
+      ]);
+      await repository.saveStatement(
+        expenses: [
+          for (final expense in unlinked.expenses)
+            expense.copyWith(accountId: accountId),
+          for (final draft in selected.where((d) => !d.isIncome))
+            Expense(
+              id: _uuid.v4(),
+              date: DateTime(draft.date.year, draft.date.month, draft.date.day),
+              description: draft.description,
+              amount: draft.amount,
+              currency: 'TRY',
+              category: draft.category,
+              subcategory: draft.subcategory,
+              bankDescription: draft.bankDescription,
+              subscriptionId: draft.subscriptionId,
+              accountId: accountId,
+              createdAt: now,
+              updatedAt: now,
+            ),
+        ],
+        incomes: [
+          for (final income in unlinked.incomes)
+            income.copyWith(accountId: accountId),
+          for (final draft in selected.where((d) => d.isIncome))
+            Income(
+              id: _uuid.v4(),
+              date: DateTime(draft.date.year, draft.date.month, draft.date.day),
+              description: draft.description,
+              amount: draft.amount,
+              category: draft.category,
+              bankDescription: draft.bankDescription,
+              accountId: accountId,
+              createdAt: now,
+              updatedAt: now,
+            ),
+        ],
+        accounts: accountUpdates,
       );
-    }
-
-    final incomes = [
-      for (final income in unlinked.incomes)
-        income.copyWith(accountId: accountId),
-      for (final draft in selected.where((d) => d.isIncome))
-        Income(
-          id: _uuid.v4(),
-          date: DateTime(draft.date.year, draft.date.month, draft.date.day),
-          description: draft.description,
-          amount: draft.amount,
-          category: draft.category,
-          bankDescription: draft.bankDescription,
-          accountId: accountId,
-          createdAt: now,
-          updatedAt: now,
-        ),
-    ];
-    if (incomes.isNotEmpty) {
-      await ref.read(incomeRepositoryProvider).saveIncomes(incomes);
-    }
-
-    // Planned again, now that every imported record is older than the balance.
-    final accountUpdates = await _planAccountUpdates(_result?.balance);
-    if (accountUpdates.isNotEmpty) {
-      await ref.read(accountRepositoryProvider).saveAccounts(accountUpdates);
+    } catch (error) {
+      debugPrint('Ekstre kaydedilemedi: $error');
+      if (mounted) {
+        setState(() => _saving = false);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Kaydedilemedi, hiçbir kayıt eklenmedi. Tekrar dene.'),
+          ),
+        );
+      }
+      return;
     }
 
     final linkedIds = {for (final draft in selected) ?draft.subscriptionId};
-    await ref.read(subscriptionLinkerProvider).settle(linkedIds);
+    var isSettled = true;
+    try {
+      await linker.settle(linkedIds);
+    } catch (error) {
+      // The records are in, so saving again would only double them.
+      debugPrint('Abonelik tarihleri güncellenemedi: $error');
+      isSettled = false;
+    }
 
     if (mounted) {
       final linked = unlinked.expenses.length + unlinked.incomes.length;
@@ -340,10 +370,11 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       ].join(' ');
       final message = linkedIds.isEmpty
           ? imported
-          : '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.';
+          : isSettled
+          ? '$imported ${linkedIds.length} abonelik ödendi olarak işlendi.'
+          : '$imported Abonelik tarihleri güncellenemedi.';
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -377,7 +408,10 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildScreen(context));
+
+  Widget _buildScreen(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final semantic = context.semanticColors;
@@ -401,8 +435,10 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.home),
+          onPressed: _saving
+              ? null
+              : () =>
+                    context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         title: const Text('Ekstre Yükle'),
       ),
@@ -857,6 +893,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                     : MerchantLogoAvatar(
                         description: draft.description,
                         category: draft.category,
+                        isPerson: draft.isPerson,
                         size: 36,
                         borderRadius: 10,
                       ),

@@ -86,6 +86,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         guessGroup(_category, '$bankText ${_descController.text}');
   }
 
+  /// Whether the money went to a person, whose name is not looked up.
+  bool get _isPerson => _shownGroup == ExpenseCategories.toPerson;
+
   @override
   void initState() {
     super.initState();
@@ -159,12 +162,14 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     }
 
     final service = ref.read(merchantLogoServiceProvider);
-    final clientId = ref.read(brandfetchClientIdProvider);
+    final canSearchRemote =
+        BrandLogoConfig.hasClientId(ref.read(brandfetchClientIdProvider)) &&
+        !_isPerson;
 
     // Refresh prefixIcon live preview even before async suggestions arrive.
     if (mounted) {
       setState(() {
-        _loadingRemoteSuggestions = BrandLogoConfig.hasClientId(clientId);
+        _loadingRemoteSuggestions = canSearchRemote;
       });
     }
 
@@ -176,7 +181,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       });
     }());
 
-    if (!BrandLogoConfig.hasClientId(clientId)) {
+    if (!canSearchRemote) {
       return;
     }
 
@@ -260,6 +265,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     final repo = ref.read(expenseRepositoryProvider);
     final logoService = ref.read(merchantLogoServiceProvider);
     final pickedSuggestion = _selectedSuggestion;
+    final isPerson = _isPerson;
 
     if (_isEditing) {
       final initial = widget.initialExpense!;
@@ -309,7 +315,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       unawaited(
         logoService.cacheSuggestion(pickedSuggestion, rawInput: description),
       );
-    } else {
+    } else if (!isPerson) {
       unawaited(logoService.resolve(description));
     }
 
@@ -451,6 +457,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                             child: MerchantLogoAvatar(
                               description: _descController.text,
                               category: _category,
+                              isPerson: _isPerson,
                               size: 28,
                               borderRadius: 8,
                               domainHint: _selectedSuggestion?.domain,

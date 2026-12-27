@@ -12,9 +12,12 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_income_rep
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_transfer_repository.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
+import 'package:flutter_finance_tracker/data/remote/remote_table.dart';
 import 'package:flutter_finance_tracker/data/remote/supabase_remote_datasource.dart';
 import 'package:flutter_finance_tracker/data/sync/sync_service.dart';
+import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
 import 'package:flutter_finance_tracker/features/incomes/recurring_incomes.dart';
@@ -38,6 +41,41 @@ class _OfflineRemote implements RemoteDataSource {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw Exception('SocketException: offline');
+}
+
+/// Remote whose first download is answered when told to.
+class _SlowRemote implements RemoteDataSource {
+  final asked = Completer<void>();
+  final answer = Completer<void>();
+
+  @override
+  Future<List<T>> fetch<T extends SyncRecord>(
+    RemoteTable<T> table, {
+    DateTime? changedSince,
+  }) async {
+    if (!asked.isCompleted) asked.complete();
+    await answer.future;
+    return [
+      if (table.name == 'incomes')
+        Income(
+              id: 'old-account',
+              date: DateTime(2026, 12, 1),
+              description: 'Maaş',
+              amount: 1,
+              category: 'Maaş',
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              isSynced: true,
+            )
+            as T,
+    ];
+  }
+
+  @override
+  Future<List<CpiIndex>> fetchCpiIndices() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
 class _RejectingSync extends SyncControllerNotifier {
@@ -350,7 +388,7 @@ void main() {
     late ProviderContainer container;
     late SharedPreferences prefs;
 
-    setUp(() async {
+    Future<void> open(RemoteDataSource remote) async {
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
       db = AppDatabase(NativeDatabase.memory());
@@ -363,7 +401,7 @@ void main() {
         subscriptionRepository: DriftSubscriptionRepository(db: db),
         budgetRepository: DriftBudgetRepository(db: db),
         cpiRepository: DriftCpiRepository(db: db),
-        remoteDataSource: _OfflineRemote(),
+        remoteDataSource: remote,
         isAuthenticated: () => true,
       );
       container = ProviderContainer(
@@ -376,13 +414,17 @@ void main() {
         ],
       );
       await DriftIncomeRepository(db: db).saveIncome(salary());
-    });
+    }
 
-    tearDown(() async {
+    setUp(() => open(_OfflineRemote()));
+
+    Future<void> close() async {
       container.dispose();
       auth.dispose();
       await db.close();
-    });
+    }
+
+    tearDown(close);
 
     Future<int> storedIncomes() async =>
         (await DriftIncomeRepository(db: db).getIncomes()).length;
@@ -396,6 +438,20 @@ void main() {
       expect(await controller.signOut(discardPending: true), 0);
       expect(auth.currentUser, isNull);
       expect(await storedIncomes(), 0);
+    });
+
+    test('signing out drops a download that is still running', () async {
+      await close();
+      final remote = _SlowRemote();
+      await open(remote);
+      final sync = container.read(syncControllerProvider.notifier).syncNow();
+      await remote.asked.future;
+      final controller = container.read(authControllerProvider.notifier);
+      expect(await controller.signOut(), 0);
+      remote.answer.complete();
+      await sync;
+      expect(await storedIncomes(), 0);
+      expect(container.read(syncControllerProvider).phase, SyncPhase.idle);
     });
 
     test('a due monthly income is added once, even offline', () async {

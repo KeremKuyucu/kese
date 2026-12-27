@@ -1,7 +1,13 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_finance_tracker/app.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
+import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
+import 'package:flutter_finance_tracker/domain/models/account.dart';
+import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
+import 'package:flutter_finance_tracker/domain/repositories/statement_repository.dart';
+import 'package:flutter_finance_tracker/features/transactions/statement_import_screen.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_draft.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_file_picker.dart';
 import 'package:flutter_finance_tracker/features/transactions/statement_reader/local_statement_reader.dart';
@@ -38,6 +44,38 @@ class _FakeReader implements LocalStatementReader {
     required List<Expense> expenses,
     required List<Income> incomes,
   }) async => result;
+}
+
+/// Saves when told to, as a slow or a full disk would.
+class _SlowStatements implements StatementRepository {
+  final answer = Completer<void>();
+  int saves = 0;
+
+  @override
+  Future<void> saveStatement({
+    required List<Expense> expenses,
+    required List<Income> incomes,
+    required List<Account> accounts,
+  }) {
+    saves++;
+    return answer.future;
+  }
+}
+
+class _RecordingLogos implements BrandLogoRemoteDataSource {
+  final asked = <String>[];
+
+  @override
+  Future<BrandSuggestion?> findBestBrand(String query) async {
+    asked.add(query);
+    return null;
+  }
+
+  @override
+  Future<List<BrandSuggestion>> searchBrands(
+    String query, {
+    int limit = 5,
+  }) async => const [];
 }
 
 void main() {
@@ -378,6 +416,133 @@ void main() {
       container.read(transactionsFilterProvider).hasActiveFilter,
       isFalse,
     );
+  });
+
+  /// Reads a statement with a shop, a salary and a transfer to a person.
+  Future<ProviderContainer> openReview(
+    WidgetTester tester, {
+    StatementRepository? statements,
+    BrandLogoRemoteDataSource? logos,
+  }) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        ...buildMockAppOverrides(
+          refDate,
+          statementRepository: statements,
+          logoRemote: logos,
+        ),
+        statementFilePickerProvider.overrideWithValue(
+          _FakeFilePicker(
+            PickedStatementFile(bytes: Uint8List(8), fileName: 'a.xls'),
+          ),
+        ),
+        localStatementReaderProvider.overrideWithValue(
+          _FakeReader(
+            StatementReadResult(
+              period: 'Aralık 2026',
+              bankName: 'İş Bankası',
+              entryCount: 3,
+              drafts: [
+                StatementDraft(
+                  date: refDate,
+                  description: 'Köşe Tuhafiye',
+                  amount: 80,
+                  category: 'Diğer',
+                ),
+                StatementDraft(
+                  date: refDate,
+                  description: 'Aralık Maaşı',
+                  amount: 45000,
+                  category: 'Maaş',
+                  isIncome: true,
+                ),
+                // Saved as rent before, so it no longer needs a decision.
+                StatementDraft(
+                  date: refDate,
+                  description: 'Mehmet Yılmaz',
+                  bankDescription: 'MEHMET YILMAZ',
+                  amount: 20000,
+                  category: 'Konut',
+                  isPerson: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      container.read(goRouterProvider).push(AppRoutes.statementImport),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dosya seçmek için dokunun'));
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('the screen cannot be left while saving', (tester) async {
+    final statements = _SlowStatements();
+    await openReview(tester, statements: statements);
+    await tester.tap(find.text('Seçilenleri Kaydet (3)'));
+    await tester.pump();
+    expect(find.text('Kaydediliyor...'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(StatementImportScreen), findsOneWidget);
+
+    statements.answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(StatementImportScreen), findsNothing);
+    expect(find.text('2 harcama, 1 gelir içe aktarıldı.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed save is reported and can be repeated', (tester) async {
+    final statements = _SlowStatements();
+    await openReview(tester, statements: statements);
+    await tester.tap(find.text('Seçilenleri Kaydet (3)'));
+    await tester.pump();
+    statements.answer.completeError(Exception('disk full'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kaydedilemedi, hiçbir kayıt eklenmedi. Tekrar dene.'),
+      findsOneWidget,
+    );
+    expect(find.byType(StatementImportScreen), findsOneWidget);
+    await tester.tap(find.text('Seçilenleri Kaydet (3)'));
+    await tester.pumpAndSettle();
+    expect(statements.saves, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('only shops are looked up, before and after saving', (
+    tester,
+  ) async {
+    final logos = _RecordingLogos();
+    final container = await openReview(tester, logos: logos);
+    await tester.tap(find.text('Seçilenleri Kaydet (3)'));
+    await tester.pumpAndSettle();
+    container.read(goRouterProvider).go(AppRoutes.transactions);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mehmet Yılmaz'), findsOneWidget);
+    expect(logos.asked, contains('kose tuhafiye'));
+    expect(logos.asked.where((q) => q.contains('yilmaz')), isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a file that cannot be read says why', (tester) async {

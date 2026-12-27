@@ -165,6 +165,67 @@ void main() {
       expect(weekly.nextRenewalDate(), DateTime(2026, 12, 28));
     });
 
+    test('a renewal moved to a shorter month keeps its day', () {
+      final jan31 = Subscription(
+        id: 's1',
+        name: 'Aylık',
+        renewalDate: DateTime(2026, 1, 31),
+        createdAt: refDate,
+        updatedAt: refDate,
+      );
+      final feb = jan31.renewingOn(jan31.nextRenewalDate());
+      expect((feb.renewalDate, feb.billingDay), (DateTime(2026, 2, 28), 31));
+      expect(Subscription.fromJson(feb.toJson()).billingDay, 31);
+      expect(feb.copyWith(price: 5).nextRenewalDate(), DateTime(2026, 3, 31));
+      final mar = feb.renewingOn(feb.nextRenewalDate());
+      expect((mar.renewalDate, mar.renewalDay), (DateTime(2026, 3, 31), null));
+      // Counting ahead, as reminders do.
+      expect(
+        jan31.nextRenewalDate(fromDate: DateTime(2026, 2, 28)),
+        DateTime(2026, 3, 31),
+      );
+
+      // A date picked by the user wins, also when an app that does not know
+      // the day changed it.
+      final picked = feb.copyWith(renewalDate: DateTime(2026, 4, 30));
+      expect(picked.nextRenewalDate(), DateTime(2026, 5, 30));
+      final moved = mar.copyWith(
+        renewalDate: DateTime(2026, 3, 28),
+        renewalDay: 31,
+      );
+      expect(moved.nextRenewalDate(), DateTime(2026, 4, 28));
+
+      final leap = jan31.copyWith(
+        billingCycle: BillingCycle.yearly,
+        renewalDate: DateTime(2027, 2, 28),
+        renewalDay: 29,
+      );
+      expect(leap.nextRenewalDate(), DateTime(2028, 2, 29));
+    });
+
+    test('budget periods starting on the 31st stay at the month end', () {
+      final budget = Budget(
+        id: 'b',
+        name: 'Aylık',
+        amountLimit: 1000,
+        startDate: DateTime(2026, 1, 31),
+        createdAt: refDate,
+        updatedAt: refDate,
+      );
+      expect(budget.currentPeriodRange(DateTime(2026, 2, 10)), (
+        DateTime(2026, 1, 31),
+        DateTime(2026, 2, 27),
+      ));
+      expect(budget.currentPeriodRange(DateTime(2026, 3, 30)), (
+        DateTime(2026, 2, 28),
+        DateTime(2026, 3, 30),
+      ));
+      expect(budget.currentPeriodRange(DateTime(2026, 4, 5)), (
+        DateTime(2026, 3, 31),
+        DateTime(2026, 4, 29),
+      ));
+    });
+
     test('computes unrounded raw monthly and yearly equivalents', () {
       final yearly = Subscription(
         id: 'y1',

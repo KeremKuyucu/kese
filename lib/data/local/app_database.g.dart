@@ -3164,6 +3164,17 @@ class $SubscriptionEntriesTable extends SubscriptionEntries
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _renewalDayMeta = const VerificationMeta(
+    'renewalDay',
+  );
+  @override
+  late final GeneratedColumn<int> renewalDay = GeneratedColumn<int>(
+    'renewal_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -3275,6 +3286,7 @@ class $SubscriptionEntriesTable extends SubscriptionEntries
     currency,
     billingCycle,
     renewalDate,
+    renewalDay,
     status,
     paymentMethod,
     autoRenew,
@@ -3347,6 +3359,12 @@ class $SubscriptionEntriesTable extends SubscriptionEntries
       );
     } else if (isInserting) {
       context.missing(_renewalDateMeta);
+    }
+    if (data.containsKey('renewal_day')) {
+      context.handle(
+        _renewalDayMeta,
+        renewalDay.isAcceptableOrUnknown(data['renewal_day']!, _renewalDayMeta),
+      );
     }
     if (data.containsKey('status')) {
       context.handle(
@@ -3446,6 +3464,10 @@ class $SubscriptionEntriesTable extends SubscriptionEntries
         DriftSqlType.dateTime,
         data['${effectivePrefix}renewal_date'],
       )!,
+      renewalDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}renewal_day'],
+      ),
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -3500,6 +3522,7 @@ class SubscriptionEntry extends DataClass
   final String currency;
   final String billingCycle;
   final DateTime renewalDate;
+  final int? renewalDay;
   final String status;
   final String? paymentMethod;
   final bool autoRenew;
@@ -3517,6 +3540,7 @@ class SubscriptionEntry extends DataClass
     required this.currency,
     required this.billingCycle,
     required this.renewalDate,
+    this.renewalDay,
     required this.status,
     this.paymentMethod,
     required this.autoRenew,
@@ -3537,6 +3561,9 @@ class SubscriptionEntry extends DataClass
     map['currency'] = Variable<String>(currency);
     map['billing_cycle'] = Variable<String>(billingCycle);
     map['renewal_date'] = Variable<DateTime>(renewalDate);
+    if (!nullToAbsent || renewalDay != null) {
+      map['renewal_day'] = Variable<int>(renewalDay);
+    }
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || paymentMethod != null) {
       map['payment_method'] = Variable<String>(paymentMethod);
@@ -3566,6 +3593,9 @@ class SubscriptionEntry extends DataClass
       currency: Value(currency),
       billingCycle: Value(billingCycle),
       renewalDate: Value(renewalDate),
+      renewalDay: renewalDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(renewalDay),
       status: Value(status),
       paymentMethod: paymentMethod == null && nullToAbsent
           ? const Value.absent()
@@ -3597,6 +3627,7 @@ class SubscriptionEntry extends DataClass
       currency: serializer.fromJson<String>(json['currency']),
       billingCycle: serializer.fromJson<String>(json['billingCycle']),
       renewalDate: serializer.fromJson<DateTime>(json['renewalDate']),
+      renewalDay: serializer.fromJson<int?>(json['renewalDay']),
       status: serializer.fromJson<String>(json['status']),
       paymentMethod: serializer.fromJson<String?>(json['paymentMethod']),
       autoRenew: serializer.fromJson<bool>(json['autoRenew']),
@@ -3619,6 +3650,7 @@ class SubscriptionEntry extends DataClass
       'currency': serializer.toJson<String>(currency),
       'billingCycle': serializer.toJson<String>(billingCycle),
       'renewalDate': serializer.toJson<DateTime>(renewalDate),
+      'renewalDay': serializer.toJson<int?>(renewalDay),
       'status': serializer.toJson<String>(status),
       'paymentMethod': serializer.toJson<String?>(paymentMethod),
       'autoRenew': serializer.toJson<bool>(autoRenew),
@@ -3639,6 +3671,7 @@ class SubscriptionEntry extends DataClass
     String? currency,
     String? billingCycle,
     DateTime? renewalDate,
+    Value<int?> renewalDay = const Value.absent(),
     String? status,
     Value<String?> paymentMethod = const Value.absent(),
     bool? autoRenew,
@@ -3656,6 +3689,7 @@ class SubscriptionEntry extends DataClass
     currency: currency ?? this.currency,
     billingCycle: billingCycle ?? this.billingCycle,
     renewalDate: renewalDate ?? this.renewalDate,
+    renewalDay: renewalDay.present ? renewalDay.value : this.renewalDay,
     status: status ?? this.status,
     paymentMethod: paymentMethod.present
         ? paymentMethod.value
@@ -3681,6 +3715,9 @@ class SubscriptionEntry extends DataClass
       renewalDate: data.renewalDate.present
           ? data.renewalDate.value
           : this.renewalDate,
+      renewalDay: data.renewalDay.present
+          ? data.renewalDay.value
+          : this.renewalDay,
       status: data.status.present ? data.status.value : this.status,
       paymentMethod: data.paymentMethod.present
           ? data.paymentMethod.value
@@ -3705,6 +3742,7 @@ class SubscriptionEntry extends DataClass
           ..write('currency: $currency, ')
           ..write('billingCycle: $billingCycle, ')
           ..write('renewalDate: $renewalDate, ')
+          ..write('renewalDay: $renewalDay, ')
           ..write('status: $status, ')
           ..write('paymentMethod: $paymentMethod, ')
           ..write('autoRenew: $autoRenew, ')
@@ -3727,6 +3765,7 @@ class SubscriptionEntry extends DataClass
     currency,
     billingCycle,
     renewalDate,
+    renewalDay,
     status,
     paymentMethod,
     autoRenew,
@@ -3748,6 +3787,7 @@ class SubscriptionEntry extends DataClass
           other.currency == this.currency &&
           other.billingCycle == this.billingCycle &&
           other.renewalDate == this.renewalDate &&
+          other.renewalDay == this.renewalDay &&
           other.status == this.status &&
           other.paymentMethod == this.paymentMethod &&
           other.autoRenew == this.autoRenew &&
@@ -3767,6 +3807,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
   final Value<String> currency;
   final Value<String> billingCycle;
   final Value<DateTime> renewalDate;
+  final Value<int?> renewalDay;
   final Value<String> status;
   final Value<String?> paymentMethod;
   final Value<bool> autoRenew;
@@ -3785,6 +3826,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
     this.currency = const Value.absent(),
     this.billingCycle = const Value.absent(),
     this.renewalDate = const Value.absent(),
+    this.renewalDay = const Value.absent(),
     this.status = const Value.absent(),
     this.paymentMethod = const Value.absent(),
     this.autoRenew = const Value.absent(),
@@ -3804,6 +3846,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
     this.currency = const Value.absent(),
     this.billingCycle = const Value.absent(),
     required DateTime renewalDate,
+    this.renewalDay = const Value.absent(),
     this.status = const Value.absent(),
     this.paymentMethod = const Value.absent(),
     this.autoRenew = const Value.absent(),
@@ -3827,6 +3870,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
     Expression<String>? currency,
     Expression<String>? billingCycle,
     Expression<DateTime>? renewalDate,
+    Expression<int>? renewalDay,
     Expression<String>? status,
     Expression<String>? paymentMethod,
     Expression<bool>? autoRenew,
@@ -3846,6 +3890,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
       if (currency != null) 'currency': currency,
       if (billingCycle != null) 'billing_cycle': billingCycle,
       if (renewalDate != null) 'renewal_date': renewalDate,
+      if (renewalDay != null) 'renewal_day': renewalDay,
       if (status != null) 'status': status,
       if (paymentMethod != null) 'payment_method': paymentMethod,
       if (autoRenew != null) 'auto_renew': autoRenew,
@@ -3867,6 +3912,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
     Value<String>? currency,
     Value<String>? billingCycle,
     Value<DateTime>? renewalDate,
+    Value<int?>? renewalDay,
     Value<String>? status,
     Value<String?>? paymentMethod,
     Value<bool>? autoRenew,
@@ -3886,6 +3932,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
       currency: currency ?? this.currency,
       billingCycle: billingCycle ?? this.billingCycle,
       renewalDate: renewalDate ?? this.renewalDate,
+      renewalDay: renewalDay ?? this.renewalDay,
       status: status ?? this.status,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       autoRenew: autoRenew ?? this.autoRenew,
@@ -3922,6 +3969,9 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
     }
     if (renewalDate.present) {
       map['renewal_date'] = Variable<DateTime>(renewalDate.value);
+    }
+    if (renewalDay.present) {
+      map['renewal_day'] = Variable<int>(renewalDay.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -3966,6 +4016,7 @@ class SubscriptionEntriesCompanion extends UpdateCompanion<SubscriptionEntry> {
           ..write('currency: $currency, ')
           ..write('billingCycle: $billingCycle, ')
           ..write('renewalDate: $renewalDate, ')
+          ..write('renewalDay: $renewalDay, ')
           ..write('status: $status, ')
           ..write('paymentMethod: $paymentMethod, ')
           ..write('autoRenew: $autoRenew, ')
@@ -7384,6 +7435,7 @@ typedef $$SubscriptionEntriesTableCreateCompanionBuilder =
       Value<String> currency,
       Value<String> billingCycle,
       required DateTime renewalDate,
+      Value<int?> renewalDay,
       Value<String> status,
       Value<String?> paymentMethod,
       Value<bool> autoRenew,
@@ -7404,6 +7456,7 @@ typedef $$SubscriptionEntriesTableUpdateCompanionBuilder =
       Value<String> currency,
       Value<String> billingCycle,
       Value<DateTime> renewalDate,
+      Value<int?> renewalDay,
       Value<String> status,
       Value<String?> paymentMethod,
       Value<bool> autoRenew,
@@ -7457,6 +7510,11 @@ class $$SubscriptionEntriesTableFilterComposer
 
   ColumnFilters<DateTime> get renewalDate => $composableBuilder(
     column: $table.renewalDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get renewalDay => $composableBuilder(
+    column: $table.renewalDay,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7550,6 +7608,11 @@ class $$SubscriptionEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get renewalDay => $composableBuilder(
+    column: $table.renewalDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -7627,6 +7690,11 @@ class $$SubscriptionEntriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get renewalDate => $composableBuilder(
     column: $table.renewalDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get renewalDay => $composableBuilder(
+    column: $table.renewalDay,
     builder: (column) => column,
   );
 
@@ -7710,6 +7778,7 @@ class $$SubscriptionEntriesTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<String> billingCycle = const Value.absent(),
                 Value<DateTime> renewalDate = const Value.absent(),
+                Value<int?> renewalDay = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
                 Value<bool> autoRenew = const Value.absent(),
@@ -7728,6 +7797,7 @@ class $$SubscriptionEntriesTableTableManager
                 currency: currency,
                 billingCycle: billingCycle,
                 renewalDate: renewalDate,
+                renewalDay: renewalDay,
                 status: status,
                 paymentMethod: paymentMethod,
                 autoRenew: autoRenew,
@@ -7748,6 +7818,7 @@ class $$SubscriptionEntriesTableTableManager
                 Value<String> currency = const Value.absent(),
                 Value<String> billingCycle = const Value.absent(),
                 required DateTime renewalDate,
+                Value<int?> renewalDay = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
                 Value<bool> autoRenew = const Value.absent(),
@@ -7766,6 +7837,7 @@ class $$SubscriptionEntriesTableTableManager
                 currency: currency,
                 billingCycle: billingCycle,
                 renewalDate: renewalDate,
+                renewalDay: renewalDay,
                 status: status,
                 paymentMethod: paymentMethod,
                 autoRenew: autoRenew,

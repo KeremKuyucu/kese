@@ -6,6 +6,7 @@ import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/statement_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
@@ -76,6 +77,8 @@ List<Override> buildMockAppOverrides(
   List<Account> accounts = const [],
   List<Transfer> transfers = const [],
   IncomeRepository? incomeRepository,
+  StatementRepository? statementRepository,
+  BrandLogoRemoteDataSource? logoRemote,
 }) {
   return [
     nowProvider.overrideWithValue(refDate),
@@ -112,6 +115,15 @@ List<Override> buildMockAppOverrides(
       ref.onDispose(repo.dispose);
       return repo;
     }),
+    statementRepositoryProvider.overrideWith(
+      (ref) =>
+          statementRepository ??
+          InMemoryStatementRepository(
+            ref.watch(expenseRepositoryProvider),
+            ref.watch(incomeRepositoryProvider),
+            ref.watch(accountRepositoryProvider),
+          ),
+    ),
     transferRepositoryProvider.overrideWith((ref) {
       final repo = InMemoryTransferRepository(initialTransfers: transfers);
       ref.onDispose(repo.dispose);
@@ -140,10 +152,12 @@ List<Override> buildMockAppOverrides(
       ref.onDispose(repo.dispose);
       return repo;
     }),
-    brandfetchClientIdProvider.overrideWithValue(''),
+    brandfetchClientIdProvider.overrideWithValue(
+      logoRemote == null ? '' : 'test-client-id',
+    ),
     brandLogoNetworkImagesEnabledProvider.overrideWithValue(false),
     brandLogoRemoteDataSourceProvider.overrideWithValue(
-      const NoopBrandLogoRemoteDataSource(),
+      logoRemote ?? const NoopBrandLogoRemoteDataSource(),
     ),
     merchantLogoRepositoryProvider.overrideWith(
       (_) => InMemoryMerchantLogoRepository(),

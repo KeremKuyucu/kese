@@ -27,6 +27,11 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
   GeneratedColumn<bool> get _isSynced =>
       _table.columnsByName['is_synced']! as GeneratedColumn<bool>;
 
+  /// Adds or overwrites [records] changed on this device.
+  Future<void> saveLocal(List<T> records) => _db.batch((batch) {
+    batch.insertAllOnConflictUpdate(_table, records.map(_toCompanion).toList());
+  });
+
   /// Records, including deleted ones, whose latest change was not sent yet.
   Future<List<T>> getUnsynced() async {
     final rows = await (_db.select(

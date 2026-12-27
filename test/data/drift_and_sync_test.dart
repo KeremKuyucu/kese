@@ -9,6 +9,7 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_reposi
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_statement_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_subscription_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_transfer_repository.dart';
 import 'package:flutter_finance_tracker/data/remote/remote_table.dart';
@@ -36,6 +37,9 @@ class _FakeRemoteDataSource implements RemoteDataSource {
 
   /// Runs while an upsert is on its way, before its answer arrives.
   Future<void> Function()? duringUpsert;
+
+  /// Runs while a download is on its way, before its answer arrives.
+  Future<void> Function()? duringFetch;
   bool Function(SyncRecord record) isBad = (_) => false;
 
   final List<int> upsertSizes = [];
@@ -80,13 +84,17 @@ class _FakeRemoteDataSource implements RemoteDataSource {
   }) async {
     _connect();
     if (table.name == 'expenses') expenseFetches.add(changedSince);
-    return [
+    final answer = [
       for (final record in _table(table).values)
         if (changedSince == null
             ? record.deletedAt == null
             : !record.updatedAt.isBefore(changedSince))
           record as T,
     ];
+    final during = duringFetch;
+    duringFetch = null;
+    await during?.call();
+    return answer;
   }
 
   @override
@@ -552,6 +560,102 @@ void main() {
     });
   });
 
+  group('signing out while a sync is running', () {
+    Future<void> signOut() async {
+      syncService.endSession();
+      await db.clearRemoteCachedTables();
+    }
+
+    Future<List<String>> localIds() async => [
+      for (final e in await expenseRepo.getExpenses()) e.id,
+    ];
+
+    test('drops what is still being downloaded', () async {
+      remote.put(RemoteTables.expenses, expense('a'));
+      remote.duringFetch = signOut;
+      final result = await syncService.synchronize();
+      expect(result.succeeded, isFalse);
+      expect(result.errorMessage, isNull);
+      expect(await localIds(), isEmpty);
+    });
+
+    test('gives the next account a sync of its own', () async {
+      remote.put(RemoteTables.expenses, expense('a'));
+      late Future<SyncResult> next;
+      remote.duringFetch = () async {
+        await signOut();
+        // The server now answers for the other account.
+        remote.removeRow(RemoteTables.expenses, 'a');
+        remote.serverTime = DateTime.utc(2026, 12, 20);
+        remote.put(RemoteTables.expenses, expense('b'));
+        next = syncService.synchronize(scope: SyncScope.changes);
+      };
+      await syncService.synchronize(scope: SyncScope.changes);
+      expect((await next).succeeded, isTrue);
+      expect(await localIds(), ['b']);
+    });
+
+    test('does not send the remaining records to the next account', () async {
+      for (var i = 0; i < 201; i++) {
+        await expenseRepo.addExpense(expense('e$i'));
+      }
+      remote.duringUpsert = signOut;
+      await syncService.synchronize();
+      expect(remote.upsertSizes, [200]);
+    });
+  });
+
+  group('saving a statement', () {
+    late DriftStatementRepository statements;
+    var mutations = 0;
+
+    setUp(() {
+      mutations = 0;
+      statements = DriftStatementRepository(
+        db: db,
+        expenses: expenseRepo,
+        incomes: incomeRepo,
+        accounts: accountRepo,
+        clock: () => now,
+        onLocalMutation: () => mutations++,
+      );
+    });
+
+    Future<void> save() => statements.saveStatement(
+      expenses: [expense('e1'), expense('e2')],
+      incomes: [
+        Income(
+          id: 'i',
+          date: now,
+          description: 'Maaş',
+          amount: 45000,
+          category: 'Maaş',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      ],
+      accounts: const [],
+    );
+
+    test('stores everything and syncs once', () async {
+      await save();
+      expect(await expenseRepo.getExpenses(), hasLength(2));
+      expect(await incomeRepo.getIncomes(), hasLength(1));
+      expect(await syncService.countPending(), 3);
+      expect(mutations, 1);
+    });
+
+    test('stores nothing when a part of it fails', () async {
+      await db.customStatement(
+        'CREATE TRIGGER full BEFORE INSERT ON income_entries '
+        "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      await expectLater(save(), throwsA(anything));
+      expect(await expenseRepo.getExpenses(), isEmpty);
+      expect(mutations, 0);
+    });
+  });
+
   group('records the server refuses', () {
     setUp(() => remote.isBad = (r) => r is Expense && r.amount < 0);
 
@@ -743,8 +847,44 @@ void main() {
     }
   });
 
+  test('a subscription due on the 31st returns to it after February', () async {
+    await subRepo.addSubscription(
+      Subscription(
+        id: 's',
+        name: 'Spotify',
+        renewalDate: DateTime(2027, 1, 31),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    Future<DateTime> pay() async {
+      await subRepo.markAsPaid('s');
+      // Through the server and back, as on another device.
+      await syncService.synchronize();
+      await db.clearRemoteCachedTables();
+      await syncService.synchronize();
+      return (await subRepo.getSubscriptions()).single.renewalDate;
+    }
+
+    expect(
+      [await pay(), await pay(), await pay(), await pay()],
+      [
+        DateTime(2027, 2, 28),
+        DateTime(2027, 3, 31),
+        DateTime(2027, 4, 30),
+        DateTime(2027, 5, 31),
+      ],
+    );
+  });
+
+  /// Back to the shape before version 10.
+  Future<void> dropRenewalDay(AppDatabase db) => db.customStatement(
+    'ALTER TABLE subscription_entries DROP COLUMN renewal_day',
+  );
+
   /// Back to the shape before version 7.
   Future<void> dropAccounts(AppDatabase db) async {
+    await dropRenewalDay(db);
     await db.customStatement('DROP TABLE sync_checkpoints');
     await db.customStatement('DROP TABLE account_entries');
     await db.customStatement('DROP TABLE transfer_entries');
@@ -770,6 +910,32 @@ void main() {
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
+  test('Upgrading a version 9 database keeps subscriptions', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftSubscriptionRepository(db: old).addSubscription(
+      Subscription(
+        id: 's',
+        name: 'Spotify',
+        renewalDate: DateTime(2027, 1, 31),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await dropRenewalDay(old);
+    await old.customStatement('PRAGMA user_version = 9');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final repo = DriftSubscriptionRepository(db: upgraded);
+    await repo.markAsPaid('s');
+    final sub = (await repo.getSubscriptions()).single;
+    expect((sub.renewalDate, sub.renewalDay), (DateTime(2027, 2, 28), 31));
+  });
+
   test('Upgrading a version 3 database keeps existing expenses', () async {
     final dir = await Directory.systemTemp.createTemp('kese_migration');
     addTearDown(() => dir.delete(recursive: true));
@@ -788,6 +954,7 @@ void main() {
       ),
     );
     // Recreate the shape of the version 3 schema.
+    await dropRenewalDay(old);
     await old.customStatement('DROP TABLE income_entries');
     await old.customStatement(
       'ALTER TABLE expense_entries DROP COLUMN subscription_id',

@@ -13,6 +13,7 @@ import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/cpi_repository.dart';
 import '../../domain/repositories/expense_repository.dart';
 import '../../domain/repositories/income_repository.dart';
+import '../../domain/repositories/statement_repository.dart';
 import '../../domain/repositories/subscription_repository.dart';
 import '../../domain/repositories/transfer_repository.dart';
 import '../../features/auth/auth_providers.dart';
@@ -22,6 +23,7 @@ import '../local/repositories/drift_budget_repository.dart';
 import '../local/repositories/drift_cpi_repository.dart';
 import '../local/repositories/drift_expense_repository.dart';
 import '../local/repositories/drift_income_repository.dart';
+import '../local/repositories/drift_statement_repository.dart';
 import '../local/repositories/drift_subscription_repository.dart';
 import '../local/repositories/drift_transfer_repository.dart';
 import '../remote/supabase_remote_datasource.dart';
@@ -168,6 +170,25 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
     remoteDataSource: remote,
     isAuthenticated: () => ref.read(currentUserProvider) != null,
     clock: ref.watch(clockProvider),
+  );
+});
+
+final statementRepositoryProvider = Provider<StatementRepository>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final expenses = ref.watch(_driftExpenseRepositoryProvider);
+  final incomes = ref.watch(_driftIncomeRepositoryProvider);
+  final accounts = ref.watch(_driftAccountRepositoryProvider);
+  if (db == null || expenses == null || incomes == null || accounts == null) {
+    throw StateError('appDatabaseProvider overridden without statementRepositoryProvider');
+  }
+  return DriftStatementRepository(
+    db: db,
+    expenses: expenses,
+    incomes: incomes,
+    accounts: accounts,
+    clock: () => ref.read(nowProvider),
+    onLocalMutation: () =>
+        ref.read(syncControllerProvider.notifier).syncSilently(),
   );
 });
 

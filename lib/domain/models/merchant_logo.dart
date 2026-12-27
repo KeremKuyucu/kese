@@ -8,7 +8,10 @@ enum MerchantLogoSource {
   brandfetchSearch('brandfetch_search'),
   aiHint('ai_hint'),
   notFound('not_found'),
-  noApiKey('no_api_key');
+  noApiKey('no_api_key'),
+
+  /// The name of a person, which is never looked up.
+  person('person');
 
   const MerchantLogoSource(this.dbValue);
 

@@ -137,7 +137,7 @@ class SubscriptionMatcher {
       final target = DateTime.utc(
         year,
         month,
-        renewal.day > lastDay ? lastDay : renewal.day,
+        sub.billingDay > lastDay ? lastDay : sub.billingDay,
       );
       return day.difference(target).inDays.abs();
     }

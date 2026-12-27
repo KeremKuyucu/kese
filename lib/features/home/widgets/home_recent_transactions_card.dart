@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
@@ -83,6 +84,7 @@ class _RecentExpenseRow extends StatelessWidget {
         MerchantLogoAvatar(
           description: expense.description,
           category: expense.category,
+          isPerson: expense.subcategory == ExpenseCategories.toPerson,
           size: 38,
           borderRadius: 11,
         ),

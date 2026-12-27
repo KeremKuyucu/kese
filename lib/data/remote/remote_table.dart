@@ -113,7 +113,7 @@ abstract final class RemoteTables {
 
   static final subscriptions = RemoteTable<Subscription>(
     name: 'subscriptions',
-    columns: 'id, name, category, price, currency, billing_cycle, renewal_date, status, payment_method, auto_renew, url, notes, created_at, updated_at, deleted_at',
+    columns: 'id, name, category, price, currency, billing_cycle, renewal_date, renewal_day, status, payment_method, auto_renew, url, notes, created_at, updated_at, deleted_at',
     fromJson: (json) => Subscription.fromJson(json).copyWith(isSynced: true),
     toJson: (subscription) => {
       'id': subscription.id,
@@ -123,6 +123,7 @@ abstract final class RemoteTables {
       'currency': subscription.currency,
       'billing_cycle': subscription.billingCycle.dbValue,
       'renewal_date': _dateOnly(subscription.renewalDate),
+      'renewal_day': subscription.renewalDay,
       'status': subscription.status.dbValue,
       'payment_method': subscription.paymentMethod,
       'auto_renew': subscription.autoRenew,

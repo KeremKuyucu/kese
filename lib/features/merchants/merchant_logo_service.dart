@@ -238,6 +238,32 @@ class MerchantLogoService {
     await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
   }
 
+  /// Remembers that [names] belong to people, so that they are not sent to the
+  /// logo service even when they are filed under another category later.
+  Future<void> keepPrivate(Iterable<String> names) async {
+    final now = _clock();
+    final logos = <String, MerchantLogo>{};
+    for (final name in names) {
+      final key = MerchantNormalizer.normalize(name).normalizedKey;
+      final isKnownBrand =
+          PopularBrands.match(
+            key,
+            rawFolded: MerchantNormalizer.foldTurkish(name),
+          ) !=
+          null;
+      if (key.isEmpty || isKnownBrand) continue;
+      logos[key] = MerchantLogo(
+        normalizedKey: key,
+        source: MerchantLogoSource.person,
+        notFound: true,
+        updatedAt: now,
+      );
+    }
+    if (logos.isEmpty) return;
+    _memoryCache.addAll(logos);
+    await _repository.upsertAll(logos.values.toList());
+  }
+
   /// Saves a user-selected autocomplete suggestion into memory and Drift cache.
   Future<void> cacheSuggestion(
     BrandSuggestion suggestion, {
@@ -352,6 +378,9 @@ class MerchantLogoService {
   }
 
   bool _isStale(MerchantLogo logo) {
+    if (logo.source == MerchantLogoSource.person) {
+      return false;
+    }
     if (logo.source == MerchantLogoSource.noApiKey &&
         BrandLogoConfig.hasClientId(_clientId)) {
       return true;

@@ -1,3 +1,4 @@
+import '../../../core/constants/categories.dart';
 import '../../../core/utils/bank_name_cleaner.dart';
 import '../../../core/utils/merchant_normalizer.dart';
 import '../../../domain/models/account.dart';
@@ -50,6 +51,8 @@ class StatementOwner {
     final type = _fold(entry.type);
     final text = _fold(entry.description);
     final compact = entry.description.replaceAll(' ', '');
+    final counterparty = _counterparty(entry.description);
+    final foldedCounterparty = _fold(counterparty);
     final isTransfer = RegExp(
       r'\b(fast|eft|havale|transfer\w*|virman|para yatirma)\b',
     ).hasMatch(type);
@@ -57,10 +60,12 @@ class StatementOwner {
     final isOwn =
         entry.ownPot == AccountKind.savings ||
         (isTransfer &&
-            (names.any((name) => name.hasMatch(text)) ||
+            // Only as the other side: salaries and rents often carry the
+            // user's name in their note.
+            (names.any((name) => name.hasMatch(foldedCounterparty)) ||
                 RegExp(r'\bhesabim').hasMatch(text) ||
                 owner.ibans.any(compact.contains) ||
-                banks.contains(_fold(_counterparty(entry.description)))));
+                banks.contains(foldedCounterparty)));
 
     if (entry.amount == 0 || isOwn || cancelled.contains(i)) {
       skipped++;
@@ -73,6 +78,7 @@ class StatementOwner {
     var category = '';
     String? group;
     String? note;
+    var isPerson = false;
     if (isTransfer && RegExp(r'^(ucret|bsmv)\b').hasMatch(text)) {
       name = '${entry.type} ücreti';
       category = 'Finans';
@@ -83,11 +89,12 @@ class StatementOwner {
       group = isIncome ? null : 'Yatırım';
       note = 'Yatırım aktarımı';
     } else if (isTransfer) {
-      bankText = _counterparty(entry.description);
+      bankText = counterparty;
       name = bankText;
       final isCompany = RegExp(
         r'\b(a s|as|anonim|ltd|limited|sirketi|ticaret|san|tic)\b',
-      ).hasMatch(_fold(bankText));
+      ).hasMatch(foldedCounterparty);
+      isPerson = !isCompany;
       if (isIncome) {
         if (RegExp(r'\b(maas|ucret odemesi)').hasMatch(text)) {
           category = 'Maaş';
@@ -95,13 +102,15 @@ class StatementOwner {
             .hasMatch(text)) {
           category = 'Burs';
         } else {
-          final isRelative = surnames.contains(_fold(bankText).split(' ').last);
+          final isRelative = surnames.contains(
+            foldedCounterparty.split(' ').last,
+          );
           category = isRelative ? 'Aile Desteği' : 'Diğer';
           note = 'Gelen transfer';
         }
       } else if (!isCompany) {
         category = 'Finans';
-        group = 'Kişiye Transfer';
+        group = ExpenseCategories.toPerson;
         note = 'Giden transfer';
       }
     } else if (isCash) {
@@ -140,6 +149,7 @@ class StatementOwner {
         category: category,
         subcategory: group,
         isIncome: isIncome,
+        isPerson: isPerson,
         note: note,
         isSelected: note == null,
       ),

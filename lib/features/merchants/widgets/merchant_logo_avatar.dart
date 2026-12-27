@@ -22,6 +22,7 @@ class MerchantLogoAvatar extends ConsumerWidget {
     this.borderRadius = 12.0,
     this.domainHint,
     this.logoUrlHint,
+    this.isPerson = false,
   });
 
   final String description;
@@ -35,8 +36,14 @@ class MerchantLogoAvatar extends ConsumerWidget {
   final String? domainHint;
   final String? logoUrlHint;
 
+  /// Whether [description] is somebody's name. It is not looked up then.
+  final bool isPerson;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (isPerson) {
+      return _buildFallback(context);
+    }
     final semantic = context.semanticColors;
     final clientId = ref.watch(brandfetchClientIdProvider);
     final networkEnabled = ref.watch(brandLogoNetworkImagesEnabledProvider);

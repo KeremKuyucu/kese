@@ -124,7 +124,7 @@ class Budget implements SyncRecord {
   /// Computes the active `[start, end]` calendar window containing
   /// [referenceDate] (or starting at [startDate] when in the future).
   (DateTime start, DateTime end) currentPeriodRange(DateTime referenceDate) {
-    var windowStart = DateTime(startDate.year, startDate.month, startDate.day);
+    final first = DateTime(startDate.year, startDate.month, startDate.day);
     final ref = DateTime(
       referenceDate.year,
       referenceDate.month,
@@ -132,52 +132,33 @@ class Budget implements SyncRecord {
     );
 
     if (periodType == BudgetPeriodType.custom) {
-      final rawEnd = endDate ?? windowStart;
+      final rawEnd = endDate ?? first;
       final endDay = DateTime(rawEnd.year, rawEnd.month, rawEnd.day);
-      return (windowStart, endDay.isBefore(windowStart) ? windowStart : endDay);
+      return (first, endDay.isBefore(first) ? first : endDay);
     }
 
-    DateTime endFor(DateTime start) {
-      return switch (periodType) {
-        BudgetPeriodType.weekly => DateTime(
-          start.year,
-          start.month,
-          start.day + 6,
-        ),
-        BudgetPeriodType.monthly => _periodEndForMonths(start, 1),
-        BudgetPeriodType.yearly => _periodEndForMonths(start, 12),
-        BudgetPeriodType.custom => start,
-      };
+    // Counted from the first day each time: going from period to period would
+    // turn the 31st into the 28th after the first February.
+    DateTime startOf(int index) => switch (periodType) {
+      BudgetPeriodType.weekly => DateTime(
+        first.year,
+        first.month,
+        first.day + 7 * index,
+      ),
+      BudgetPeriodType.monthly => _addMonthsClamped(first, index),
+      BudgetPeriodType.yearly => _addMonthsClamped(first, 12 * index),
+      BudgetPeriodType.custom => first,
+    };
+    DateTime endOf(int index) {
+      final next = startOf(index + 1);
+      return DateTime(next.year, next.month, next.day - 1);
     }
 
-    DateTime nextStartAfter(DateTime start) {
-      return switch (periodType) {
-        BudgetPeriodType.weekly => DateTime(
-          start.year,
-          start.month,
-          start.day + 7,
-        ),
-        BudgetPeriodType.monthly => _addMonthsClamped(start, 1),
-        BudgetPeriodType.yearly => _addMonthsClamped(start, 12),
-        BudgetPeriodType.custom => start,
-      };
+    var index = 0;
+    while (ref.isAfter(endOf(index))) {
+      index++;
     }
-
-    if (ref.isBefore(windowStart)) {
-      return (windowStart, endFor(windowStart));
-    }
-
-    var windowEnd = endFor(windowStart);
-    while (ref.isAfter(windowEnd)) {
-      windowStart = nextStartAfter(windowStart);
-      windowEnd = endFor(windowStart);
-    }
-    return (windowStart, windowEnd);
-  }
-
-  static DateTime _periodEndForMonths(DateTime start, int months) {
-    final nextStart = _addMonthsClamped(start, months);
-    return DateTime(nextStart.year, nextStart.month, nextStart.day - 1);
+    return (startOf(index), endOf(index));
   }
 
   static DateTime _addMonthsClamped(DateTime date, int monthsToAdd) {

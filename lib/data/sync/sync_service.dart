@@ -137,6 +137,19 @@ class SyncService {
   /// Work asked for while a sync was already running.
   SyncScope? _queued;
 
+  /// Counts the accounts used so far. A sync that started for an earlier one
+  /// must not write anything any more.
+  int _session = 0;
+
+  /// Abandons the running sync, whose account is being signed out. Call this
+  /// right before clearing its records: what is still on its way from the
+  /// server is dropped, and the next account gets a sync of its own.
+  void endSession() {
+    _session++;
+    _running = null;
+    _queued = null;
+  }
+
   /// Syncs as much as [scope] says. A call during a running sync is added to it
   /// and gets the same result.
   Future<SyncResult> synchronize({SyncScope scope = SyncScope.full}) {
@@ -157,11 +170,17 @@ class SyncService {
   }
 
   Future<SyncResult> _run(SyncScope first) async {
+    final session = _session;
+    void checkActive() {
+      if (session != _session) throw const _SessionEnded();
+    }
+
     try {
       SyncScope? scope = first;
       while (scope != null && _isAuthenticated()) {
         _queued = null;
-        await _syncOnce(scope);
+        await _syncOnce(scope, checkActive);
+        checkActive();
         scope = _queued;
       }
       final rejected = [for (final c in _channels) ...c.rejectedLabels];
@@ -172,6 +191,10 @@ class SyncService {
         rejected: rejected,
       );
     } catch (error) {
+      // An error of an abandoned sync is no news for the next account either.
+      if (session != _session) {
+        return const SyncResult(succeeded: false, skippedUnauthenticated: true);
+      }
       return SyncResult(
         succeeded: false,
         errorMessage: _friendlyError(error),
@@ -179,31 +202,32 @@ class SyncService {
         rejected: [for (final c in _channels) ...c.rejectedLabels],
       );
     } finally {
-      _running = null;
-      _queued = null;
+      if (session == _session) {
+        _running = null;
+        _queued = null;
+      }
     }
   }
 
-  Future<void> _syncOnce(SyncScope scope) async {
+  Future<void> _syncOnce(SyncScope scope, void Function() checkActive) async {
     final isFull = scope == SyncScope.full;
     for (final channel in _channels) {
-      await channel.push(retryRejected: isFull);
+      await channel.push(retryRejected: isFull, checkActive: checkActive);
     }
     if (scope == SyncScope.push) {
       return;
     }
     final now = _clock();
     for (final channel in _channels) {
-      await channel.pull(isFull: isFull, now: now);
+      await channel.pull(isFull: isFull, now: now, checkActive: checkActive);
     }
     final cpiPulledAt = await _cpiRepo.lastPulledAt();
     if (isFull ||
         cpiPulledAt == null ||
         now.difference(cpiPulledAt).abs() > _cpiMaxAge) {
-      await _cpiRepo.replaceAllFromRemote(
-        await _remote.fetchCpiIndices(),
-        pulledAt: now,
-      );
+      final indices = await _remote.fetchCpiIndices();
+      checkActive();
+      await _cpiRepo.replaceAllFromRemote(indices, pulledAt: now);
     }
     if (isFull) {
       try {
@@ -235,6 +259,10 @@ class SyncService {
   }
 }
 
+class _SessionEnded implements Exception {
+  const _SessionEnded();
+}
+
 @immutable
 class SyncResult {
   const SyncResult({
@@ -250,6 +278,8 @@ class SyncResult {
   final DateTime? syncedAt;
   final String? errorMessage;
   final int pendingChanges;
+
+  /// Nobody was signed in, or the account changed before the sync was done.
   final bool skippedUnauthenticated;
 
   /// Names of the records the server refused; the others were synced.
@@ -269,6 +299,14 @@ class SyncControllerNotifier extends Notifier<SyncState> {
   @override
   SyncState build() => const SyncState();
 
+  /// Removes the records of the account that was used until now.
+  Future<void> clearLocalData() async {
+    ref.read(syncServiceProvider)?.endSession();
+    _lastPulledAt = null;
+    state = const SyncState();
+    await ref.read(appDatabaseProvider)?.clearRemoteCachedTables();
+  }
+
   /// Clears cached records that belong to a different account, so they are
   /// neither shown to nor uploaded into the account that just signed in.
   Future<void> _claimLocalData(String userId) async {
@@ -281,7 +319,7 @@ class SyncControllerNotifier extends Notifier<SyncState> {
       return;
     }
     if (owner != null) {
-      await ref.read(appDatabaseProvider)?.clearRemoteCachedTables();
+      await clearLocalData();
     }
     await prefs.setString(_ownerKey, userId);
   }
@@ -297,8 +335,8 @@ class SyncControllerNotifier extends Notifier<SyncState> {
       return const SyncResult(succeeded: false, skippedUnauthenticated: true);
     }
 
-    state = state.copyWith(phase: SyncPhase.syncing, clearError: true);
     await _claimLocalData(user.id);
+    state = state.copyWith(phase: SyncPhase.syncing, clearError: true);
     final result = await service.synchronize(scope: scope);
 
     if (result.skippedUnauthenticated) {

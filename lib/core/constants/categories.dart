@@ -22,6 +22,9 @@ class CategoryMeta {
 
 /// Standard expense categories aligned with Turkish finance tracking.
 abstract final class ExpenseCategories {
+  /// Group of money sent to people, whose names must not leave the device.
+  static const String toPerson = 'Kişiye Transfer';
+
   static const List<CategoryMeta> all = [
     CategoryMeta(
       key: 'Yeme-İçme',
@@ -121,7 +124,7 @@ abstract final class ExpenseCategories {
       icon: Icons.account_balance_outlined,
       color: Color(0xFF8D9EFF),
       groups: [
-        'Kişiye Transfer',
+        toPerson,
         'Hesaba Yükleme',
         'Yatırım',
         'Nakit Çekim',

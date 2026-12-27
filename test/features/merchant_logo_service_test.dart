@@ -37,6 +37,31 @@ void main() {
     expect(remoteCalls, 0);
   });
 
+  test('names of people are never sent, however old they are', () async {
+    final asked = <String>[];
+    final repo = InMemoryMerchantLogoRepository();
+    MerchantLogoService open(DateTime time) => MerchantLogoService(
+      repository: repo,
+      remote: BrandfetchRemoteDataSource(
+        clientId: 'test-client-id',
+        httpClient: MockClient((request) async {
+          asked.add(request.url.pathSegments.last);
+          return http.Response('[]', 200);
+        }),
+      ),
+      clientId: 'test-client-id',
+      clock: () => time,
+    );
+
+    await open(now).keepPrivate(['Mehmet Yılmaz', 'MIGROS TICARET']);
+    final later = open(DateTime(2027, 12, 21));
+    expect((await later.resolve('MEHMET YILMAZ')).notFound, isTrue);
+    expect((await later.resolve('Migros')).domain, 'migros.com.tr');
+    expect(asked, isEmpty);
+    await later.resolve('Köşe Tuhafiye');
+    expect(asked, hasLength(1));
+  });
+
   test('Brandfetch hit is cached and never calls API twice', () async {
     var remoteCalls = 0;
     final remote = BrandfetchRemoteDataSource(

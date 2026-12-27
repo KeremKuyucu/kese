@@ -52,6 +52,7 @@ class Subscription implements SyncRecord {
     this.currency = 'TRY',
     this.billingCycle = BillingCycle.monthly,
     required this.renewalDate,
+    this.renewalDay,
     this.status = SubscriptionStatus.active,
     this.paymentMethod,
     this.autoRenew = true,
@@ -71,6 +72,10 @@ class Subscription implements SyncRecord {
   final String currency;
   final BillingCycle billingCycle;
   final DateTime renewalDate;
+
+  /// Day of the month the bank charges, kept while [renewalDate] is earlier only
+  /// because its month is shorter (Jan 31 -> Feb 28). Use [billingDay] to read it.
+  final int? renewalDay;
   final SubscriptionStatus status;
   final String? paymentMethod;
   final bool autoRenew;
@@ -120,26 +125,48 @@ class Subscription implements SyncRecord {
     return renewalDay.difference(refDay).inDays;
   }
 
-  /// Advances [renewalDate] by one [billingCycle], clamping month-end dates
-  /// (e.g. Jan 31 -> Feb 28) and leap-day renewals (Feb 29 -> Feb 28).
+  /// The day of the month renewals fall on, e.g. 31 while [renewalDate] is
+  /// Feb 28.
+  int get billingDay {
+    final day = renewalDay;
+    final lastDay = _lastDayOf(renewalDate.year, renewalDate.month);
+    // On any other date, someone has picked a new one since.
+    final isClamped =
+        day != null && day > lastDay && renewalDate.day == lastDay;
+    return isClamped ? day : renewalDate.day;
+  }
+
+  /// The renewal after [fromDate], which is [renewalDate] or a later renewal.
+  ///
+  /// Months without the [billingDay] use their last day (Jan 31 -> Feb 28 ->
+  /// Mar 31), and so do leap-day renewals (Feb 29 -> Feb 28).
   DateTime nextRenewalDate({DateTime? fromDate}) {
     final base = fromDate ?? renewalDate;
     return switch (billingCycle) {
       BillingCycle.weekly => DateTime(base.year, base.month, base.day + 7),
-      BillingCycle.monthly => _addMonthsClamped(base, 1),
-      BillingCycle.yearly => _addMonthsClamped(base, 12),
+      BillingCycle.monthly => _billingDateIn(base.year, base.month + 1),
+      BillingCycle.yearly => _billingDateIn(base.year + 1, base.month),
     };
   }
 
-  static DateTime _addMonthsClamped(DateTime date, int monthsToAdd) {
-    final totalMonths = (date.year * 12 + (date.month - 1)) + monthsToAdd;
-    final targetYear = totalMonths ~/ 12;
-    final targetMonth = (totalMonths % 12) + 1;
-    final lastDayOfTarget = DateTime(targetYear, targetMonth + 1, 0).day;
-    final targetDay = date.day > lastDayOfTarget ? lastDayOfTarget : date.day;
-    return DateTime(targetYear, targetMonth, targetDay);
+  DateTime _billingDateIn(int year, int month) {
+    final lastDay = _lastDayOf(year, month);
+    return DateTime(year, month, billingDay > lastDay ? lastDay : billingDay);
   }
 
+  static int _lastDayOf(int year, int month) => DateTime(year, month + 1, 0).day;
+
+  /// This subscription with [date], one of its own renewals, as the next one.
+  Subscription renewingOn(DateTime date) {
+    final isClamped =
+        billingCycle != BillingCycle.weekly && billingDay > date.day;
+    return copyWith(
+      renewalDate: date,
+      renewalDay: isClamped ? billingDay : null,
+    );
+  }
+
+  /// A new [renewalDate] brings its own day unless [renewalDay] is given too.
   Subscription copyWith({
     String? id,
     String? name,
@@ -148,6 +175,7 @@ class Subscription implements SyncRecord {
     String? currency,
     BillingCycle? billingCycle,
     DateTime? renewalDate,
+    int? renewalDay,
     SubscriptionStatus? status,
     String? paymentMethod,
     bool clearPaymentMethod = false,
@@ -170,6 +198,11 @@ class Subscription implements SyncRecord {
       currency: currency ?? this.currency,
       billingCycle: billingCycle ?? this.billingCycle,
       renewalDate: renewalDate ?? this.renewalDate,
+      renewalDay:
+          renewalDay ??
+          (renewalDate == null || renewalDate == this.renewalDate
+              ? this.renewalDay
+              : null),
       status: status ?? this.status,
       paymentMethod: clearPaymentMethod
           ? null
@@ -202,6 +235,7 @@ class Subscription implements SyncRecord {
         (json['billing_cycle'] as String?) ?? 'monthly',
       ),
       renewalDate: DateTime.parse(json['renewal_date'] as String),
+      renewalDay: json['renewal_day'] as int?,
       status: SubscriptionStatus.fromDbValue(
         (json['status'] as String?) ?? 'active',
       ),
@@ -232,6 +266,7 @@ class Subscription implements SyncRecord {
       'currency': currency,
       'billing_cycle': billingCycle.dbValue,
       'renewal_date': '$year-$month-$day',
+      'renewal_day': renewalDay,
       'status': status.dbValue,
       'payment_method': paymentMethod,
       'auto_renew': autoRenew,
@@ -255,6 +290,7 @@ class Subscription implements SyncRecord {
             other.currency == currency &&
             other.billingCycle == billingCycle &&
             other.renewalDate == renewalDate &&
+            other.renewalDay == renewalDay &&
             other.status == status &&
             other.paymentMethod == paymentMethod &&
             other.autoRenew == autoRenew &&
@@ -275,6 +311,7 @@ class Subscription implements SyncRecord {
     currency,
     billingCycle,
     renewalDate,
+    renewalDay,
     status,
     paymentMethod,
     autoRenew,

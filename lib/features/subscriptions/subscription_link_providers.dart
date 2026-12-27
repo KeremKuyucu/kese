@@ -121,9 +121,7 @@ class SubscriptionLinker {
           .reduce((a, b) => a.isAfter(b) ? a : b);
       final renewal = SubscriptionMatcher.renewalAfterCharge(sub, newest);
       if (renewal != sub.renewalDate) {
-        await subscriptions.updateSubscription(
-          sub.copyWith(renewalDate: renewal),
-        );
+        await subscriptions.updateSubscription(sub.renewingOn(renewal));
       }
     }
   }

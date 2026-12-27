@@ -90,10 +90,7 @@ class AuthControllerNotifier extends Notifier<AuthActionState> {
         }
       }
       await ref.read(authServiceProvider).signOut();
-      final db = ref.read(appDatabaseProvider);
-      if (db != null) {
-        await db.clearRemoteCachedTables();
-      }
+      await ref.read(syncControllerProvider.notifier).clearLocalData();
       state = const AuthActionState(isLoading: false);
     } catch (error) {
       state = AuthActionState(

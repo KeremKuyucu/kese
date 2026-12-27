@@ -14,6 +14,7 @@ import 'package:flutter_finance_tracker/domain/repositories/cpi_repository.dart'
 import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/merchant_logo_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/statement_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/transfer_repository.dart';
 
@@ -204,9 +205,7 @@ class InMemorySubscriptionRepository implements SubscriptionRepository {
       return;
     }
     final current = _items[index];
-    final nextDate = current.nextRenewalDate();
-    _items[index] = current.copyWith(
-      renewalDate: nextDate,
+    _items[index] = current.renewingOn(current.nextRenewalDate()).copyWith(
       updatedAt: _clock(),
       isSynced: false,
     );
@@ -231,9 +230,8 @@ class InMemorySubscriptionRepository implements SubscriptionRepository {
       renewal = current.nextRenewalDate(fromDate: renewal);
     }
 
-    _items[index] = current.copyWith(
+    _items[index] = current.renewingOn(renewal).copyWith(
       status: SubscriptionStatus.active,
-      renewalDate: renewal,
       autoRenew: true,
       updatedAt: now,
       isSynced: false,
@@ -553,5 +551,27 @@ class InMemoryTransferRepository implements TransferRepository {
   @override
   void dispose() {
     _controller.close();
+  }
+}
+
+/// Passes everything on to the other repositories.
+class InMemoryStatementRepository implements StatementRepository {
+  InMemoryStatementRepository(this._expenses, this._incomes, this._accounts);
+
+  final ExpenseRepository _expenses;
+  final IncomeRepository _incomes;
+  final AccountRepository _accounts;
+
+  @override
+  Future<void> saveStatement({
+    required List<Expense> expenses,
+    required List<Income> incomes,
+    required List<Account> accounts,
+  }) async {
+    for (final expense in expenses) {
+      await _expenses.addExpense(expense);
+    }
+    await _incomes.saveIncomes(incomes);
+    await _accounts.saveAccounts(accounts);
   }
 }

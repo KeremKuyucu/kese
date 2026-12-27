@@ -34,6 +34,7 @@ class SubscriptionEntries extends Table {
   TextColumn get currency => text().withDefault(const Constant('TRY'))();
   TextColumn get billingCycle => text().withDefault(const Constant('monthly'))();
   DateTimeColumn get renewalDate => dateTime()();
+  IntColumn get renewalDay => integer().nullable()();
   TextColumn get status => text().withDefault(const Constant('active'))();
   TextColumn get paymentMethod => text().nullable()();
   BoolColumn get autoRenew => boolean().withDefault(const Constant(true))();
@@ -183,7 +184,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -223,6 +224,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 9) {
         await m.createTable(transferEntries);
+      }
+      if (from < 10) {
+        await m.addColumn(subscriptionEntries, subscriptionEntries.renewalDay);
       }
     },
   );

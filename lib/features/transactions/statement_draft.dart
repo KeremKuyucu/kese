@@ -17,6 +17,7 @@ class StatementDraft {
     this.matchedSubscriptionId,
     this.linkToSubscription = true,
     this.isIncome = false,
+    this.isPerson = false,
     this.note,
   });
 
@@ -41,6 +42,9 @@ class StatementDraft {
 
   /// Money that came in; [category] is then one of the income categories.
   final bool isIncome;
+
+  /// The other side is a person as far as one can tell, not a shop.
+  final bool isPerson;
 
   /// Why the user should look at this record before saving it, if at all.
   final String? note;
@@ -73,6 +77,7 @@ class StatementDraft {
           matchedSubscriptionId ?? this.matchedSubscriptionId,
       linkToSubscription: linkToSubscription ?? this.linkToSubscription,
       isIncome: isIncome,
+      isPerson: isPerson,
       note: note,
     );
   }

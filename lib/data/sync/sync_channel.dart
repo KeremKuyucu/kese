@@ -34,7 +34,11 @@ class SyncChannel<T extends SyncRecord> {
 
   Future<int> countPending() async => (await _local.getUnsynced()).length;
 
-  Future<void> push({required bool retryRejected}) async {
+  /// [checkActive] throws once the account this sync is for has gone.
+  Future<void> push({
+    required bool retryRejected,
+    required void Function() checkActive,
+  }) async {
     final unsynced = await _local.getUnsynced();
     final ids = {for (final record in unsynced) record.id};
     _rejected.removeWhere((id, _) => retryRejected || !ids.contains(id));
@@ -43,22 +47,25 @@ class SyncChannel<T extends SyncRecord> {
         if (_rejected[record.id] != record) record,
     ];
     for (final batch in pending.slices(_batchSize)) {
-      await _pushBatch(batch);
+      await _pushBatch(batch, checkActive);
     }
   }
 
   /// Sends [batch] in one request, halving it to find the records at fault when
   /// the server refuses it.
-  Future<void> _pushBatch(List<T> batch) async {
+  Future<void> _pushBatch(List<T> batch, void Function() checkActive) async {
+    // The next account must not receive the records of this one.
+    checkActive();
     try {
       await _remote.upsert(_table, batch);
     } on RecordRejectedException {
       if (batch.length > 1) {
         final middle = batch.length ~/ 2;
-        await _pushBatch(batch.sublist(0, middle));
-        await _pushBatch(batch.sublist(middle));
+        await _pushBatch(batch.sublist(0, middle), checkActive);
+        await _pushBatch(batch.sublist(middle), checkActive);
         return;
       }
+      checkActive();
       if (!await _pushDeletion(batch.single)) {
         _rejected[batch.single.id] = batch.single;
         return;
@@ -83,13 +90,18 @@ class SyncChannel<T extends SyncRecord> {
     }
   }
 
-  Future<void> pull({required bool isFull, required DateTime now}) async {
+  Future<void> pull({
+    required bool isFull,
+    required DateTime now,
+    required void Function() checkActive,
+  }) async {
     final checkpoint = isFull ? null : await _local.readCheckpoint();
     final isRecent =
         checkpoint != null &&
         now.difference(checkpoint.pulledAt).abs() < _maxAbsence;
     final since = isRecent ? checkpoint.cursor?.subtract(_overlap) : null;
     final records = await _remote.fetch(_table, changedSince: since);
+    checkActive();
     await _local.applyRemote(records, isComplete: since == null, pulledAt: now);
   }
 }
