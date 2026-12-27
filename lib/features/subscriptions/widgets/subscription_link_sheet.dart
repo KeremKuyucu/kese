@@ -46,8 +46,13 @@ class _SubscriptionLinkSheetState extends ConsumerState<SubscriptionLinkSheet> {
     final navigator = Navigator.of(context);
     ref.read(dismissedLinksProvider.notifier).dismiss(_rejected);
     await ref.read(subscriptionLinkerProvider).link(accepted);
-    navigator.pop();
-    messenger.showSnackBar(
+    // The sheet may have been closed meanwhile, or be sliding away. A pop would
+    // then close the page below it.
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      navigator.pop();
+    }
+    messenger
+.showSnackBar(
       SnackBar(
         content: Text(
           accepted.isEmpty

@@ -58,14 +58,13 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       yüzünden PDF'in tamamı reddediliyor. (yapay örnekle test)
 - [x] `pdf_sheet.dart`: tutar `−` (U+2212) ile yazılmışsa gider, gelir olarak
       okunuyor. (yapay örnekle test)
-- [x] `statement_sample.dart`:
- sansürlü örnekte tireli numaralar tarih sanılıyor.
+- [x] `statement_sample.dart`: sansürlü örnekte tireli numaralar tarih sanılıyor.
       "48-92-25-0012" → "48-92-25-0000", ilk altı hane açık gidiyor. Gün ve ay
       aralığı da kontrol edilmeli. (test)
 
 ### Formlar
 
-- [ ] `subscription_link_sheet.dart`: eşleştirme sürerken pencere kapatılırsa
+- [x] `subscription_link_sheet.dart`: eşleştirme sürerken pencere kapatılırsa
       abonelikler ekranı da kapanıyor. `navigator.pop()` öncesinde `mounted`
       kontrolü yok. (test)
 - [ ] Harcama, abonelik, bütçe ve hesap formlarında kayıt hatası yakalanmıyor,
