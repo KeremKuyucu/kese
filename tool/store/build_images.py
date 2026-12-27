@@ -3,6 +3,7 @@
     python tool/store/build_images.py                # tr ve en
     python tool/store/build_images.py --langs tr     # tek dil
     python tool/store/build_images.py --no-capture   # ekranları yeniden çekme
+    python tool/store/build_images.py --site         # kuyucu.dev için build/store/site.png
 
 Akış: capture_test.dart uygulamanın gerçek ekranlarını çeker, bu betik onları
 8 parçalık tek bir panoramaya yerleştirir ve 1080x1920 parçalara keser. Böylece
@@ -193,6 +194,18 @@ def feature(lang):
               f'<p style="font-size:34px;margin-top:12px">{html.escape(t["tagline"])}</p></div>')
 
 
+def site():
+    """Yatay tanıtım resmi. Site kenarları kırptığı için içerik x=180-1700 arasındadır."""
+    line = [(-40, 960), (300, 860), (700, 930), (1100, 640), (1500, 720), (1960, 260)]
+    return ('<div style="left:0;top:0;width:1920px;height:1080px;'
+            'background:radial-gradient(circle at 28% 40%,#4F46E5,#1B1F4B 80%)"></div>'
+            + chart(line, 1920, 1080, 8) + logo(205, 230, 440, -6) + coin(600, 560, 110, 14)
+            + '<div class="head" data-h="190" style="left:160px;top:690px;width:540px">'
+              '<h1 style="font-size:150px">Kese</h1></div>'
+            + phone("budgets", 1270, 250, 370, 9) + phone("analysis", 750, 250, 370, -9)
+            + phone("home_dark", 990, 90, 415))
+
+
 # ---------------------------------------------------------------- çizim
 def browser():
     for c in (os.environ.get("CHROME"), shutil.which("chrome"), shutil.which("google-chrome"),
@@ -236,12 +249,18 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--langs", default=",".join(CAPTIONS))
     a.add_argument("--no-capture", action="store_true")
+    a.add_argument("--site", action="store_true")
     o = a.parse_args()
     langs = o.langs.split(",")
     if missing := [x for x in langs if x not in CAPTIONS]:
         sys.exit(f"captions.json içinde yok: {', '.join(missing)}")
     if not o.no_capture:
         capture()
+    if o.site:
+        out = ROOT / "build/store/site.png"
+        render(site(), 1920, 1080, out)
+        print("hazır:", out)
+        return
     with ThreadPoolExecutor(2) as pool:
         for lang in pool.map(build, langs):
             print("hazır:", OUT / lang)
