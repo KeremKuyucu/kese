@@ -11,7 +11,8 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 ### Hesap bakiyesi (`lib/features/accounts/account_balances.dart`)
 
-- [ ] İleri tarihli harcama bugünkü bakiyeden hemen düşüyor. Bakiye 10.000 iken
+- [x] İleri tarihli harcama bugünkü
+ bakiyeden hemen düşüyor. Bakiye 10.000 iken
       1 Haziran 2027 tarihli 4.000 TL girilince 6.000 görünüyor.
       `_isNewer` bugünün tarihine bakmıyor. (test)
 - [ ] Aynı ekstre yeniden yüklenince o gün elle girilen harcama bakiyeden

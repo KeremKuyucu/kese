@@ -105,7 +105,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     _category =
         initial?.category ?? ExpenseCategories.all.first.key;
     _group = initial == null ? null : initial.subcategory ?? '';
-    _selectedDate = initial?.date ?? widget.initialDate ?? DateTime.now();
+    _selectedDate =
+        initial?.date ?? widget.initialDate ?? ref.read(clockProvider)();
+
     _userPickedCategory = _isEditing;
     _subscriptionId = initial?.subscriptionId;
     _accountId = initial == null

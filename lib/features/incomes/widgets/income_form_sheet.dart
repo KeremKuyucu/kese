@@ -90,7 +90,8 @@ class _IncomeFormSheetState extends ConsumerState<IncomeFormSheet> {
       text: initial?.amount.toStringAsFixed(2).replaceAll('.', ',') ?? '',
     );
     _category = initial?.category ?? IncomeCategories.all.first.key;
-    _date = initial?.date ?? widget.initialDate ?? DateTime.now();
+    _date = initial?.date ?? widget.initialDate ?? ref.read(clockProvider)();
+
     _accountId = initial == null ? lastUsedAccountId(ref) : initial.accountId;
     _repeats = initial == null
         ? IncomeCategories.isUsuallyMonthly(_category)

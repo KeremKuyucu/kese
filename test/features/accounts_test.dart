@@ -252,8 +252,49 @@ void main() {
         ),
       ],
       transfers: const [],
+      today: _now,
     ).single;
     expect((balance.current, balance.laterRecords), (1160, 3));
+  });
+
+  test('records dated later wait for their day', () {
+    Expense expense(double amount, DateTime date) => Expense(
+      id: '$amount',
+      date: date,
+      description: 'x',
+      amount: amount,
+      category: 'Diğer',
+      accountId: 'a',
+      createdAt: _now,
+      updatedAt: _now,
+    );
+    AccountBalance on(DateTime today) => computeAccountBalances(
+      accounts: [_account('a', 10000)],
+      expenses: [
+        expense(100, DateTime(2026, 12, 21)),
+        expense(4000, DateTime(2027, 6)),
+      ],
+      incomes: [
+        Income(
+          id: 'i',
+          date: DateTime(2027, 6),
+          description: 'Maaş',
+          amount: 300,
+          category: 'Maaş',
+          accountId: 'a',
+          createdAt: _now,
+          updatedAt: _now,
+        ),
+      ],
+      transfers: [_transfer(50, 22, from: 'a')],
+      today: today,
+    ).single;
+
+    final now = on(_now);
+    expect((now.current, now.laterRecords), (9900, 1));
+    expect(on(DateTime(2026, 12, 22)).current, 9850);
+    final later = on(DateTime(2027, 6, 1, 0, 5));
+    expect((later.current, later.laterRecords), (6150, 4));
   });
 
   test('a transfer moves money without changing the total', () {
@@ -269,6 +310,7 @@ void main() {
         // To an account outside the app.
         _transfer(100, 12, from: 'a'),
       ],
+      today: _now,
     );
     expect(
       [for (final b in balances) (b.current, b.laterRecords)],
@@ -296,6 +338,7 @@ void main() {
       expenses: const [],
       incomes: const [],
       transfers: transfers,
+      today: DateTime(2026, 12, 25),
     ).single.current;
 
     expect(shown(investment), 6119);

@@ -24,15 +24,21 @@ class AccountBalance {
 }
 
 /// Counts records entered by hand on top of each account's known balance.
+/// Those dated after [today] have not moved any money yet.
 List<AccountBalance> computeAccountBalances({
   required List<Account> accounts,
   required List<Expense> expenses,
   required List<Income> incomes,
   required List<Transfer> transfers,
+  required DateTime today,
 }) {
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+
   AccountBalance balanceOf(Account account) {
     bool isLater(String? accountId, DateTime date, DateTime createdAt) =>
-        accountId == account.id && _isNewer(account, date, createdAt);
+        accountId == account.id &&
+        date.isBefore(tomorrow) &&
+        _isNewer(account, date, createdAt);
 
     var current = account.balance;
     var count = 0;
@@ -47,9 +53,9 @@ List<AccountBalance> computeAccountBalances({
       count++;
     }
     for (final t in transfers) {
-      if (!_isNewer(account, t.date, t.createdAt)) continue;
       final change = _changeOf(t, account);
-      if (change == 0) continue;
+      if (change == 0 || !isLater(account.id, t.date, t.createdAt)) continue;
+
       current += change;
       count++;
     }
@@ -234,10 +240,16 @@ List<Account> planAccountUpdates({
 }
 
 final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {
+  // Tells when a new day has begun. It stands still while the app stays open,
+  // so the day itself comes from the clock.
+  ref.watch(nowProvider);
   return computeAccountBalances(
     accounts: ref.watch(accountsStreamProvider).value ?? const [],
     expenses: ref.watch(expensesStreamProvider).value ?? const [],
     incomes: ref.watch(incomesStreamProvider).value ?? const [],
     transfers: ref.watch(transfersStreamProvider).value ?? const [],
+    today: ref.watch(clockProvider)(),
+
   );
+
 });
