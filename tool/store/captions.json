@@ -1,0 +1,28 @@
+{
+  "tr": {
+    "tagline": "Harcama, abonelik ve bütçe takibi",
+    "hero": "Paran nereye gidiyor, artık belli",
+    "hero_sub": "Harcama, abonelik ve bütçe tek uygulamada",
+    "import": "Ekstreni yükle, tek tek yazma",
+    "import_sub": "Dosyan telefonundan çıkmaz",
+    "analysis": "Zam mı geldi, çok mu harcadın?",
+    "transactions": "Her harcama yerli yerinde",
+    "subscriptions": "Abonelikler sürpriz yapmasın",
+    "budgets": "Bütçeni aşmadan fark et",
+    "accounts": "Bütün hesapların tek toplamda",
+    "themes": "Gündüz açık, gece koyu"
+  },
+  "en": {
+    "tagline": "Expense, subscription and budget tracker",
+    "hero": "See where your money goes",
+    "hero_sub": "Expenses, subscriptions and budgets in one app",
+    "import": "Import a statement, skip the typing",
+    "import_sub": "The file never leaves your phone",
+    "analysis": "Higher prices or more spending?",
+    "transactions": "Every expense in its place",
+    "subscriptions": "See renewals before they hit",
+    "budgets": "Notice before you go over budget",
+    "accounts": "All your accounts in one total",
+    "themes": "Light by day, dark by night"
+  }
+}

@@ -102,6 +102,37 @@ def load_service_account_info(service_account_path: str) -> Dict:
     return json.loads(text)
 
 
+def connect(service_account_path: str):
+    """Google Play API istemcisini oluşturur."""
+    print(">> Google Play Console Bağlantısı Kuruluyor...")
+    sa_info = load_service_account_info(service_account_path)
+    credentials = service_account.Credentials.from_service_account_info(
+        sa_info,
+        scopes=SCOPES
+    )
+    service = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False)
+    print(f"   [OK] Kimlik doğrulandı: {sa_info.get('client_email', 'bilinmiyor')}")
+    return service
+
+
+def print_http_error(e: HttpError) -> None:
+    print(f"\n[X] Google Play API Hatası (HTTP {e.resp.status})", flush=True)
+    try:
+        err_data = json.loads(e.content.decode("utf-8"))
+        print(f"   Hata Mesajı: {err_data.get('error', {}).get('message', str(e))}")
+    except Exception:
+        print(f"   Detay: {e}")
+
+
+def discard_edit(service, package_name: str, edit_id: str) -> None:
+    """Commit edilmemiş açık bir edit kaldıysa temizler."""
+    try:
+        print("   [i] Açık kalan edit oturumu temizleniyor...")
+        service.edits().delete(packageName=package_name, editId=edit_id).execute()
+    except Exception:
+        pass
+
+
 def upload_aab(
     service_account_path: str,
     package_name: str,
@@ -135,15 +166,8 @@ def upload_aab(
     # Soket zaman aşımını genişlet (60s yerine 300s)
     socket.setdefaulttimeout(timeout)
 
-    print(">> Google Play Console Bağlantısı Kuruluyor...")
     try:
-        sa_info = load_service_account_info(service_account_path)
-        credentials = service_account.Credentials.from_service_account_info(
-            sa_info,
-            scopes=SCOPES
-        )
-        service = build("androidpublisher", "v3", credentials=credentials, cache_discovery=False)
-        print(f"   [OK] Kimlik doğrulandı: {sa_info.get('client_email', 'bilinmiyor')}")
+        service = connect(service_account_path)
     except Exception as e:
         print(f"[X] HATA: Kimlik doğrulama veya API bağlantısı başarısız: {e}", file=sys.stderr)
         return 1
@@ -270,14 +294,7 @@ def upload_aab(
         return 0
 
     except HttpError as e:
-        print(f"\n[X] Google Play API Hatası (HTTP {e.resp.status})", flush=True)
-        try:
-            err_data = json.loads(e.content.decode("utf-8"))
-            err_obj = err_data.get("error", {})
-            err_msg = err_obj.get("message", str(e))
-            print(f"   Hata Mesajı: {err_msg}")
-        except Exception:
-            print(f"   Detay: {e}")
+        print_http_error(e)
         return 1
     except Exception as e:
         print(f"\n[X] Beklenmeyen Hata: {e}", flush=True)
@@ -285,11 +302,7 @@ def upload_aab(
     finally:
         # Commit edilmemiş açık bir edit kaldıysa temizle
         if edit_id:
-            try:
-                print("   [i] Açık kalan edit oturumu temizleniyor...")
-                service.edits().delete(packageName=package_name, editId=edit_id).execute()
-            except Exception:
-                pass
+            discard_edit(service, package_name, edit_id)
 
 
 def main():
