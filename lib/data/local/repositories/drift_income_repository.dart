@@ -89,12 +89,16 @@ class DriftIncomeRepository implements IncomeRepository {
   Future<void> saveIncome(Income income) => saveIncomes([income]);
 
   @override
-  Future<void> saveIncomes(List<Income> incomes) async {
+  Future<void> saveIncomes(
+    List<Income> incomes, {
+    bool isAutomatic = false,
+  }) async {
     await _db.transaction(() async {
       for (final income in incomes) {
         final record = income.copyWith(
-          updatedAt: _clock(),
+          updatedAt: isAutomatic ? null : _clock(),
           clearDeletedAt: true,
+
           isSynced: false,
         );
         await _db

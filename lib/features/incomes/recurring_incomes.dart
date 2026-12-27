@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
@@ -18,17 +17,19 @@ DateTime nextRepeatDate(DateTime date, int repeatDay) {
   );
 }
 
-/// Same id on every device, so two phones never add the same month twice.
-@visibleForTesting
-String nextOccurrenceId(String incomeId) =>
-    const Uuid().v5(Namespace.url.value, 'kese-income:$incomeId:next');
-
 /// Records to save so that every repeating income is up to date on [today].
 ///
 /// Only the newest record of a series carries [Income.repeatDay]. Adding the
 /// next month hands it over, so later months copy the latest amount and
 /// deleting a past month never brings it back.
-List<Income> planRecurringIncomes(List<Income> incomes, DateTime today) {
+///
+/// [now] is when they are added, by default [today]. The records keep the
+/// `updatedAt` of the one they continue, see [Income.isUntouchedRepeat].
+List<Income> planRecurringIncomes(
+  List<Income> incomes,
+  DateTime today, {
+  DateTime? now,
+}) {
   final known = {for (final income in incomes) income.id: income};
   final changed = <String, Income>{};
 
@@ -47,7 +48,7 @@ List<Income> planRecurringIncomes(List<Income> incomes, DateTime today) {
       final date = nextRepeatDate(current.date, day);
       if (date.isAfter(today)) break;
 
-      final nextId = nextOccurrenceId(current.id);
+      final nextId = current.nextOccurrenceId;
       final existing = known[nextId];
       put(current.copyWith(clearRepeatDay: true));
       if (existing == null) {
@@ -61,8 +62,8 @@ List<Income> planRecurringIncomes(List<Income> incomes, DateTime today) {
             category: current.category,
             repeatDay: day,
             accountId: current.accountId,
-            createdAt: today,
-            updatedAt: today,
+            createdAt: now ?? today,
+            updatedAt: current.updatedAt,
           ),
         );
       } else if (existing.repeatDay == null) {
@@ -91,9 +92,13 @@ final recurringIncomesRunnerProvider = Provider<void>((ref) {
     try {
       final repository = ref.read(incomeRepositoryProvider);
       final today = ref.read(nowProvider);
-      final due = planRecurringIncomes(await repository.getIncomes(), today);
+      final due = planRecurringIncomes(
+        await repository.getIncomes(),
+        today,
+        now: ref.read(clockProvider)(),
+      );
       if (due.isNotEmpty) {
-        await repository.saveIncomes(due);
+        await repository.saveIncomes(due, isAutomatic: true);
       }
     } catch (error) {
       debugPrint('Aylık gelirler eklenemedi: $error');

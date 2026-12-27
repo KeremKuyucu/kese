@@ -11,7 +11,11 @@ abstract class IncomeRepository {
   Future<void> saveIncome(Income income);
 
   /// Saves all [incomes] together, or none of them.
-  Future<void> saveIncomes(List<Income> incomes);
+  ///
+  /// [isAutomatic] ones were not entered by anyone. They keep their
+  /// `updatedAt`, so whatever a person did elsewhere counts as newer.
+  Future<void> saveIncomes(List<Income> incomes, {bool isAutomatic = false});
+
 
   Future<void> softDeleteIncome(String id);
 

@@ -24,6 +24,8 @@ import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
+import 'package:flutter_finance_tracker/features/incomes/recurring_incomes.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -731,6 +733,133 @@ void main() {
       };
       expect((await afterSync()).$2, 31);
       expect(await afterSync(), (31, 31, 0));
+    });
+  });
+
+  group('a monthly income', () {
+    late DriftIncomeRepository phone;
+    late Income december;
+    final payday = DateTime(2027, 1, 6, 9);
+    var time = payday;
+
+    /// Another device changes [income] at this time.
+    void elsewhere(Income income, DateTime at) {
+      remote.serverTime = at.toUtc();
+      remote.put(RemoteTables.incomes, income);
+    }
+
+    setUp(() async {
+      time = payday;
+      phone = DriftIncomeRepository(db: db, clock: () => time);
+      december = Income(
+        id: 'kyk',
+        date: DateTime(2026, 12, 6),
+        description: 'KYK',
+        amount: 4000,
+        category: 'Burs',
+        repeatDay: 6,
+        createdAt: DateTime(2026, 12, 6, 9),
+        updatedAt: DateTime(2026, 12, 6, 9),
+      );
+      elsewhere(december, DateTime(2026, 12, 6, 9));
+      await syncService.synchronize();
+    });
+
+    Future<void> addDue() async => phone.saveIncomes(
+      planRecurringIncomes(await phone.getIncomes(), payday),
+      isAutomatic: true,
+    );
+
+    Future<List<(DateTime, double, int?)>> afterSync() async {
+      remote.serverTime = payday.add(const Duration(hours: 8)).toUtc();
+      final result = await syncService.synchronize(scope: SyncScope.changes);
+      expect(result.succeeded, isTrue);
+      expect(await syncService.countPending(), 0);
+      List<(DateTime, double, int?)> rows(Iterable<Income> incomes) =>
+          [for (final i in incomes) (i.date, i.amount, i.repeatDay)]
+            ..sort((a, b) => a.$1.compareTo(b.$1));
+      final local = rows(await phone.getIncomes());
+      expect(rows(remote.incomes.values), local);
+      return local;
+    }
+
+    final december6 = DateTime(2026, 12, 6);
+    final january6 = DateTime(2027, 1, 6);
+
+    test('goes on from a device that was offline', () async {
+      await addDue();
+      expect(await afterSync(), [
+        (december6, 4000, null),
+        (january6, 4000, 6),
+      ]);
+    });
+
+    test('stopped elsewhere does not start again', () async {
+      elsewhere(
+        december.copyWith(clearRepeatDay: true),
+        DateTime(2026, 12, 20),
+      );
+      await addDue();
+      expect(await phone.getIncomes(), hasLength(2));
+      expect(await afterSync(), [(december6, 4000, null)]);
+      await addDue();
+      expect(await phone.getIncomes(), hasLength(1));
+    });
+
+    test('deleted elsewhere does not start again', () async {
+      elsewhere(
+        december.copyWith(deletedAt: DateTime(2026, 12, 20)),
+        DateTime(2026, 12, 20),
+      );
+      await addDue();
+      expect(await afterSync(), isEmpty);
+    });
+
+    test('stopped elsewhere in the new month stays stopped', () async {
+      final plan = planRecurringIncomes([december], payday);
+      elsewhere(plan.first, payday);
+      elsewhere(plan.last.copyWith(clearRepeatDay: true), payday);
+      await addDue();
+      expect(await afterSync(), [
+        (december6, 4000, null),
+        (january6, 4000, null),
+      ]);
+    });
+
+    test('goes on with the amount entered elsewhere', () async {
+      elsewhere(december.copyWith(amount: 5000), DateTime(2026, 12, 20));
+      await addDue();
+      expect(await afterSync(), [(december6, 5000, 6)]);
+      await addDue();
+      expect(await afterSync(), [
+        (december6, 5000, null),
+        (january6, 5000, 6),
+      ]);
+    });
+
+    test('is not started again by a later edit of an old record', () async {
+      elsewhere(
+        december.copyWith(clearRepeatDay: true),
+        DateTime(2026, 12, 20),
+      );
+      time = DateTime(2027, 1, 3);
+      await phone.saveIncome(december.copyWith(amount: 4100));
+      await addDue();
+      expect(await afterSync(), [(december6, 4100, null)]);
+    });
+
+    test('keeps what was typed into the new record', () async {
+      elsewhere(
+        december.copyWith(clearRepeatDay: true),
+        DateTime(2026, 12, 20),
+      );
+      await addDue();
+      final january = (await phone.getIncomes()).first;
+      await phone.saveIncome(january.copyWith(amount: 4500));
+      expect(await afterSync(), [
+        (december6, 4000, null),
+        (january6, 4500, null),
+      ]);
     });
   });
 

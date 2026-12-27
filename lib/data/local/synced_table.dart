@@ -96,16 +96,33 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
     });
   }
 
-  /// Replaces local changes by the newer ones of the server, except those
-  /// changed again in the meantime.
-  Future<void> discard(List<({T local, T remote})> outdated) async {
+  /// Settles local changes that met others on the server, except those changed
+  /// again in the meantime: [outdated] ones are replaced by the server's,
+  /// [merged] ones are still to be sent and [dropped] ones never existed there.
+
+  Future<void> settle({
+    required List<({T local, T remote})> outdated,
+    required List<({T local, T merged})> merged,
+    required List<T> dropped,
+  }) async {
     await _db.transaction(() async {
       final current = await _read([
         for (final (:local, remote: _) in outdated) local.id,
+        for (final (:local, merged: _) in merged) local.id,
+        for (final record in dropped) record.id,
       ]);
+      bool isUnchanged(T record) => current[record.id] == record;
       await _store([
         for (final (:local, :remote) in outdated)
-          if (current[local.id] == local) remote,
+          if (isUnchanged(local)) remote,
+      ]);
+      await saveLocal([
+        for (final (:local, :merged) in merged)
+          if (isUnchanged(local)) merged,
+      ]);
+      await _delete([
+        for (final record in dropped)
+          if (isUnchanged(record)) record.id,
       ]);
     });
   }

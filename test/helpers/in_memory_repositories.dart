@@ -448,7 +448,11 @@ class InMemoryIncomeRepository implements IncomeRepository {
   }
 
   @override
-  Future<void> saveIncomes(List<Income> incomes) async {
+  Future<void> saveIncomes(
+    List<Income> incomes, {
+    bool isAutomatic = false,
+  }) async {
+
     for (final income in incomes) {
       await saveIncome(income);
     }

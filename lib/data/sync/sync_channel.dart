@@ -5,14 +5,22 @@ import '../../domain/models/sync_record.dart';
 import '../local/synced_table.dart';
 import '../remote/remote_table.dart';
 import '../remote/supabase_remote_datasource.dart';
+import 'conflict_rules.dart';
 
 /// Keeps one local table and its counterpart on the server in step.
 class SyncChannel<T extends SyncRecord> {
-  SyncChannel(this._local, this._table, this._remote);
+  SyncChannel(
+    this._local,
+    this._table,
+    this._remote, {
+    ConflictRules<T>? rules,
+  }) : _rules = rules ?? ConflictRules<T>();
+
 
   final SyncedTable<Table, dynamic, T> _local;
   final RemoteTable<T> _table;
   final RemoteDataSource _remote;
+  final ConflictRules<T> _rules;
 
   /// Records the server refused, by id. They wait until they are changed or the
   /// user syncs by hand, so that they do not hold up the others.
@@ -53,69 +61,104 @@ class SyncChannel<T extends SyncRecord> {
       for (final record in unsynced)
         if (_rejected[record.id] != record) record,
     ];
-    for (final batch in pending.slices(_batchSize)) {
-      final current = [
-        for (final part in batch.slices(_maxIds))
-          ...await _withoutOutdated(part, checkActive),
-      ];
-      if (current.isNotEmpty) await _pushBatch(current, checkActive);
+    final current = await _settleConflicts(pending, checkActive);
+    for (final batch in current.slices(_batchSize)) {
+      await _pushBatch(batch, checkActive);
     }
   }
 
-  /// The [records] that are still the latest change. The others were changed or
-  /// deleted elsewhere after they were edited here offline, so this device takes
-  /// over the server's state instead.
-  Future<List<T>> _withoutOutdated(
-    List<T> records,
+  /// Compares [pending] with the server and returns what is still to be sent.
+  ///
+  /// Records that were changed or deleted elsewhere after they were edited here
+  /// offline are not: this device takes over the server's state instead.
+  Future<List<T>> _settleConflicts(
+    List<T> pending,
     void Function() checkActive,
   ) async {
-    checkActive();
-    final ids = [for (final record in records) record.id];
-    final remote = {
-      for (final record in await _remote.fetchByIds(_table, ids))
-        record.id: record,
-    };
-    checkActive();
-    if (remote.isEmpty) return records;
+    final conflicts = <({T local, T remote, bool isOutdated})>[];
+    for (final part in pending.slices(_maxIds)) {
+      checkActive();
+      final ids = [for (final record in part) record.id];
+      final remote = {
+        for (final record in await _remote.fetchByIds(_table, ids))
+          record.id: record,
+      };
+      if (remote.isEmpty) continue;
+      final versions = await _local.readVersions(ids);
+      final cursor = (await _local.readCheckpoint())?.cursor;
+      for (final local in part) {
+        final current = remote[local.id];
+        final version = versions[local.id];
+        if (current == null || _isKnown(current, version, cursor)) continue;
+        conflicts.add((
+          local: local,
+          remote: current,
+          isOutdated:
+              _rules.isAutomatic(local) || _isNewer(current, local, version),
+        ));
+      }
+    }
+    if (conflicts.isEmpty) return pending;
 
-    final versions = await _local.readVersions(ids);
-    final cursor = (await _local.readCheckpoint())?.cursor;
-    final outdated = [
-      for (final local in records)
-        if (remote[local.id] case final current?
-            when _isOutdated(local, current, versions[local.id], cursor))
-          (local: local, remote: current),
-    ];
-    if (outdated.isEmpty) return records;
+    final toSend = {for (final record in pending) record.id: record};
+    final dropped = <T>[];
+    final conflictIds = {for (final c in conflicts) c.local.id};
+    for (final (:local, :remote, :isOutdated) in conflicts) {
+      if (isOutdated) {
+        toSend.remove(local.id);
+      } else {
+        toSend[local.id] = _rules.merge(local, remote);
+      }
+      final isEnded = _rules.isEnded(remote);
+      if (!isOutdated && !isEnded) continue;
+      // What the app added because of the old state goes with it. If it is
+      // still due, it is added again from the new one.
+      var next = toSend[_rules.successorIdOf(local)];
+      while (next != null && !conflictIds.contains(next.id)) {
+        if (_rules.isAutomatic(next)) {
+          toSend.remove(next.id);
+          dropped.add(next);
+        } else if (isEnded) {
+          toSend[next.id] = _rules.ended(next);
+        }
+        next = toSend[_rules.successorIdOf(next)];
+      }
+    }
+    final merged = <({T local, T merged})>[];
+    for (final local in pending) {
+      final sent = toSend[local.id];
+      if (sent != null && sent != local) {
+        merged.add((local: local, merged: sent));
+      }
+    }
     checkActive();
-    await _local.discard(outdated);
-    final discarded = {for (final (:local, remote: _) in outdated) local.id};
-    return [
-      for (final record in records)
-        if (!discarded.contains(record.id)) record,
-    ];
+    await _local.settle(
+      outdated: [
+        for (final (:local, :remote, :isOutdated) in conflicts)
+          if (isOutdated) (local: local, remote: remote),
+      ],
+      merged: merged,
+
+      dropped: dropped,
+    );
+    return toSend.values.toList();
   }
 
-  /// Whether [remote] was changed after [local]. When in doubt it was not:
-  /// that way a record is kept rather than deleted.
-  ///
-  /// [version] is the state of the server that [local] was edited from.
-  static bool _isOutdated(
-    SyncRecord local,
-    SyncRecord remote,
-    DateTime? version,
-    DateTime? cursor,
-  ) {
-    final sentAt = remote.updatedAt;
-    // Nobody else changed it, whatever the clocks say. Without a version, all
-    // that is known is how far this device has downloaded, in whole seconds.
-    if (version != null
-        ? sentAt.isAtSameMomentAs(version)
-        : cursor != null &&
-              !sentAt.isAfter(cursor.add(const Duration(seconds: 1)))) {
-      return false;
-    }
+  /// Whether the server still has the state [version] that the local record was
+  /// edited from. Then nobody else changed it, whatever the clocks say.
+  static bool _isKnown(SyncRecord remote, DateTime? version, DateTime? cursor) {
+    if (version != null) return remote.updatedAt.isAtSameMomentAs(version);
+    // All that is known is how far this device has downloaded, in whole seconds.
+    return cursor != null &&
+        !remote.updatedAt.isAfter(cursor.add(const Duration(seconds: 1)));
+  }
+
+  /// Whether [remote] was changed after [local], which was edited from
+  /// [version]. When in doubt it was not: that way a record is kept rather than
+  /// deleted.
+  static bool _isNewer(SyncRecord remote, SyncRecord local, DateTime? version) {
     // Another device may have been offline too when it deleted the record.
+    final sentAt = remote.updatedAt;
     final deletedAt = remote.deletedAt;
     final changedAt = deletedAt != null && deletedAt.isBefore(sentAt)
         ? deletedAt

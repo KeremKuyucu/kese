@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import 'sync_record.dart';
 
@@ -47,6 +48,15 @@ class Income implements SyncRecord {
   final bool isSynced;
 
   bool get isDeleted => deletedAt != null;
+
+  /// Id of the record the next month adds. It is the same on every device, so
+  /// two phones never add the same month twice.
+  String get nextOccurrenceId =>
+      const Uuid().v5(Namespace.url.value, 'kese-income:$id:next');
+
+  /// Whether the app added this for a repeating income and nobody has changed
+  /// it since. Such a record is as old as the one it was copied from.
+  bool get isUntouchedRepeat => updatedAt.isBefore(createdAt);
 
   Income copyWith({
     DateTime? date,

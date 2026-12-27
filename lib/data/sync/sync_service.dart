@@ -19,6 +19,7 @@ import '../local/repositories/drift_transfer_repository.dart';
 import '../providers/repository_providers.dart';
 import '../remote/remote_table.dart';
 import '../remote/supabase_remote_datasource.dart';
+import 'conflict_rules.dart';
 import 'sync_channel.dart';
 
 enum SyncPhase { idle, syncing, synced, error }
@@ -97,6 +98,7 @@ class SyncService {
            incomeRepository.synced,
            RemoteTables.incomes,
            remoteDataSource,
+           rules: const IncomeConflictRules(),
          ),
          SyncChannel<Account>(
            accountRepository.synced,
