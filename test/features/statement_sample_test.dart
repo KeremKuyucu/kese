@@ -105,7 +105,33 @@ void main() {
       expect(censor.text('3 Ayşe 2026'), '0 xxx 0000');
     });
 
+    test('hides numbers that only look like dates', () {
+      for (final (text, hidden) in [
+        ('48-92-25-0012', '00-00-00-0000'),
+        ('0012-10-12-25', '0000-00-00-00'),
+        ('10-12-25-10-12-25', '00-00-00-00-00-00'),
+        ('48-92-25', '00-00-00'),
+        ('31.02.2026', '00.00.0000'),
+        ('12.13.2026', '00.00.0000'),
+        ('2026-92-25', '0000-00-00'),
+        ('2026-10-12-0012', '0000-00-00-0000'),
+        ('0012-2026-10-12', '0000-0000-00-00'),
+        ('10-12.25', '00-000.00'),
+      ]) {
+        expect(censor.text(text), hidden, reason: text);
+      }
+      for (final text in [
+        '01.12.2026-31.12.2026',
+        '01/12/26 - 31/12/26',
+        '2026-12-31',
+        '1-12-2026',
+      ]) {
+        expect(censor.text(text), text);
+      }
+    });
+
     test('hides the owner even when the name is a bank word', () {
+
       expect(censor.text('Vadeli Hesap'), 'xxx Hesap');
     });
 

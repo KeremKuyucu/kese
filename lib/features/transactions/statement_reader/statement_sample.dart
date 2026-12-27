@@ -138,8 +138,9 @@ class StatementCensor {
   /// What is looked at as a whole: dates, times, amounts, then single words
   /// and numbers.
   static final RegExp _token = RegExp(
-    r'(?<date>(?<!\d)\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})(?![./]?\d))|'
-    r'(?<iso>(?<!\d)\d{4}-\d{2}-\d{2}(?!\d))|'
+    r'(?<date>(?<!\d)\d{1,2}(?<sep>[./-])\d{1,2}\k<sep>(?:\d{4}|\d{2})'
+    r'(?!\k<sep>?\d))|'
+    r'(?<iso>(?<!\d|\d-)\d{4}-\d{2}-\d{2}(?!-?\d))|'
     r'(?<named>(?<!\d)\d{1,2} \p{L}+ \d{4}(?!\d))|'
     r'(?<time>(?<![\d:])\d{2}:\d{2}(?::\d{2})?(?![\d:]))|'
     r'(?<money>(?<![\d.,])\d+(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]*\d))|'
@@ -168,16 +169,23 @@ class StatementCensor {
     final token = match.group(0)!;
     final named = match as RegExpMatch;
     if (named.namedGroup('time') != null) return token;
-    if (named.namedGroup('date') != null) {
-      final year = int.parse(token.split(RegExp('[./-]')).last);
-      return _isRecent(year < 100 ? 2000 + year : year)
+    if (named.namedGroup('sep') case final separator?) {
+      final [day, month, year] = [
+        for (final part in token.split(separator)) int.parse(part),
+      ];
+      // `0012-10-12-25` is a number with a date's look at its end.
+      final isPart = RegExp(
+        '\\d${RegExp.escape(separator)}\$',
+      ).hasMatch(value.substring(0, match.start));
+      return !isPart && _isDate(year < 100 ? 2000 + year : year, month, day)
           ? token
           : _hideDigits(token);
     }
     if (named.namedGroup('iso') != null) {
-      return _isRecent(int.parse(token.substring(0, 4)))
-          ? token
-          : _hideDigits(token);
+      final [year, month, day] = [
+        for (final part in token.split('-')) int.parse(part),
+      ];
+      return _isDate(year, month, day) ? token : _hideDigits(token);
     }
     if (named.namedGroup('named') != null) {
       final parts = token.split(' ');
@@ -193,7 +201,14 @@ class StatementCensor {
     return '0';
   });
 
+  /// Whether this is a day of the calendar, and a recent one.
+  bool _isDate(int year, int month, int day) {
+    final date = DateTime(year, month, day);
+    return date.month == month && date.day == day && _isRecent(year);
+  }
+
   /// A date of birth must not stay just because it is a date.
+
   bool _isRecent(int year) => year > _now.year - 10 && year <= _now.year + 1;
 
   String _wordText(String word) {
