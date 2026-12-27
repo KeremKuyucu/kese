@@ -15,7 +15,8 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
  bakiyeden hemen düşüyor. Bakiye 10.000 iken
       1 Haziran 2027 tarihli 4.000 TL girilince 6.000 görünüyor.
       `_isNewer` bugünün tarihine bakmıyor. (test)
-- [ ] Aynı ekstre yeniden yüklenince o gün elle girilen harcama bakiyeden
+- [x] Aynı ekstre yeniden
+ yüklenince o gün elle girilen harcama bakiyeden
       siliniyor (540 yerine 640). `planAccountUpdates` `balanceSetAt` değerini
       her seferinde şimdiye çekiyor. (test)
 - [ ] Aynı bankadaki ikinci hesabın ekstresi yatırım bakiyesini bozuyor (6.800

@@ -166,7 +166,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
 
     _newAccountId = _uuid.v4();
     final accountUpdates = await _planAccountUpdates(result.balance);
-    final unlinked = await _findUnlinked(annotated, result.balance);
+    final unlinked = await _findShown(annotated, result.balance);
 
     if (mounted) {
       setState(() {
@@ -193,11 +193,13 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     );
   }
 
-  /// Saved records that [drafts] show again and that have no account yet.
-  Future<_SavedRecords> _findUnlinked(
+  /// Saved records that [drafts] show again and that belong to the account
+  /// [linkedTo], by default to none yet.
+  Future<_SavedRecords> _findShown(
     List<StatementDraft> drafts,
-    StatementBalance? balance,
-  ) async {
+    StatementBalance? balance, {
+    String? linkedTo,
+  }) async {
     if (balance == null) {
       return (expenses: const <Expense>[], incomes: const <Income>[]);
     }
@@ -207,20 +209,20 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         if (!draft.isSelected) ?draft.savedRecordId,
     };
     // Newer than the statement, it would change the balance once linked.
-    bool isUnlinked(String id, String? accountId, DateTime date) =>
+    bool isShown(String id, String? accountId, DateTime date) =>
         ids.contains(id) &&
-        accountId == null &&
+        accountId == linkedTo &&
         !date.isAfter(balance.lastDate);
     final expenses = await ref.read(expenseRepositoryProvider).getExpenses();
     final incomes = await ref.read(incomeRepositoryProvider).getIncomes();
     return (
       expenses: [
         for (final e in expenses)
-          if (isUnlinked(e.id, e.accountId, e.date)) e,
+          if (isShown(e.id, e.accountId, e.date)) e,
       ],
       incomes: [
         for (final i in incomes)
-          if (isUnlinked(i.id, i.accountId, i.date)) i,
+          if (isShown(i.id, i.accountId, i.date)) i,
       ],
     );
   }
@@ -290,9 +292,20 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final List<Account> accountUpdates;
     try {
       final accountId = await _statementAccountId();
-      unlinked = await _findUnlinked(_drafts, balance);
-      // Planned again, now that every imported record is older than the balance.
+      unlinked = await _findShown(_drafts, balance);
+      final linked = accountId == null
+          ? (expenses: const <Expense>[], incomes: const <Income>[])
+          : await _findShown(_drafts, balance, linkedTo: accountId);
       accountUpdates = await _planAccountUpdates(balance);
+      // The new balance contains everything the statement shows, so none of it
+      // may look newer.
+      final balanceSetAt = accountUpdates
+          .where((account) => account.id == accountId)
+          .firstOrNull
+          ?.balanceSetAt;
+      bool isLater(DateTime time) =>
+          balanceSetAt != null && time.isAfter(balanceSetAt);
+      final importedAt = isLater(now) ? balanceSetAt! : now;
       // However they are filed, names of people are not looked up later.
       await logos.keepPrivate([
         for (final draft in selected)
@@ -300,8 +313,12 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       ]);
       await repository.saveStatement(
         expenses: [
-          for (final expense in unlinked.expenses)
-            expense.copyWith(accountId: accountId),
+          for (final e in [...unlinked.expenses, ...linked.expenses])
+            if (e.accountId == null || isLater(e.createdAt))
+              e.copyWith(
+                accountId: accountId,
+                createdAt: isLater(e.createdAt) ? balanceSetAt : null,
+              ),
           for (final draft in selected.where((d) => !d.isIncome))
             Expense(
               id: _uuid.v4(),
@@ -314,13 +331,17 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
               bankDescription: draft.bankDescription,
               subscriptionId: draft.subscriptionId,
               accountId: accountId,
-              createdAt: now,
+              createdAt: importedAt,
               updatedAt: now,
             ),
         ],
         incomes: [
-          for (final income in unlinked.incomes)
-            income.copyWith(accountId: accountId),
+          for (final i in [...unlinked.incomes, ...linked.incomes])
+            if (i.accountId == null || isLater(i.createdAt))
+              i.copyWith(
+                accountId: accountId,
+                createdAt: isLater(i.createdAt) ? balanceSetAt : null,
+              ),
           for (final draft in selected.where((d) => d.isIncome))
             Income(
               id: _uuid.v4(),
@@ -330,7 +351,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
               category: draft.category,
               bankDescription: draft.bankDescription,
               accountId: accountId,
-              createdAt: now,
+              createdAt: importedAt,
+
               updatedAt: now,
             ),
         ],

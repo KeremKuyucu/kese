@@ -83,12 +83,14 @@ List<Account> _plan(
   List<Account> accounts,
   StatementBalance statement, {
   List<Transfer> transfers = const [],
+  DateTime? now,
 }) =>
     planAccountUpdates(
       accounts: accounts,
       statement: statement,
       transfers: transfers,
-      now: _now,
+      now: now ?? _now,
+
       newId: 'new',
     );
 
@@ -153,6 +155,38 @@ void main() {
       final again = _plan([added], _statement(last4: '1111', closing: 640));
       expect((again.single.id, again.single.balance), ('new', 640));
       expect(_plan([added], _statement(last4: '1111', last: 5)), isEmpty);
+    });
+
+    test('keeps what was entered after it when loaded again', () {
+      final loaded = _plan(
+        [],
+        _statement(last4: '1111', closing: 640),
+        now: DateTime(2026, 12, 20, 12),
+      ).single;
+      final cafe = Expense(
+        id: 'e',
+        date: DateTime(2026, 12, 20),
+        description: 'Kafe',
+        amount: 100,
+        category: 'Yeme-İçme',
+        accountId: loaded.id,
+        createdAt: DateTime(2026, 12, 20, 13),
+        updatedAt: _now,
+      );
+      double shown(Account account) => computeAccountBalances(
+        accounts: [account],
+        expenses: [cafe],
+        incomes: const [],
+        transfers: const [],
+        today: _now,
+      ).single.current;
+      expect(shown(loaded), 540);
+
+      final again = _plan([loaded], _statement(last4: '1111', closing: 640));
+      expect(shown(again.single), 540);
+      // The bank moved on since, so its new balance has the last word.
+      final newer = _plan([loaded], _statement(last4: '1111', closing: 500));
+      expect(shown(newer.single), 500);
     });
 
     test('is told apart from another one at the same bank', () {

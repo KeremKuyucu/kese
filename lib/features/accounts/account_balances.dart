@@ -145,8 +145,11 @@ Account? findStatementAccount(
 /// Accounts to save after loading a statement.
 ///
 /// The bank account takes over the statement's closing balance, which stays
-/// right even when some records were not imported. Savings and investments are
-/// not listed in a statement; only the transfers to and from them are.
+/// right even when some records were not imported. Records the statement shows
+/// must not be newer than the account's new [Account.balanceSetAt], or they
+/// would count on top of it. Savings and investments are not listed in a
+/// statement; only the transfers to and from them are.
+
 List<Account> planAccountUpdates({
   required List<Account> accounts,
   required StatementBalance statement,
@@ -167,7 +170,7 @@ List<Account> planAccountUpdates({
           name: atBank.every((a) => a.kind != AccountKind.bank)
               ? statement.bank : '${statement.bank} •• $last4',
           bank: statement.bank,
-          balance: 0,
+          balance: statement.closing,
           balanceDate: statement.lastDate,
           balanceSetAt: now,
           createdAt: now,
@@ -179,7 +182,12 @@ List<Account> planAccountUpdates({
           .withBalance(
             statement.closing,
             date: statement.lastDate,
-            setAt: now,
+            // Loaded again, it says nothing about what was entered meanwhile.
+            setAt:
+                statement.lastDate == account.balanceDate &&
+                    (statement.closing - account.balance).abs() < 0.005
+                ? account.balanceSetAt
+                : now,
             isFromStatement: true,
           ),
     );

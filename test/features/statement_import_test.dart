@@ -418,7 +418,110 @@ void main() {
     );
   });
 
+  testWidgets('loading a statement again keeps what it does not show', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final day = DateTime(refDate.year, refDate.month, refDate.day);
+    final loadedAt = refDate.subtract(const Duration(hours: 2));
+    final container = ProviderContainer(
+      overrides: [
+        ...buildMockAppOverrides(
+          refDate,
+          accounts: [
+            Account(
+              id: 'papara',
+              name: 'Papara',
+              bank: 'Papara',
+              balance: 640,
+              balanceDate: day,
+              balanceSetAt: loadedAt,
+              isFromStatement: true,
+              createdAt: loadedAt,
+              updatedAt: loadedAt,
+            ),
+          ],
+        ),
+        statementFilePickerProvider.overrideWithValue(
+          _FakeFilePicker(
+            PickedStatementFile(bytes: Uint8List(8), fileName: 'papara.xlsx'),
+          ),
+        ),
+        localStatementReaderProvider.overrideWithValue(
+          _FakeReader(
+            StatementReadResult(
+              period: 'Aralık 2026',
+              bankName: 'Papara',
+              entryCount: 2,
+              drafts: [
+                for (final (name, amount) in [('Simitçi', 45.0), ('Manav', 85.0)])
+                  StatementDraft(
+                    date: day,
+                    description: name,
+                    amount: amount,
+                    category: 'Diğer',
+                  ),
+              ],
+              balance: StatementBalance(
+                bank: 'Papara',
+                ibanLast4: null,
+                closing: 640,
+                firstDate: DateTime(2026, 12),
+                lastDate: day,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    // Both entered after the statement was loaded; it shows only the first.
+    for (final (name, amount) in [('Simitçi', 45.0), ('Berber', 100.0)]) {
+      await container
+          .read(expenseRepositoryProvider)
+          .addExpense(
+            Expense(
+              id: name,
+              date: day,
+              description: name,
+              amount: amount,
+              category: 'Diğer',
+              accountId: 'papara',
+              createdAt: refDate.subtract(const Duration(hours: 1)),
+              updatedAt: refDate,
+            ),
+          );
+    }
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      container.read(goRouterProvider).push(AppRoutes.statementImport),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dosya seçmek için dokunun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Seçilenleri Kaydet (1'));
+
+    await tester.pumpAndSettle();
+
+    final expenses = await container
+        .read(expenseRepositoryProvider)
+        .getExpenses();
+    expect(expenses.map((e) => e.description), contains('Manav'));
+    final balance = container.read(accountBalancesProvider).single;
+    expect((balance.current, balance.laterRecords), (540, 1));
+    expect(tester.takeException(), isNull);
+  });
+
   /// Reads a statement with a shop, a salary and a transfer to a person.
+
   Future<ProviderContainer> openReview(
     WidgetTester tester, {
     StatementRepository? statements,
