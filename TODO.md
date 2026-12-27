@@ -40,7 +40,8 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 ### Eşitleme ve tarih
 
-- [ ] Başka cihazda silinen kayıt, çevrimdışı yapılmış eski bir düzenlemeyle geri
+- [x] Başka cihazda silinen
+ kayıt, çevrimdışı yapılmış eski bir düzenlemeyle geri
       geliyor. `SyncChannel.push` sunucudaki kaydın daha yeni olup olmadığına
       bakmıyor. (test)
 - [ ] Durdurulan aylık gelir, çevrimdışı kalmış ikinci cihazdan yeniden

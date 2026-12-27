@@ -22,6 +22,7 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
   /// Keeps statements below SQLite's limit on bound values.
   static const int _chunkSize = 500;
 
+  String get _name => _table.actualTableName;
   GeneratedColumn<String> get _id =>
       _table.columnsByName['id']! as GeneratedColumn<String>;
   GeneratedColumn<bool> get _isSynced =>
@@ -40,14 +41,45 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
     return rows.map(_toDomain).toList();
   }
 
+  Future<Map<String, T>> _read(Iterable<String> ids) async {
+    final rows = await (_db.select(_table)..where((_) => _id.isIn(ids))).get();
+    return {for (final record in rows.map(_toDomain)) record.id: record};
+  }
+
+  /// When the server last changed each of these records, as far as this device
+  /// knows. Local edits are based on that state.
+  Future<Map<String, DateTime>> readVersions(List<String> ids) async {
+    final rows = await (_db.select(
+      _db.syncVersions,
+    )..where((t) => t.name.equals(_name) & t.id.isIn(ids))).get();
+    return {
+      for (final row in rows)
+        row.id: DateTime.fromMicrosecondsSinceEpoch(row.changedAt, isUtc: true),
+    };
+  }
+
+  Future<void> _saveVersions(Map<String, DateTime> versions) =>
+      _db.batch((batch) {
+        batch.insertAllOnConflictUpdate(_db.syncVersions, [
+          for (final MapEntry(key: id, value: time) in versions.entries)
+            SyncVersionsCompanion.insert(
+              name: _name,
+              id: id,
+              changedAt: time.microsecondsSinceEpoch,
+            ),
+        ]);
+      });
+
   /// Marks [pushed] as sent, except those changed again in the meantime.
-  Future<void> confirmPushed(List<T> pushed) async {
+  /// [versions] are the times the server gave them.
+  Future<void> confirmPushed(
+    List<T> pushed,
+    Map<String, DateTime> versions,
+  ) async {
     await _db.transaction(() async {
+      await _saveVersions(versions);
       for (final chunk in pushed.slices(_chunkSize)) {
-        final rows = await (_db.select(
-          _table,
-        )..where((_) => _id.isIn([for (final r in chunk) r.id]))).get();
-        final current = {for (final r in rows.map(_toDomain)) r.id: r};
+        final current = await _read([for (final r in chunk) r.id]);
         final unchanged = chunk.where((r) => current[r.id] == r);
         await _delete([
           for (final r in unchanged)
@@ -62,6 +94,38 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
             .write(RawValuesInsertable({_isSynced.name: const Constant(true)}));
       }
     });
+  }
+
+  /// Replaces local changes by the newer ones of the server, except those
+  /// changed again in the meantime.
+  Future<void> discard(List<({T local, T remote})> outdated) async {
+    await _db.transaction(() async {
+      final current = await _read([
+        for (final (:local, remote: _) in outdated) local.id,
+      ]);
+      await _store([
+        for (final (:local, :remote) in outdated)
+          if (current[local.id] == local) remote,
+      ]);
+    });
+  }
+
+  /// Writes [records] of the server and removes those deleted there.
+  Future<void> _store(List<T> records) async {
+    await _db.batch((batch) {
+      batch.insertAllOnConflictUpdate(_table, [
+        for (final record in records)
+          if (record.deletedAt == null) _toCompanion(record),
+      ]);
+    });
+    await _saveVersions({
+      for (final record in records)
+        if (record.deletedAt == null) record.id: record.updatedAt,
+    });
+    await _delete([
+      for (final record in records)
+        if (record.deletedAt != null) record.id,
+    ]);
   }
 
   /// Stores what the server sent; [remote] records count as synced.
@@ -81,21 +145,13 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
         for (final row in local)
           if (!row.read(_isSynced)!) row.read(_id)!,
       };
-      final accepted = [
+      await _store([
         for (final record in remote)
           if (!unsynced.contains(record.id)) record,
-      ];
-      await _db.batch((batch) {
-        batch.insertAllOnConflictUpdate(_table, [
-          for (final record in accepted)
-            if (record.deletedAt == null) _toCompanion(record),
-        ]);
-      });
+      ]);
 
       final known = {for (final record in remote) record.id};
       await _delete([
-        for (final record in accepted)
-          if (record.deletedAt != null) record.id,
         if (isComplete)
           for (final row in local)
             if (row.read(_isSynced)! && !known.contains(row.read(_id)))
@@ -112,7 +168,7 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
           .into(_db.syncCheckpoints)
           .insertOnConflictUpdate(
             SyncCheckpointsCompanion.insert(
-              name: _table.actualTableName,
+              name: _name,
               cursor: Value(newest),
               pulledAt: pulledAt,
             ),
@@ -123,11 +179,14 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
   /// Where the last download stopped, or null when nothing was downloaded yet.
   Future<SyncCheckpoint?> readCheckpoint() => (_db.select(
     _db.syncCheckpoints,
-  )..where((t) => t.name.equals(_table.actualTableName))).getSingleOrNull();
+  )..where((t) => t.name.equals(_name))).getSingleOrNull();
 
   Future<void> _delete(List<String> ids) async {
     for (final chunk in ids.slices(_chunkSize)) {
       await (_db.delete(_table)..where((_) => _id.isIn(chunk))).go();
+      await (_db.delete(
+        _db.syncVersions,
+      )..where((t) => t.name.equals(_name) & t.id.isIn(chunk))).go();
     }
   }
 }

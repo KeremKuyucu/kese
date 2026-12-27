@@ -5974,6 +5974,267 @@ class SyncCheckpointsCompanion extends UpdateCompanion<SyncCheckpoint> {
   }
 }
 
+class $SyncVersionsTable extends SyncVersions
+    with TableInfo<$SyncVersionsTable, SyncVersion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncVersionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changedAtMeta = const VerificationMeta(
+    'changedAt',
+  );
+  @override
+  late final GeneratedColumn<int> changedAt = GeneratedColumn<int>(
+    'changed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [name, id, changedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_versions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncVersion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('changed_at')) {
+      context.handle(
+        _changedAtMeta,
+        changedAt.isAcceptableOrUnknown(data['changed_at']!, _changedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_changedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {name, id};
+  @override
+  SyncVersion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncVersion(
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      changedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}changed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncVersionsTable createAlias(String alias) {
+    return $SyncVersionsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncVersion extends DataClass implements Insertable<SyncVersion> {
+  final String name;
+  final String id;
+
+  /// In microseconds, since equal times must mean the same change.
+  final int changedAt;
+  const SyncVersion({
+    required this.name,
+    required this.id,
+    required this.changedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['name'] = Variable<String>(name);
+    map['id'] = Variable<String>(id);
+    map['changed_at'] = Variable<int>(changedAt);
+    return map;
+  }
+
+  SyncVersionsCompanion toCompanion(bool nullToAbsent) {
+    return SyncVersionsCompanion(
+      name: Value(name),
+      id: Value(id),
+      changedAt: Value(changedAt),
+    );
+  }
+
+  factory SyncVersion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncVersion(
+      name: serializer.fromJson<String>(json['name']),
+      id: serializer.fromJson<String>(json['id']),
+      changedAt: serializer.fromJson<int>(json['changedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'name': serializer.toJson<String>(name),
+      'id': serializer.toJson<String>(id),
+      'changedAt': serializer.toJson<int>(changedAt),
+    };
+  }
+
+  SyncVersion copyWith({String? name, String? id, int? changedAt}) =>
+      SyncVersion(
+        name: name ?? this.name,
+        id: id ?? this.id,
+        changedAt: changedAt ?? this.changedAt,
+      );
+  SyncVersion copyWithCompanion(SyncVersionsCompanion data) {
+    return SyncVersion(
+      name: data.name.present ? data.name.value : this.name,
+      id: data.id.present ? data.id.value : this.id,
+      changedAt: data.changedAt.present ? data.changedAt.value : this.changedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncVersion(')
+          ..write('name: $name, ')
+          ..write('id: $id, ')
+          ..write('changedAt: $changedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(name, id, changedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncVersion &&
+          other.name == this.name &&
+          other.id == this.id &&
+          other.changedAt == this.changedAt);
+}
+
+class SyncVersionsCompanion extends UpdateCompanion<SyncVersion> {
+  final Value<String> name;
+  final Value<String> id;
+  final Value<int> changedAt;
+  final Value<int> rowid;
+  const SyncVersionsCompanion({
+    this.name = const Value.absent(),
+    this.id = const Value.absent(),
+    this.changedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncVersionsCompanion.insert({
+    required String name,
+    required String id,
+    required int changedAt,
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       id = Value(id),
+       changedAt = Value(changedAt);
+  static Insertable<SyncVersion> custom({
+    Expression<String>? name,
+    Expression<String>? id,
+    Expression<int>? changedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (name != null) 'name': name,
+      if (id != null) 'id': id,
+      if (changedAt != null) 'changed_at': changedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncVersionsCompanion copyWith({
+    Value<String>? name,
+    Value<String>? id,
+    Value<int>? changedAt,
+    Value<int>? rowid,
+  }) {
+    return SyncVersionsCompanion(
+      name: name ?? this.name,
+      id: id ?? this.id,
+      changedAt: changedAt ?? this.changedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (changedAt.present) {
+      map['changed_at'] = Variable<int>(changedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncVersionsCompanion(')
+          ..write('name: $name, ')
+          ..write('id: $id, ')
+          ..write('changedAt: $changedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5994,6 +6255,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncCheckpointsTable syncCheckpoints = $SyncCheckpointsTable(
     this,
   );
+  late final $SyncVersionsTable syncVersions = $SyncVersionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6008,6 +6270,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     budgetEntries,
     merchantLogoCacheEntries,
     syncCheckpoints,
+    syncVersions,
   ];
 }
 
@@ -9007,6 +9270,177 @@ typedef $$SyncCheckpointsTableProcessedTableManager =
       SyncCheckpoint,
       PrefetchHooks Function()
     >;
+typedef $$SyncVersionsTableCreateCompanionBuilder =
+    SyncVersionsCompanion Function({
+      required String name,
+      required String id,
+      required int changedAt,
+      Value<int> rowid,
+    });
+typedef $$SyncVersionsTableUpdateCompanionBuilder =
+    SyncVersionsCompanion Function({
+      Value<String> name,
+      Value<String> id,
+      Value<int> changedAt,
+      Value<int> rowid,
+    });
+
+class $$SyncVersionsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncVersionsTable> {
+  $$SyncVersionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncVersionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncVersionsTable> {
+  $$SyncVersionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get changedAt => $composableBuilder(
+    column: $table.changedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncVersionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncVersionsTable> {
+  $$SyncVersionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get changedAt =>
+      $composableBuilder(column: $table.changedAt, builder: (column) => column);
+}
+
+class $$SyncVersionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncVersionsTable,
+          SyncVersion,
+          $$SyncVersionsTableFilterComposer,
+          $$SyncVersionsTableOrderingComposer,
+          $$SyncVersionsTableAnnotationComposer,
+          $$SyncVersionsTableCreateCompanionBuilder,
+          $$SyncVersionsTableUpdateCompanionBuilder,
+          (
+            SyncVersion,
+            BaseReferences<_$AppDatabase, $SyncVersionsTable, SyncVersion>,
+          ),
+          SyncVersion,
+          PrefetchHooks Function()
+        > {
+  $$SyncVersionsTableTableManager(_$AppDatabase db, $SyncVersionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncVersionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncVersionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncVersionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> name = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<int> changedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncVersionsCompanion(
+                name: name,
+                id: id,
+                changedAt: changedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String name,
+                required String id,
+                required int changedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncVersionsCompanion.insert(
+                name: name,
+                id: id,
+                changedAt: changedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncVersionsTable, SyncVersion>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SyncVersionsTable,
+                    SyncVersion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncVersionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncVersionsTable,
+      SyncVersion,
+      $$SyncVersionsTableFilterComposer,
+      $$SyncVersionsTableOrderingComposer,
+      $$SyncVersionsTableAnnotationComposer,
+      $$SyncVersionsTableCreateCompanionBuilder,
+      $$SyncVersionsTableUpdateCompanionBuilder,
+      (
+        SyncVersion,
+        BaseReferences<_$AppDatabase, $SyncVersionsTable, SyncVersion>,
+      ),
+      SyncVersion,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9032,4 +9466,6 @@ class $AppDatabaseManager {
       );
   $$SyncCheckpointsTableTableManager get syncCheckpoints =>
       $$SyncCheckpointsTableTableManager(_db, _db.syncCheckpoints);
+  $$SyncVersionsTableTableManager get syncVersions =>
+      $$SyncVersionsTableTableManager(_db, _db.syncVersions);
 }

@@ -27,10 +27,18 @@ abstract class RemoteDataSource {
     DateTime? changedSince,
   });
 
-  /// Writes all [records] or none of them.
+  /// The server's state of the records with these [ids], including deleted
+  /// ones. Those it does not have are left out.
+  Future<List<T>> fetchByIds<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<String> ids,
+  );
+
+  /// Writes all [records] or none of them, and returns the time the server gave
+  /// each change by record id.
   ///
   /// Throws [RecordRejectedException] when the server refuses one of them.
-  Future<void> upsert<T extends SyncRecord>(
+  Future<Map<String, DateTime>> upsert<T extends SyncRecord>(
     RemoteTable<T> table,
     List<T> records,
   );
@@ -81,12 +89,31 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
   }
 
   @override
-  Future<void> upsert<T extends SyncRecord>(
+  Future<List<T>> fetchByIds<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<String> ids,
+  ) async {
+    final rows = await _client
+        .from(table.name)
+        .select(table.columns)
+        .inFilter('id', ids);
+    return rows.map(table.fromJson).toList();
+  }
+
+  @override
+  Future<Map<String, DateTime>> upsert<T extends SyncRecord>(
     RemoteTable<T> table,
     List<T> records,
-  ) => _write(
-    () => _client.from(table.name).upsert(records.map(table.toJson).toList()),
-  );
+  ) => _write(() async {
+    final rows = await _client
+        .from(table.name)
+        .upsert(records.map(table.toJson).toList())
+        .select('id, updated_at');
+    return {
+      for (final row in rows)
+        row['id'] as String: DateTime.parse(row['updated_at'] as String),
+    };
+  });
 
   @override
   Future<void> markDeleted<T extends SyncRecord>(
@@ -99,9 +126,10 @@ class SupabaseRemoteDataSource implements RemoteDataSource {
         .eq('id', record.id),
   );
 
-  Future<void> _write(Future<void> Function() request) async {
+  Future<R> _write<R>(Future<R> Function() request) async {
     try {
-      await request();
+      return await request();
+
     } on PostgrestException catch (error) {
       if (isRecordRejection(error)) {
         throw RecordRejectedException(error.message);

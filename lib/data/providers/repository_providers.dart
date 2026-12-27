@@ -57,7 +57,7 @@ final _driftExpenseRepositoryProvider = Provider<DriftExpenseRepository?>((
   }
   return DriftExpenseRepository(
     db: db,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () => ref.read(syncControllerProvider.notifier).syncSilently(),
   );
 });
@@ -69,7 +69,7 @@ final _driftIncomeRepositoryProvider = Provider<DriftIncomeRepository?>((ref) {
   }
   return DriftIncomeRepository(
     db: db,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () =>
         ref.read(syncControllerProvider.notifier).syncSilently(),
   );
@@ -84,7 +84,7 @@ final _driftAccountRepositoryProvider = Provider<DriftAccountRepository?>((
   }
   return DriftAccountRepository(
     db: db,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () =>
         ref.read(syncControllerProvider.notifier).syncSilently(),
   );
@@ -99,7 +99,7 @@ final _driftTransferRepositoryProvider = Provider<DriftTransferRepository?>((
   }
   return DriftTransferRepository(
     db: db,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () =>
         ref.read(syncControllerProvider.notifier).syncSilently(),
   );
@@ -113,7 +113,7 @@ final _driftSubscriptionRepositoryProvider =
       }
       return DriftSubscriptionRepository(
         db: db,
-        clock: () => ref.read(nowProvider),
+        clock: ref.watch(clockProvider),
         onLocalMutation: () =>
             ref.read(syncControllerProvider.notifier).syncSilently(),
       );
@@ -126,7 +126,7 @@ final _driftBudgetRepositoryProvider = Provider<DriftBudgetRepository?>((ref) {
   }
   return DriftBudgetRepository(
     db: db,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () =>
         ref.read(syncControllerProvider.notifier).syncSilently(),
   );
@@ -186,7 +186,7 @@ final statementRepositoryProvider = Provider<StatementRepository>((ref) {
     expenses: expenses,
     incomes: incomes,
     accounts: accounts,
-    clock: () => ref.read(nowProvider),
+    clock: ref.watch(clockProvider),
     onLocalMutation: () =>
         ref.read(syncControllerProvider.notifier).syncSilently(),
   );

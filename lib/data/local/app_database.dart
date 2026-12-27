@@ -169,6 +169,19 @@ class SyncCheckpoints extends Table {
   Set<Column<Object>> get primaryKey => {name};
 }
 
+/// The server's last change of each record that this device knows of. If the
+/// server has another one, someone else changed the record in the meantime.
+class SyncVersions extends Table {
+  TextColumn get name => text()();
+  TextColumn get id => text()();
+
+  /// In microseconds, since equal times must mean the same change.
+  IntColumn get changedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {name, id};
+}
+
 @DriftDatabase(
   tables: [
     ExpenseEntries,
@@ -180,6 +193,7 @@ class SyncCheckpoints extends Table {
     BudgetEntries,
     MerchantLogoCacheEntries,
     SyncCheckpoints,
+    SyncVersions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -187,7 +201,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -234,6 +248,9 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 7 && from < 11) {
         await m.addColumn(accountEntries, accountEntries.countedStatements);
       }
+      if (from < 12) {
+        await m.createTable(syncVersions);
+      }
 
     },
   );
@@ -249,6 +266,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();
       await delete(syncCheckpoints).go();
+      await delete(syncVersions).go();
+
     });
   }
 }

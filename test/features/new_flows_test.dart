@@ -75,8 +75,21 @@ class _SlowRemote implements RemoteDataSource {
   Future<List<CpiIndex>> fetchCpiIndices() async => const [];
 
   @override
+  Future<List<T>> fetchByIds<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<String> ids,
+  ) async => const [];
+
+  @override
+  Future<Map<String, DateTime>> upsert<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<T> records,
+  ) async => const {};
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
+
 
 class _RejectingSync extends SyncControllerNotifier {
   @override
@@ -472,7 +485,24 @@ void main() {
       expect(incomes.map((i) => i.repeatDay), [1, null]);
     });
 
+    test('an edit carries its own time, not when the app was opened', () async {
+      final later = DateTime(2027, 1, 2, 15, 30);
+      final open = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          syncServiceProvider.overrideWithValue(null),
+          nowProvider.overrideWithValue(DateTime(2027, 1, 2, 8)),
+          clockProvider.overrideWithValue(() => later),
+        ],
+      );
+      addTearDown(open.dispose);
+      final repo = open.read(incomeRepositoryProvider);
+      await repo.saveIncome(salary());
+      expect((await repo.getIncomes()).single.updatedAt, later);
+    });
+
     test('data of another account is cleared before syncing', () async {
+
       await prefs.setString('local_data_owner_id', 'someone-else');
       await container.read(syncControllerProvider.notifier).syncNow();
       expect(await storedIncomes(), 0);

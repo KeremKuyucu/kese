@@ -40,6 +40,9 @@ class _FakeRemoteDataSource implements RemoteDataSource {
 
   /// Runs while a download is on its way, before its answer arrives.
   Future<void> Function()? duringFetch;
+
+  /// Runs while records about to be sent are compared with the server's.
+  Future<void> Function()? duringCheck;
   bool Function(SyncRecord record) isBad = (_) => false;
 
   final List<int> upsertSizes = [];
@@ -98,7 +101,20 @@ class _FakeRemoteDataSource implements RemoteDataSource {
   }
 
   @override
-  Future<void> upsert<T extends SyncRecord>(
+  Future<List<T>> fetchByIds<T extends SyncRecord>(
+    RemoteTable<T> table,
+    List<String> ids,
+  ) async {
+    _connect();
+    final answer = [for (final id in ids) ?_table(table)[id] as T?];
+    final during = duringCheck;
+    duringCheck = null;
+    await during?.call();
+    return answer;
+  }
+
+  @override
+  Future<Map<String, DateTime>> upsert<T extends SyncRecord>(
     RemoteTable<T> table,
     List<T> records,
   ) async {
@@ -108,9 +124,14 @@ class _FakeRemoteDataSource implements RemoteDataSource {
     for (final record in records) {
       put(table, record);
     }
+    final written = {
+      for (final record in records)
+        record.id: _table(table)[record.id]!.updatedAt,
+    };
     final during = duringUpsert;
     duringUpsert = null;
     await during?.call();
+    return written;
   }
 
   @override
@@ -606,6 +627,113 @@ void main() {
     });
   });
 
+  group('when two devices change the same record', () {
+    late DateTime time;
+    late DriftExpenseRepository phone;
+
+    setUp(() async {
+      phone = DriftExpenseRepository(db: db, clock: () => time);
+      remote.serverTime = DateTime.utc(2026, 12, 21, 10);
+      remote.put(RemoteTables.expenses, expense('a'));
+      await syncService.synchronize();
+    });
+
+    /// What the other device did, which the server heard about right away.
+    void elsewhere(DateTime at, {double amount = 10, bool isDeleted = false}) {
+      remote.serverTime = at;
+      remote.put(
+        RemoteTables.expenses,
+        expense('a', amount: amount).copyWith(deletedAt: isDeleted ? at : null),
+      );
+    }
+
+    Future<(double?, double?, int)> afterSync() async {
+      remote.serverTime = DateTime.utc(2026, 12, 21, 18);
+      final result = await syncService.synchronize(scope: SyncScope.changes);
+      expect(result.succeeded, isTrue);
+      return (
+        remote.expenses['a']?.amount,
+        await localAmount('a'),
+        await syncService.countPending(),
+      );
+    }
+
+    test('an old offline edit does not undo a deletion', () async {
+      time = DateTime.utc(2026, 12, 21, 11);
+      await phone.updateExpense(expense('a', amount: 30));
+      elsewhere(DateTime.utc(2026, 12, 21, 12), isDeleted: true);
+      expect(await afterSync(), (null, null, 0));
+    });
+
+    test('an edit made after the deletion brings the record back', () async {
+      elsewhere(DateTime.utc(2026, 12, 21, 12), isDeleted: true);
+      time = DateTime.utc(2026, 12, 21, 13);
+      await phone.updateExpense(expense('a', amount: 30));
+      expect(await afterSync(), (30, 30, 0));
+    });
+
+    test('a deletion counts from when it was made, not sent', () async {
+      // The other device was offline from 12:00 to 15:00.
+      remote.serverTime = DateTime.utc(2026, 12, 21, 15);
+      remote.put(
+        RemoteTables.expenses,
+        expense('a').copyWith(deletedAt: DateTime.utc(2026, 12, 21, 12)),
+      );
+      time = DateTime.utc(2026, 12, 21, 13);
+      await phone.updateExpense(expense('a', amount: 30));
+      expect(await afterSync(), (30, 30, 0));
+    });
+
+    test('the newer of two edits stays', () async {
+      time = DateTime.utc(2026, 12, 21, 11);
+      await phone.updateExpense(expense('a', amount: 30));
+      elsewhere(DateTime.utc(2026, 12, 21, 12), amount: 20);
+      expect(await afterSync(), (20, 20, 0));
+
+      elsewhere(DateTime.utc(2026, 12, 21, 19), amount: 40);
+      time = DateTime.utc(2026, 12, 21, 20);
+      await phone.updateExpense(expense('a', amount: 50));
+      expect(await afterSync(), (50, 50, 0));
+    });
+
+    test('an old offline deletion does not remove a newer edit', () async {
+      time = DateTime.utc(2026, 12, 21, 11);
+      await phone.softDeleteExpense('a');
+      elsewhere(DateTime.utc(2026, 12, 21, 12), amount: 20);
+      expect(await afterSync(), (20, 20, 0));
+    });
+
+    test('the record is kept when the clocks are too close to tell', () async {
+      time = DateTime.utc(2026, 12, 21, 11);
+      await phone.updateExpense(expense('a', amount: 30));
+      elsewhere(DateTime.utc(2026, 12, 21, 11, 2), isDeleted: true);
+      expect(await afterSync(), (30, 30, 0));
+    });
+
+    test('a slow phone clock does not lose edits of this phone', () async {
+      // The server says 14:00 while the phone still says 9:00.
+      remote.serverTime = DateTime.utc(2026, 12, 21, 14);
+      time = DateTime.utc(2026, 12, 21, 9);
+      await phone.updateExpense(expense('a', amount: 30));
+      await syncService.synchronize(scope: SyncScope.push);
+      time = DateTime.utc(2026, 12, 21, 9, 5);
+      await phone.updateExpense(expense('a', amount: 31));
+      expect(await afterSync(), (31, 31, 0));
+    });
+
+    test('an edit made during the comparison is not lost', () async {
+      time = DateTime.utc(2026, 12, 21, 11);
+      await phone.updateExpense(expense('a', amount: 30));
+      elsewhere(DateTime.utc(2026, 12, 21, 12), amount: 20);
+      remote.duringCheck = () async {
+        time = DateTime.utc(2026, 12, 21, 13);
+        await phone.updateExpense(expense('a', amount: 31));
+      };
+      expect((await afterSync()).$2, 31);
+      expect(await afterSync(), (31, 31, 0));
+    });
+  });
+
   group('signing out while a sync is running', () {
     Future<void> signOut() async {
       syncService.endSession();
@@ -923,10 +1051,18 @@ void main() {
     );
   });
 
+  /// Back to the shape before version 12.
+  Future<void> dropSyncVersions(AppDatabase db) =>
+      db.customStatement('DROP TABLE sync_versions');
+
   /// Back to the shape before version 11.
-  Future<void> dropCountedStatements(AppDatabase db) => db.customStatement(
-    'ALTER TABLE account_entries DROP COLUMN counted_statements',
-  );
+  Future<void> dropCountedStatements(AppDatabase db) async {
+    await dropSyncVersions(db);
+    await db.customStatement(
+      'ALTER TABLE account_entries DROP COLUMN counted_statements',
+    );
+  }
+
 
   /// Back to the shape before version 10.
   Future<void> dropRenewalDay(AppDatabase db) async {
@@ -963,6 +1099,27 @@ void main() {
     expect(await DriftTransferRepository(db: upgraded).getTransfers(), isEmpty);
     expect(await DriftExpenseRepository(db: upgraded).getExpenses(), isEmpty);
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
+  });
+
+  test('Upgrading a version 11 database can sync', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftExpenseRepository(db: old).addExpense(expense('e'));
+    await dropSyncVersions(old);
+    await old.customStatement('PRAGMA user_version = 11');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final synced = DriftExpenseRepository(db: upgraded).synced;
+    final pending = await synced.getUnsynced();
+    expect(pending.single.id, 'e');
+    expect(await synced.readVersions(['e']), isEmpty);
+    final time = DateTime.utc(2026, 12, 21, 10, 0, 0, 0, 7);
+    await synced.confirmPushed(pending, {'e': time});
+    expect(await synced.readVersions(['e']), {'e': time});
   });
 
   test('Upgrading a version 10 database keeps accounts', () async {
