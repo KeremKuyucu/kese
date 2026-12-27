@@ -13,6 +13,7 @@ import '../accounts/account_balances.dart';
 import '../accounts/widgets/transfer_list.dart';
 import '../incomes/widgets/income_list.dart';
 import 'transactions_providers.dart';
+import 'widgets/category_spending_sheet.dart';
 import 'widgets/expense_form_sheet.dart';
 import 'widgets/expense_summary_strip.dart';
 import 'widgets/expense_tile.dart';
@@ -372,6 +373,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                   data: (data) => ExpenseSummaryStrip(
                     data: data,
                     isRealCpi: filter.isRealCpi,
+                    onShowCategories: () {
+                      AppHaptics.selection();
+                      showCategorySpendingSheet(context);
+                    },
                   ),
                 ),
               ),

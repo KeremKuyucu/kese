@@ -16,6 +16,7 @@ class MoneyFlow {
     required this.refunds,
     required this.earnings,
     this.refundedByExpense = const {},
+    this.purchaseByRefund = const {},
   });
 
   /// Refunds are saved as incomes, but getting money back is not earning it.
@@ -47,6 +48,9 @@ class MoneyFlow {
           _asExpense(refund, memory, purchases[refund.id]),
       ],
       refundedByExpense: refunded,
+      purchaseByRefund: {
+        for (final MapEntry(:key, :value) in purchases.entries) key: value.id,
+      },
       earnings: [
         for (final income in incomes)
           if (!income.isRefund) income,
@@ -66,6 +70,9 @@ class MoneyFlow {
 
   /// What came back of a purchase, by the id of its expense.
   final Map<String, double> refundedByExpense;
+
+  /// The id of the expense each refund belongs to, for those that are known.
+  final Map<String, String> purchaseByRefund;
 
   /// Sums to what was spent after refunds.
   List<Expense> get spending => [...expenses, ...refunds];

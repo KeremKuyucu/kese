@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/cpi_calculator.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/utils/merchant_normalizer.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../core/constants/categories.dart';
@@ -204,6 +205,22 @@ class DisplayedExpense {
 
   /// What is left after its cashback or refund, or `null` without one.
   final double? netAmount;
+
+  String? get netLabel => switch (netAmount) {
+    null => null,
+    < 0.005 => 'iade edildi',
+    final net =>
+      'cashback ile '
+          '${AppFormatters.currency(net, currency: expense.currency)}',
+  };
+
+  /// The same expense with [refunded] as all that came back of it.
+  DisplayedExpense withRefund(double? refunded) => DisplayedExpense(
+    expense: expense,
+    displayAmount: displayAmount,
+    isAdjusted: isAdjusted,
+    netAmount: refunded == null ? null : displayAmount - refunded,
+  );
 }
 
 @immutable
@@ -219,6 +236,26 @@ class ExpenseDayGroup {
   final double dayTotal;
 }
 
+/// One category in the period on screen.
+@immutable
+class CategorySpending {
+  const CategorySpending({
+    required this.category,
+    required this.amount,
+    required this.items,
+  });
+
+  final CategoryMeta category;
+
+  /// What is left after refunds.
+  final double amount;
+
+  /// Expenses, largest first, then as negative ones the refunds whose purchase
+  /// is not among them. A net amount only counts refunds of the same period, so
+  /// that these add up to [amount].
+  final List<DisplayedExpense> items;
+}
+
 @immutable
 class TransactionsViewData {
   const TransactionsViewData({
@@ -229,6 +266,8 @@ class TransactionsViewData {
     required this.count,
     required this.topCategory,
     required this.topCategoryAmount,
+    required this.categories,
+    required this.otherRefunds,
     required this.basePeriod,
     required this.monthHasAnyExpenses,
   });
@@ -241,6 +280,13 @@ class TransactionsViewData {
   final int count;
   final String? topCategory;
   final double topCategoryAmount;
+
+  /// What went to each category after its refunds, largest first. Unlike the
+  /// rest, it does not follow the category filter.
+  final List<CategorySpending> categories;
+
+  /// Money back whose category is not known.
+  final double otherRefunds;
   final String? basePeriod;
   final bool monthHasAnyExpenses;
 }
@@ -262,17 +308,15 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
         filter.searchQuery.trim(),
       );
 
-      bool isShown(Expense expense) {
+      bool isInFilteredCategory(Expense expense) =>
+          (filter.selectedCategory == null ||
+              expense.category == filter.selectedCategory) &&
+          (filter.selectedGroup == null ||
+              expense.group == filter.selectedGroup);
+
+      bool isInScope(Expense expense) {
         if (!isInPeriod(expense)) return false;
         if (!filter.matchesAccount(expense.accountId)) return false;
-        if (filter.selectedCategory != null &&
-            expense.category != filter.selectedCategory) {
-          return false;
-        }
-        if (filter.selectedGroup != null &&
-            expense.group != filter.selectedGroup) {
-          return false;
-        }
         if (normalizedQuery.isNotEmpty) {
           // The bank's own text too: it is what a statement shows.
           final inDesc = MerchantNormalizer.foldTurkish(
@@ -294,7 +338,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
 
       final targetPeriod = calculator.latestPeriod;
       List<DisplayedExpense> display(List<Expense> records) => [
-        for (final record in records.where(isShown))
+        for (final record in records.where(isInScope))
           _mapDisplayed(
             expense: record,
             isRealCpi: filter.isRealCpi,
@@ -303,8 +347,46 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
             refunded: flow.refundedByExpense[record.id],
           ),
       ];
-      final displayed = display(flow.expenses);
-      final refunds = display(flow.refunds);
+      final allExpenses = display(flow.expenses);
+      final allRefunds = display(flow.refunds);
+      List<DisplayedExpense> filtered(List<DisplayedExpense> items) =>
+          items.where((item) => isInFilteredCategory(item.expense)).toList();
+      final displayed = filtered(allExpenses);
+      final refunds = filtered(allRefunds);
+
+      final itemsByCategory = <CategoryMeta, List<DisplayedExpense>>{};
+      var otherRefunds = 0.0;
+      final listed = {for (final item in allExpenses) item.expense.id};
+      final refundedHere = <String, double>{};
+      final unmatchedRefunds = <DisplayedExpense>[];
+      for (final refund in allRefunds) {
+        final purchase = flow.purchaseByRefund[refund.expense.id];
+        if (purchase == null || !listed.contains(purchase)) {
+          unmatchedRefunds.add(refund);
+          continue;
+        }
+        refundedHere.update(
+          purchase,
+          (sum) => sum - refund.displayAmount,
+          ifAbsent: () => -refund.displayAmount,
+        );
+      }
+      for (final item in [
+        for (final item in allExpenses)
+          item.withRefund(refundedHere[item.expense.id]),
+        ...unmatchedRefunds,
+      ]) {
+        if (item.expense.category == IncomeCategories.refund) {
+          otherRefunds -= item.displayAmount;
+          continue;
+        }
+        itemsByCategory
+            .putIfAbsent(
+              ExpenseCategories.fromKey(item.expense.category),
+              () => [],
+            )
+            .add(item);
+      }
 
       displayed.sort((a, b) {
         return switch (filter.sort) {
@@ -367,6 +449,20 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
         count: displayed.length,
         topCategory: topCategory,
         topCategoryAmount: topCategoryAmount,
+        categories: [
+          for (final MapEntry(key: category, value: items)
+              in itemsByCategory.entries)
+            CategorySpending(
+              category: category,
+              amount: items.fold(
+                0,
+                (sum, item) => sum + (item.netAmount ?? item.displayAmount),
+              ),
+              items: items
+                ..sort((a, b) => b.displayAmount.compareTo(a.displayAmount)),
+            ),
+        ]..sort((a, b) => b.amount.compareTo(a.amount)),
+        otherRefunds: otherRefunds,
         basePeriod: targetPeriod,
         monthHasAnyExpenses: monthHasAny,
       );

@@ -103,6 +103,64 @@ void main() {
         .setCategory('Yeme-İçme');
     final food = container.read(transactionsViewDataProvider).requireValue;
     expect((food.totalAmount, food.refundTotal), (150, 50));
+
+    // The list of categories stays whole and adds up to the month.
+    expect(food.categories.map((c) => (c.category.key, c.amount)), [
+      ('Yeme-İçme', 150),
+      ('Eğlence', 100),
+    ]);
+    expect(
+      food.categories.first.items.map((i) => (i.displayAmount, i.netAmount)),
+      [(200, 150)],
+    );
+    expect(food.otherRefunds, 30);
+  });
+
+  test('a category lists the refunds it cannot put on a purchase last', () async {
+    final container = ProviderContainer(
+      overrides: [
+        expensesStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            ...expenses,
+            // Bought in the month before its refund.
+            expense('Eski Dükkan', 80, 'Eğlence').copyWith(
+              date: DateTime(2026, 11, 28),
+            ),
+          ]),
+        ),
+        incomesStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            income('YouTube', 25),
+            income('Eski Dükkan', 60),
+          ]),
+        ),
+        cpiIndicesStreamProvider.overrideWith((ref) => Stream.value([])),
+        nowProvider.overrideWithValue(now),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(transactionsViewDataProvider, (_, _) {});
+    await container.read(expensesStreamProvider.future);
+    await container.read(incomesStreamProvider.future);
+    CategorySpending fun() => container
+        .read(transactionsViewDataProvider)
+        .requireValue
+        .categories
+        .singleWhere((c) => c.category.key == 'Eğlence');
+    List<(String, double, double?)> rows() => [
+      for (final item in fun().items)
+        (item.expense.description, item.displayAmount, item.netAmount),
+    ];
+
+    expect(rows(), [('YouTube', 100, 75), ('Eski Dükkan', -60, null)]);
+    expect(fun().amount, 15);
+
+    // November did not get the money back yet.
+    container
+        .read(transactionsFilterProvider.notifier)
+        .selectMonth(DateTime(2026, 11));
+    expect(rows(), [('Eski Dükkan', 80, null)]);
+    expect(fun().amount, 80);
   });
 
   test('budgets only get back what belongs to their categories', () {

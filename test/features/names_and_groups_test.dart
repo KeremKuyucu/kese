@@ -121,6 +121,49 @@ void main() {
     expect(shown(), ['BİM'], reason: 'a new category clears the group');
   });
 
+  testWidgets('tapping the top category lists what each one cost', (
+    tester,
+  ) async {
+    await pump(tester, [
+      _expense('1', 'BOSS CAFE BILECIK 1647', 'Yeme-İçme'),
+      _expense('2', 'BEYAZ FIRIN BILECIK 1517', 'Yeme-İçme'),
+      _expense('3', 'BIM A.S./9568 BILECIK 1517', 'Market'),
+    ]);
+    GoRouter.of(
+      tester.element(find.byType(Scaffold).last),
+    ).go(AppRoutes.transactions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('En Çok Harcanan').hitTestable());
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    for (final text in [
+      'Aralık 2026',
+      'Yeme-İçme',
+      '%67',
+      '₺200,00',
+      'Pazar / Market',
+      '%33',
+      '₺100,00',
+      'Toplam',
+      '₺300,00',
+    ]) {
+      expect(inSheet(text), findsOneWidget, reason: text);
+    }
+
+    // A category opens into its own expenses and closes again.
+    await tester.tap(inSheet('Yeme-İçme'));
+    await tester.pumpAndSettle();
+    expect(inSheet('Boss Cafe'), findsOneWidget);
+    expect(inSheet('Beyaz Fırın'), findsOneWidget);
+    expect(inSheet('BİM'), findsNothing);
+    await tester.tap(inSheet('Yeme-İçme'));
+    await tester.pumpAndSettle();
+    expect(inSheet('Boss Cafe'), findsNothing);
+  });
+
   testWidgets('renaming a record keeps the bank text and offers the rest', (
     tester,
   ) async {

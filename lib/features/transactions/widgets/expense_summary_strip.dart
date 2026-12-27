@@ -12,10 +12,14 @@ class ExpenseSummaryStrip extends StatelessWidget {
     super.key,
     required this.data,
     required this.isRealCpi,
+    required this.onShowCategories,
   });
 
   final TransactionsViewData data;
   final bool isRealCpi;
+
+  /// Called when the top category is tapped.
+  final VoidCallback onShowCategories;
 
   @override
   Widget build(BuildContext context) {
@@ -115,62 +119,78 @@ class ExpenseSummaryStrip extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: (topMeta?.color ?? semantic.income)
-                                .withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: Icon(
-                            topMeta?.icon ?? Icons.pie_chart_outline_rounded,
-                            size: 16,
-                            color: topMeta?.color ?? semantic.income,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'En Çok Harcanan',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: semantic.mutedText,
-                              fontWeight: FontWeight.w600,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: data.categories.isEmpty ? null : onShowCategories,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: (topMeta?.color ?? semantic.income)
+                                  .withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              topMeta?.icon ?? Icons.pie_chart_outline_rounded,
+                              size: 16,
+                              color: topMeta?.color ?? semantic.income,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'En Çok Harcanan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: semantic.mutedText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        topMeta?.label ?? 'Yok',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      topMeta?.label ?? 'Yok',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      AppFormatters.currency(data.topCategoryAmount),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: semantic.mutedText,
-                        fontFeatures: AppTheme.tabularFigures,
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              AppFormatters.currency(data.topCategoryAmount),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: semantic.mutedText,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ),
+                          if (data.categories.isNotEmpty)
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: semantic.mutedText,
+                            ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
