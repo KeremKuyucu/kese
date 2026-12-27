@@ -94,6 +94,15 @@ List<Account> _plan(
       newId: 'new',
     );
 
+double _shown(Account account, List<Transfer> transfers) =>
+    computeAccountBalances(
+      accounts: [account],
+      expenses: const [],
+      incomes: const [],
+      transfers: transfers,
+      today: DateTime(2026, 12, 25),
+    ).single.current;
+
 StatementBalance _statement({
   String bank = 'Enpara',
   String? last4,
@@ -367,13 +376,8 @@ void main() {
       _transfer(70, 10, from: 'enpara', to: 'inv'),
       _transfer(9, 25, from: 'enpara', to: 'inv'),
     ];
-    double shown(Account account) => computeAccountBalances(
-      accounts: [account],
-      expenses: const [],
-      incomes: const [],
-      transfers: transfers,
-      today: DateTime(2026, 12, 25),
-    ).single.current;
+    double shown(Account account) => _shown(account, transfers);
+
 
     expect(shown(investment), 6119);
     final updated = _plan(
@@ -382,6 +386,61 @@ void main() {
       transfers: transfers,
     ).singleWhere((a) => a.id == 'inv');
     expect(shown(updated), 6119);
+  });
+
+  test('moves that cancel out still take over from a transfer', () {
+    final investment = _account(
+      'inv',
+      5000,
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+    );
+    final transfers = [_transfer(1000, 15, from: 'enpara', to: 'inv')];
+    final updated = _plan(
+      [investment],
+      _statement(invested: [(15, 1000), (18, -1000)]),
+      transfers: transfers,
+    ).singleWhere((a) => a.id == 'inv');
+    expect(_shown(updated, transfers), 5000);
+  });
+
+  test('a move that was counted before does not hide a new transfer', () {
+    final investment = _account(
+      'inv',
+      5000,
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+    );
+    final statement = _statement(invested: [(20, 1000)]);
+    final counted = _plan(
+      [investment],
+      statement,
+      now: DateTime(2026, 12, 20, 12),
+    ).singleWhere((a) => a.id == 'inv');
+    expect(counted.balance, 6000);
+
+    // The same amount, but from somewhere else.
+    final transfers = [_transfer(1000, 20, to: 'inv')];
+    expect(_shown(counted, transfers), 7000);
+    final again = _plan(
+      [counted],
+      statement,
+      transfers: transfers,
+    ).singleWhere((a) => a.id == 'inv');
+    expect(_shown(again, transfers), 7000);
+
+    // The next file also has the transfer itself, before or after the other.
+    for (final moves in [
+      [(20, 1000.0), (20, 200.0), (20, 1000.0)],
+      [(20, 1000.0), (20, 1000.0), (20, 200.0)],
+    ]) {
+      final next = _plan(
+        [counted],
+        _statement(last: 21, invested: moves),
+        transfers: transfers,
+      ).singleWhere((a) => a.id == 'inv');
+      expect(_shown(next, transfers), 7200);
+    }
   });
 
   test('a dot can separate thousands', () {

@@ -81,6 +81,9 @@ double _changeOf(Transfer transfer, Account account) =>
     (transfer.toAccountId == account.id ? transfer.amount : 0) -
     (transfer.fromAccountId == account.id ? transfer.amount : 0);
 
+/// Money put into one of the user's own pots, negative when taken out of it.
+typedef StatementMove = ({AccountKind kind, DateTime date, double amount});
+
 /// What a statement says about the money at one bank.
 @immutable
 class StatementBalance {
@@ -121,8 +124,9 @@ class StatementBalance {
   final DateTime firstDate;
   final DateTime lastDate;
 
-  /// Money put into (or taken out of, if negative) savings and investments.
-  final List<({AccountKind kind, DateTime date, double amount})> moves;
+  /// Money moved between this account and savings or investments.
+  final List<StatementMove> moves;
+
 
   bool hasMoves(AccountKind kind) => moves.any((move) => move.kind == kind);
 }
@@ -200,26 +204,25 @@ List<Account> planAccountUpdates({
     final pot = pots.single;
     if (statement.lastDate.isBefore(pot.balanceDate)) continue;
 
-    double sumOf(bool Function(DateTime date) test) => statement.moves
-        .where((move) => move.kind == kind && test(move.date))
-        .fold(0, (sum, move) => sum + move.amount);
-    var added = sumOf((date) => date.isAfter(pot.balanceDate));
+    final moves = statement.moves.where((move) => move.kind == kind);
+    List<StatementMove> movesOn(DateTime day) =>
+        moves.where((move) => move.date == day).toList();
     final counted = pot.countedDayMoves;
-    if (counted != null && !statement.firstDate.isAfter(pot.balanceDate)) {
-      added += sumOf((date) => date == pot.balanceDate) - counted;
-    }
+    // What the balance does not contain yet.
+    final shown = [
+      ...moves.where((move) => move.date.isAfter(pot.balanceDate)),
+      if (counted != null)
+        ..._withoutCounted(movesOn(pot.balanceDate), counted),
+    ];
     // Hand-set balances keep their date until something really changes them.
-    if (added.abs() < 0.005 && counted == null) continue;
+    if (shown.isEmpty && counted == null) continue;
 
+    var added = _sum(moves.where((move) => move.date.isAfter(pot.balanceDate)));
+    if (counted != null && !statement.firstDate.isAfter(pot.balanceDate)) {
+      added += _sum(movesOn(pot.balanceDate)) - counted;
+    }
     // The new balance takes over from transfers entered by hand, so it has to
     // include those that this statement does not show.
-    final shown = [
-      for (final move in statement.moves)
-        if (move.kind == kind &&
-            (move.date.isAfter(pot.balanceDate) ||
-                counted != null && move.date == pot.balanceDate))
-          move,
-    ];
     for (final transfer in transfers) {
       final change = _changeOf(transfer, pot);
       if (change == 0 ||
@@ -240,11 +243,28 @@ List<Account> planAccountUpdates({
         date: statement.lastDate,
         setAt: now,
         isFromStatement: true,
-        countedDayMoves: sumOf((date) => date == statement.lastDate),
+        countedDayMoves: _sum(movesOn(statement.lastDate)),
       ),
     );
   }
   return updates;
+}
+
+double _sum(Iterable<StatementMove> moves) =>
+    moves.fold(0, (sum, move) => sum + move.amount);
+
+/// The [moves] of one day without those that add up to [counted]. Banks list
+/// movements in order, so the ones an earlier file had are all at one end.
+List<StatementMove> _withoutCounted(List<StatementMove> moves, double counted) {
+  for (var length = moves.length; length > 0; length--) {
+    for (final start in {0, moves.length - length}) {
+      final end = start + length;
+      if ((_sum(moves.getRange(start, end)) - counted).abs() < 0.005) {
+        return [...moves.take(start), ...moves.skip(end)];
+      }
+    }
+  }
+  return moves;
 }
 
 final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {

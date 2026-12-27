@@ -22,10 +22,11 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [ ] Aynı bankadaki ikinci hesabın ekstresi yatırım bakiyesini bozuyor (6.800
       yerine 6.000). Yatırım hesabı tek bir tarih tuttuğu için ikinci ekstrenin
       eski hareketleri atlanıyor. (test)
-- [ ] Ekstredeki yatırım giriş ve çıkışları birbirini götürürse elle girilen
+- [x] Ekstredeki yatırım giriş ve çıkışları birbirini götürürse elle girilen
       aktarma fazladan kalıyor (5.000 yerine 6.000). `added.abs() < 0.005`
       kontrolü "hareket yok" sanıyor. (test)
-- [ ] Bakiye gününde sayılmış bir hareket, aynı gün elle girilen eş tutarlı
+- [x] Bakiye gününde sayılmış
+ bir hareket, aynı gün elle girilen eş tutarlı
       aktarmayı yutuyor (7.000 yerine 6.000). (test)
 
 ### Ana ekrandaki aylık yük (`lib/features/home/home_providers.dart`)
