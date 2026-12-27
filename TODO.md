@@ -70,7 +70,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [x] Harcama, abonelik, bütçe ve hesap formlarında kayıt hatası yakalanmıyor,
       form "kaydediliyor" hâlinde kilitleniyor. Gelir ve aktarma formları doğru
       yapıyor, örnek alınabilir. (kod)
-- [ ] Harcama ve abonelik formunda her harfte logo aranıyor: yarım yazılan metin
+- [x] Harcama ve abonelik formunda her harfte logo aranıyor: yarım yazılan metin
       Brandfetch'e gidiyor ve veritabanına yazılıyor. Yazma bitince aranmalı. (kod)
 
 ## Küçük

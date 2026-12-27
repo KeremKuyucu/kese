@@ -67,6 +67,12 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
   bool _suppressNextLookup = false;
   int _autocompleteSeq = 0;
 
+  /// The name when the user last left its field.
+  late String _typedName;
+
+  bool get _isTypingName =>
+      _selectedSuggestion == null && _nameController.text != _typedName;
+
   bool get _isEditing => widget.initialSubscription != null;
 
   @override
@@ -91,6 +97,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     _autoRenew = initial?.autoRenew ?? true;
     _userPickedCategory = _isEditing;
 
+    _typedName = _nameController.text;
     _nameController.addListener(_onNameChanged);
     _nameFocusNode.addListener(_onNameFocusChanged);
   }
@@ -111,7 +118,12 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
 
   void _onNameFocusChanged() {
     if (!mounted) return;
-    setState(() {});
+    // Closing the form takes the focus away too, with the name half typed.
+    final isDone =
+        !_nameFocusNode.hasFocus && (ModalRoute.of(context)?.isCurrent ?? true);
+    setState(() {
+      if (isDone) _typedName = _nameController.text;
+    });
   }
 
   void _onNameChanged() {
@@ -367,6 +379,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                           child: Center(
                             child: MerchantLogoAvatar(
                               description: _nameController.text,
+                              isTyping: _isTypingName,
                               category: _category,
                               fallbackMeta: SubscriptionCategories.resolve(
                                 category: _category,

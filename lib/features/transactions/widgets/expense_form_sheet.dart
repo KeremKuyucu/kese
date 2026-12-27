@@ -82,6 +82,12 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   bool _suppressNextLookup = false;
   int _autocompleteSeq = 0;
 
+  /// The name when the user last left its field.
+  late String _typedName;
+
+  bool get _isTypingName =>
+      _selectedSuggestion == null && _descController.text != _typedName;
+
   bool get _isEditing => widget.initialExpense != null;
 
   String? get _shownGroup {
@@ -119,6 +125,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         ? lastUsedAccountId(ref)
         : initial.accountId;
 
+    _typedName = _descController.text;
     _descController.addListener(_onDescriptionChanged);
     _descFocusNode.addListener(_onDescriptionFocusChanged);
   }
@@ -137,7 +144,12 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
 
   void _onDescriptionFocusChanged() {
     if (!mounted) return;
-    setState(() {});
+    // Closing the form takes the focus away too, with the name half typed.
+    final isDone =
+        !_descFocusNode.hasFocus && (ModalRoute.of(context)?.isCurrent ?? true);
+    setState(() {
+      if (isDone) _typedName = _descController.text;
+    });
   }
 
   void _onDescriptionChanged() {
@@ -496,6 +508,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                           child: Center(
                             child: MerchantLogoAvatar(
                               description: _descController.text,
+                              isTyping: _isTypingName,
                               category: _category,
                               isPerson: _isPerson,
                               size: 28,

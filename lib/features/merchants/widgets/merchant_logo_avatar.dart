@@ -23,6 +23,7 @@ class MerchantLogoAvatar extends ConsumerWidget {
     this.domainHint,
     this.logoUrlHint,
     this.isPerson = false,
+    this.isTyping = false,
   });
 
   final String description;
@@ -39,9 +40,14 @@ class MerchantLogoAvatar extends ConsumerWidget {
   /// Whether [description] is somebody's name. It is not looked up then.
   final bool isPerson;
 
+  /// Whether [description] is still being typed. It is looked up when it is
+  /// complete, so that parts of it are neither sent nor remembered.
+  final bool isTyping;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (isPerson) {
+    if (isPerson || isTyping) {
+
       return _buildFallback(context);
     }
     final semantic = context.semanticColors;

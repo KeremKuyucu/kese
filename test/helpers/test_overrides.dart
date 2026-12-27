@@ -9,6 +9,7 @@ import 'package:flutter_finance_tracker/domain/repositories/account_repository.d
 import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/statement_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
@@ -87,6 +88,7 @@ List<Override> buildMockAppOverrides(
   IncomeRepository? incomeRepository,
   StatementRepository? statementRepository,
   BrandLogoRemoteDataSource? logoRemote,
+  MerchantLogoRepository? logoRepository,
 }) {
   return [
     nowProvider.overrideWithValue(refDate),
@@ -176,7 +178,7 @@ List<Override> buildMockAppOverrides(
       logoRemote ?? const NoopBrandLogoRemoteDataSource(),
     ),
     merchantLogoRepositoryProvider.overrideWith(
-      (_) => InMemoryMerchantLogoRepository(),
+      (_) => logoRepository ?? InMemoryMerchantLogoRepository(),
     ),
   ];
 }

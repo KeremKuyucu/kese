@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_finance_tracker/app.dart';
 import 'package:flutter_finance_tracker/core/theme/app_theme.dart';
+import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
+import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
 import 'package:flutter_finance_tracker/features/merchants/widgets/merchant_logo_avatar.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/in_memory_repositories.dart';
 import '../helpers/test_overrides.dart';
 
 class _FakeFilePicker implements StatementFilePicker {
@@ -39,6 +42,37 @@ class _FakeReader implements LocalStatementReader {
     required List<Expense> expenses,
     required List<Income> incomes,
   }) async => result;
+}
+
+/// Remembers what was asked, and finds nothing.
+class _RecordingLogos implements BrandLogoRemoteDataSource {
+  final asked = <String>[];
+  final suggestedFor = <String>[];
+
+  @override
+  Future<BrandSuggestion?> findBestBrand(String query) async {
+    asked.add(query);
+    return null;
+  }
+
+  @override
+  Future<List<BrandSuggestion>> searchBrands(
+    String query, {
+    int limit = 5,
+  }) async {
+    suggestedFor.add(query);
+    return const [];
+  }
+}
+
+class _RecordingLogoRepository extends InMemoryMerchantLogoRepository {
+  final saved = <String>[];
+
+  @override
+  Future<void> upsert(MerchantLogo logo) {
+    saved.add(logo.normalizedKey);
+    return super.upsert(logo);
+  }
 }
 
 void main() {
@@ -284,4 +318,81 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  group('a logo is looked up once the name is typed', () {
+    for (final (form, label) in const [
+      (ExpenseFormSheet(), 'Açıklama'),
+      (SubscriptionFormSheet(), 'Servis Adı'),
+    ]) {
+      Future<(_RecordingLogos, _RecordingLogoRepository)> typeName(
+        WidgetTester tester,
+      ) async {
+        tester.view.physicalSize = const Size(390, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        final remote = _RecordingLogos();
+        final saved = _RecordingLogoRepository();
+        final container = ProviderContainer(
+          overrides: buildMockAppOverrides(
+            refDate,
+            logoRemote: remote,
+            logoRepository: saved,
+          ),
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.dark(),
+              locale: const Locale('tr', 'TR'),
+              supportedLocales: const [Locale('tr', 'TR')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => form,
+                  ),
+                  child: const Text('Aç'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Aç'));
+        await tester.pumpAndSettle();
+        final name = find.widgetWithText(TextFormField, label);
+        await tester.tap(name);
+        for (final part in ['Zey', 'Zeytin', 'Zeytindalı', 'Zeytindalı Kitap']) {
+          await tester.enterText(name, part);
+          await tester.pumpAndSettle(const Duration(milliseconds: 300));
+        }
+        expect(remote.asked, isEmpty);
+        expect(saved.saved, isEmpty);
+        // The brands offered while typing stay.
+        expect(remote.suggestedFor, contains('Zeytindalı'));
+        return (remote, saved);
+      }
+
+      testWidgets('in ${form.runtimeType}', (tester) async {
+        final (remote, saved) = await typeName(tester);
+        await tester.tap(find.byType(TextFormField).at(1));
+        await tester.pumpAndSettle();
+        expect(remote.asked, hasLength(1));
+        expect(saved.saved, hasLength(1));
+        expect(saved.saved.single, contains('kitap'));
+      });
+
+      testWidgets('not when ${form.runtimeType} is closed', (tester) async {
+        final (remote, saved) = await typeName(tester);
+        await tester.tap(find.byTooltip('Kapat'));
+        await tester.pumpAndSettle();
+        expect(find.byType(form.runtimeType), findsNothing);
+        expect(remote.asked, isEmpty);
+        expect(saved.saved, isEmpty);
+      });
+    }
+  });
 }
