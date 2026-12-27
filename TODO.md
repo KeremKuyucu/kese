@@ -47,7 +47,8 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [x] Durdurulan aylık gelir
 , çevrimdışı kalmış ikinci cihazdan yeniden
       başlayabiliyor (`recurring_incomes.dart`). (kod)
-- [ ] Telefon batıdaki bir saat dilimine geçince bütün tarihler bir gün geri
+- [x] Telefon batıdaki
+ bir saat dilimine geçince bütün tarihler bir gün geri
       kayıyor. Tarihler yerel gece yarısı olarak saklanıyor; drift
       repository'lerindeki `_toDomain`. (test)
 

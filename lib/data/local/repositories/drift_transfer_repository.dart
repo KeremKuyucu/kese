@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/transfer.dart';
 import '../../../domain/repositories/transfer_repository.dart';
 import '../app_database.dart';
+import '../calendar_day.dart';
 import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [TransferRepository].
@@ -29,7 +30,7 @@ class DriftTransferRepository implements TransferRepository {
   Transfer _toDomain(TransferEntry row) {
     return Transfer(
       id: row.id,
-      date: row.date,
+      date: calendarDay(row.date),
       amount: row.amount,
       fromAccountId: row.fromAccountId,
       toAccountId: row.toAccountId,
@@ -44,7 +45,9 @@ class DriftTransferRepository implements TransferRepository {
   TransferEntriesCompanion _toCompanion(Transfer transfer) {
     return TransferEntriesCompanion(
       id: Value(transfer.id),
-      date: Value(transfer.date),
+      date: Value(
+        DateTime(transfer.date.year, transfer.date.month, transfer.date.day),
+      ),
       amount: Value(transfer.amount),
       fromAccountId: Value(transfer.fromAccountId),
       toAccountId: Value(transfer.toAccountId),

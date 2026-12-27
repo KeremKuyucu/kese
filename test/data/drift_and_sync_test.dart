@@ -590,6 +590,98 @@ void main() {
         updatedAt: now,
       );
 
+  test('days stay the same in another time zone', () async {
+    final day = DateTime(2026, 12, 20);
+    final createdAt = DateTime(2026, 12, 20, 9);
+    await expenseRepo.addExpense(expense('r'));
+    await incomeRepo.saveIncome(
+      Income(
+        id: 'r',
+        date: day,
+        description: 'Maaş',
+        amount: 1,
+        category: 'Maaş',
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ),
+    );
+    await accountRepo.saveAccounts([
+      Account(
+        id: 'r',
+        name: 'Enpara',
+        balance: 1,
+        balanceDate: day,
+        balanceSetAt: createdAt,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ),
+    ]);
+    await transferRepo.saveTransfer(
+      Transfer(
+        id: 'r',
+        date: day,
+        amount: 1,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ),
+    );
+    await subRepo.addSubscription(
+      Subscription(
+        id: 'r',
+        name: 'Spotify',
+        renewalDate: day,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ),
+    );
+    await budgetRepo.addBudget(
+      Budget(
+        id: 'r',
+        name: 'Bütçe',
+        budgetType: BudgetType.expense,
+        amountLimit: 1,
+        periodType: BudgetPeriodType.custom,
+        startDate: day,
+        endDate: day,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ),
+    );
+
+    // Midnight where the record was saved is another hour of the day here.
+    for (final hours in [-11, -9.5, -3, -2, -0.25, 0, 1, 5.75, 11]) {
+      final stored =
+          day.add(Duration(minutes: (hours * 60).round()))
+              .millisecondsSinceEpoch ~/
+          1000;
+      for (final column in [
+        'expense_entries SET date',
+        'income_entries SET date',
+        'account_entries SET balance_date',
+        'transfer_entries SET date',
+        'subscription_entries SET renewal_date',
+        'budget_entries SET start_date',
+        'budget_entries SET end_date',
+      ]) {
+        await db.customStatement('UPDATE $column = $stored');
+      }
+      final budget = (await budgetRepo.getBudgets()).single;
+      expect(
+        [
+          (await expenseRepo.getExpenses()).single.date,
+          (await incomeRepo.getIncomes()).single.date,
+          (await accountRepo.getAccounts()).single.balanceDate,
+          (await transferRepo.getTransfers()).single.date,
+          (await subRepo.getSubscriptions()).single.renewalDate,
+          budget.startDate,
+          budget.endDate,
+        ],
+        everyElement(day),
+        reason: '$hours hours',
+      );
+    }
+  });
+
   Future<double?> localAmount(String id) async =>
       (await expenseRepo.getExpenseById(id))?.amount;
 

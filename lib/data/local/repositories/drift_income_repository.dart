@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/income.dart';
 import '../../../domain/repositories/income_repository.dart';
 import '../app_database.dart';
+import '../calendar_day.dart';
 import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [IncomeRepository].
@@ -28,7 +29,7 @@ class DriftIncomeRepository implements IncomeRepository {
   Income _toDomain(IncomeEntry row) {
     return Income(
       id: row.id,
-      date: DateTime(row.date.year, row.date.month, row.date.day),
+      date: calendarDay(row.date),
       description: row.description,
       amount: row.amount,
       currency: row.currency,

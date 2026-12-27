@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/account.dart';
 import '../../../domain/repositories/account_repository.dart';
 import '../app_database.dart';
+import '../calendar_day.dart';
 import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [AccountRepository].
@@ -33,7 +34,7 @@ class DriftAccountRepository implements AccountRepository {
       bank: row.bank,
       ibanLast4: row.ibanLast4,
       balance: row.balance,
-      balanceDate: row.balanceDate,
+      balanceDate: calendarDay(row.balanceDate),
       balanceSetAt: row.balanceSetAt,
       isFromStatement: row.isFromStatement,
       countedDayMoves: row.countedDayMoves,
@@ -56,7 +57,13 @@ class DriftAccountRepository implements AccountRepository {
       bank: Value(account.bank),
       ibanLast4: Value(account.ibanLast4),
       balance: Value(account.balance),
-      balanceDate: Value(account.balanceDate),
+      balanceDate: Value(
+        DateTime(
+          account.balanceDate.year,
+          account.balanceDate.month,
+          account.balanceDate.day,
+        ),
+      ),
       balanceSetAt: Value(account.balanceSetAt),
       isFromStatement: Value(account.isFromStatement),
       countedDayMoves: Value(account.countedDayMoves),

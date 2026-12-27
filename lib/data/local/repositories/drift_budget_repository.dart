@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/budget.dart';
 import '../../../domain/repositories/budget_repository.dart';
 import '../app_database.dart';
+import '../calendar_day.dart';
 import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [BudgetRepository] synced 1:1 with
@@ -45,12 +46,8 @@ class DriftBudgetRepository implements BudgetRepository {
       amountLimit: row.amountLimit,
       currency: row.currency,
       periodType: BudgetPeriodType.fromDbValue(row.periodType),
-      startDate: DateTime(
-        row.startDate.year,
-        row.startDate.month,
-        row.startDate.day,
-      ),
-      endDate: end != null ? DateTime(end.year, end.month, end.day) : null,
+      startDate: calendarDay(row.startDate),
+      endDate: end != null ? calendarDay(end) : null,
       categoryFilterMode: CategoryFilterMode.fromDbValue(
         row.categoryFilterMode,
       ),

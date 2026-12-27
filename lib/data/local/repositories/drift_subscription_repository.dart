@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../domain/models/subscription.dart';
 import '../../../domain/repositories/subscription_repository.dart';
 import '../app_database.dart';
+import '../calendar_day.dart';
 import '../synced_table.dart';
 
 /// Offline-first Drift implementation of [SubscriptionRepository].
@@ -33,11 +34,7 @@ class DriftSubscriptionRepository implements SubscriptionRepository {
       price: row.price,
       currency: row.currency,
       billingCycle: BillingCycle.fromDbValue(row.billingCycle),
-      renewalDate: DateTime(
-        row.renewalDate.year,
-        row.renewalDate.month,
-        row.renewalDate.day,
-      ),
+      renewalDate: calendarDay(row.renewalDate),
       renewalDay: row.renewalDay,
       status: SubscriptionStatus.fromDbValue(row.status),
       paymentMethod: row.paymentMethod,
