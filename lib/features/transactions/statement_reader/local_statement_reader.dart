@@ -18,7 +18,8 @@ import 'statement_sheet.dart';
 import 'xls_workbook.dart';
 import 'xlsx_workbook.dart';
 
-/// Reads bank statements on the device, without sending them anywhere.
+/// Reads bank statements on the device. Only a censored sample may leave it,
+/// and only when the user sends one; see `StatementSample`.
 abstract class LocalStatementReader {
   /// Throws [StatementUnreadableException] when the file is not understood.
   Future<StatementReadResult> read(
@@ -86,8 +87,18 @@ class DeviceStatementReader implements LocalStatementReader {
   }
 }
 
+/// Every name the user's own statements and account are known to carry.
+final statementOwnerNamesProvider = Provider<Set<String>>((ref) {
+  final user = ref.watch(currentUserProvider);
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return {
+    ...?prefs?.getStringList('statement_owner_names_${user?.id}'),
+    ?user?.displayName,
+    ?user?.email?.split('@').first,
+  };
+});
+
 /// Picks the reader from the file's content; bank apps mislabel extensions.
-@visibleForTesting
 Future<List<StatementSheet>> readSheets(Uint8List bytes) async {
   bool startsWith(List<int> signature) =>
       bytes.length > signature.length &&

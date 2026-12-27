@@ -26,6 +26,7 @@ import 'statement_reader/duplicate_finder.dart';
 import 'statement_reader/local_statement_reader.dart';
 import 'statement_reader/merchant_memory.dart';
 import 'widgets/draft_edit_sheet.dart';
+import 'widgets/statement_sample_offer.dart';
 
 class StatementImportScreen extends ConsumerStatefulWidget {
   const StatementImportScreen({super.key});
@@ -562,6 +563,10 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           ),
         ),
       ],
+      if (_errorMessage != null) ...[
+        const SizedBox(height: 12),
+        StatementSampleOffer(file: _selectedFile),
+      ],
       const SizedBox(height: 16),
       Card(
         child: Padding(
@@ -588,7 +593,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Dosyan hiçbir yere gönderilmez. '
+                      'Dosyan telefonundan çıkmaz. '
                       'Yalnızca logo bulmak için işyeri adları sorulur.\n\n'
                       'Denenen bankalar\n'
                       '• İş Bankası: PDF, Excel\n'
@@ -607,6 +612,10 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           ),
         ),
       ),
+      if (_errorMessage == null) ...[
+        const SizedBox(height: 12),
+        const StatementSampleOffer(),
+      ],
     ];
   }
 

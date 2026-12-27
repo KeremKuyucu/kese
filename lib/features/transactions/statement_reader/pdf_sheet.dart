@@ -8,7 +8,11 @@ import 'statement_sheet.dart';
 ///
 /// PDFs have no cells, only words with positions. Columns come from the table
 /// header, rows from the dates in the first column.
-Future<StatementSheet> readPdf(Uint8List bytes) async {
+Future<StatementSheet> readPdf(Uint8List bytes) async =>
+    buildPdfSheet(await readPdfWords(bytes));
+
+/// The words of every page with their positions.
+Future<List<List<PdfWord>>> readPdfWords(Uint8List bytes) async {
   final PdfDocument document;
   try {
     await pdfrxFlutterInitialize();
@@ -34,7 +38,7 @@ Future<StatementSheet> readPdf(Uint8List bytes) async {
         'Bu PDF taranmış bir görüntü, içinde okunabilir yazı yok.',
       );
     }
-    return buildPdfSheet(pages);
+    return pages;
   } finally {
     await document.dispose();
   }
@@ -149,7 +153,7 @@ StatementSheet buildPdfSheet(List<List<PdfWord>> pages) {
 /// joined with the one right below it, because long names wrap.
 List<List<Object?>> _plainLines(Iterable<PdfWord> words) {
   final lines = <List<PdfWord>>[];
-  for (final line in _lines(words)) {
+  for (final line in groupPdfLines(words)) {
     final pieces = <PdfWord>[];
     for (final word in line) {
       if (pieces.isNotEmpty && word.left - pieces.last.right < 8) {
@@ -179,7 +183,7 @@ List<List<Object?>> _plainLines(Iterable<PdfWord> words) {
 }
 
 /// Groups words that sit on the same text line, left to right.
-List<List<PdfWord>> _lines(Iterable<PdfWord> words) {
+List<List<PdfWord>> groupPdfLines(Iterable<PdfWord> words) {
   final sorted = words.toList()..sort((a, b) => a.y.compareTo(b.y));
   final lines = <List<PdfWord>>[];
   for (final word in sorted) {
@@ -236,7 +240,7 @@ List<List<PdfWord>> _lines(Iterable<PdfWord> words) {
           _Column(
             group.first.left,
             group.map((w) => w.right).reduce((a, b) => a > b ? a : b),
-            _lines(group).expand((l) => l).map((w) => w.text).join(' '),
+            groupPdfLines(group).expand((l) => l).map((w) => w.text).join(' '),
           ),
       ],
       top: band.map((w) => w.y).reduce((a, b) => a < b ? a : b),
@@ -316,7 +320,7 @@ List<List<Object?>> _tableRows(List<PdfWord> words, List<_Column> columns) {
   }
   for (final MapEntry(key: column, value: columnWords) in texts.entries) {
     final maxDistance = columns[column].isDescription ? 30 : 6;
-    for (final line in _lines(columnWords)) {
+    for (final line in groupPdfLines(columnWords)) {
       final row = nearestRow(line.first.y);
       if ((anchors[row].y - line.first.y).abs() > maxDistance) continue;
       cells[row][column].addAll(line);

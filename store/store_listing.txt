@@ -15,7 +15,7 @@ Son 30 günlük kümülatif harcama eğrisini temiz ve yuvarlanmış eksenlerle 
 Harcamalarını günlere göre gruplanmış temiz kartlarda incele, kategori ve tarih/tutar sıralamasıyla anında filtrele. Geçmiş aylardaki harcamalarını tek dokunuşla TÜFE endeksine göre güncel reel karşılığına çevir. Taksitli işlemleri (ör. 3/6) takip et; yanlışlıkla sildiğin kaydı "Geri Al" ile anında kurtar.
 
 • Cihazda Okunan Banka Ekstreleri
-İş Bankası, Enpara ve Papara hesap hareketlerini PDF veya Excel olarak seç, harcama ve gelirlerin otomatik kategorilensin. Dosyan telefonunda okunur, hiçbir yere gönderilmez. Daha önce kaydettiklerin işaretlenir; yalnızca onayladıkların kaydedilir.
+İş Bankası, Enpara ve Papara hesap hareketlerini PDF veya Excel olarak seç, harcama ve gelirlerin otomatik kategorilensin. Dosyan telefonunda okunur ve telefonundan çıkmaz. Bankan listede yoksa otomatik sansürlenen bir örneğini, önce görüp onaylayarak bize gönderebilirsin. Daha önce kaydettiklerin işaretlenir; yalnızca onayladıkların kaydedilir.
 
 • Abonelik Takibi
 Aktif, duraklatılmış ve iptal edilmiş aboneliklerini aylık sabit maliyet ve yıllık tahmini yük özetleriyle yönet. Yaklaşan yenileme rozetlerini gör, tek dokunuşla "Ödendi" işaretleyerek sonraki yenileme tarihine ilerlet veya iptal edilmiş bir servisi yeniden aktifleştir.
