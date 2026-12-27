@@ -483,6 +483,52 @@ void main() {
     expect(await syncService.countPending(), 0);
   });
 
+  test('which statements a balance contains stays on this device', () async {
+    final counted = CountedStatements(
+      balance: 1500.5,
+      setAt: now,
+      since: DateTime(2026, 12, 10),
+      accounts: {'bank': (until: DateTime(2026, 12, 20), dayMoves: -300)},
+    );
+    final account = Account(
+      id: 'acc',
+      name: 'Enpara Yatırım',
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+      balance: 1500.5,
+      balanceDate: DateTime(2026, 12, 20),
+      balanceSetAt: now,
+      isFromStatement: true,
+      countedStatements: counted,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await accountRepo.saveAccounts([account]);
+    // The server does not have it and sends the record back without it.
+    expect((await syncService.synchronize()).succeeded, isTrue);
+    expect(remote.accounts['acc']!.countedStatements, isNull);
+    final saved = (await accountRepo.getAccounts()).single;
+    expect(saved.isSynced, isTrue);
+    expect(saved.countedStatements, counted);
+    expect(saved.countedStatements!.isFor(saved), isTrue);
+
+    // A balance set elsewhere is not the one it was noted for.
+    remote.serverTime = remote.serverTime.add(const Duration(hours: 1));
+    remote.put(
+      RemoteTables.accounts,
+      account.withBalance(
+        1700,
+        date: DateTime(2026, 12, 21),
+        setAt: now.add(const Duration(hours: 1)),
+        isFromStatement: true,
+      ),
+    );
+    await syncService.synchronize();
+    final changed = (await accountRepo.getAccounts()).single;
+    expect(changed.balance, 1700);
+    expect(changed.countedStatements!.isFor(changed), isFalse);
+  });
+
   test('transfers are synced with an account left open', () async {
     final transfer = Transfer(
       id: 't',
@@ -877,10 +923,19 @@ void main() {
     );
   });
 
-  /// Back to the shape before version 10.
-  Future<void> dropRenewalDay(AppDatabase db) => db.customStatement(
-    'ALTER TABLE subscription_entries DROP COLUMN renewal_day',
+  /// Back to the shape before version 11.
+  Future<void> dropCountedStatements(AppDatabase db) => db.customStatement(
+    'ALTER TABLE account_entries DROP COLUMN counted_statements',
   );
+
+  /// Back to the shape before version 10.
+  Future<void> dropRenewalDay(AppDatabase db) async {
+    await dropCountedStatements(db);
+    await db.customStatement(
+      'ALTER TABLE subscription_entries DROP COLUMN renewal_day',
+    );
+  }
+
 
   /// Back to the shape before version 7.
   Future<void> dropAccounts(AppDatabase db) async {
@@ -910,7 +965,36 @@ void main() {
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
+  test('Upgrading a version 10 database keeps accounts', () async {
+    final dir = await Directory.systemTemp.createTemp('kese_migration');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/kese.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await DriftAccountRepository(db: old).saveAccounts([
+      Account(
+        id: 'acc',
+        name: 'Enpara',
+        balance: 750,
+        balanceDate: DateTime(2026, 12, 20),
+        balanceSetAt: now,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ]);
+    await dropCountedStatements(old);
+    await old.customStatement('PRAGMA user_version = 10');
+    await old.close();
+
+    final upgraded = AppDatabase(NativeDatabase(file));
+    addTearDown(upgraded.close);
+    final account =
+        (await DriftAccountRepository(db: upgraded).getAccounts()).single;
+    expect((account.name, account.balance), ('Enpara', 750));
+    expect(account.countedStatements, isNull);
+  });
+
   test('Upgrading a version 9 database keeps subscriptions', () async {
+
     final dir = await Directory.systemTemp.createTemp('kese_migration');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/kese.sqlite');

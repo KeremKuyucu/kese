@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'sync_record.dart';
@@ -14,6 +16,80 @@ enum AccountKind {
 
   static AccountKind fromDbValue(String value) =>
       values.firstWhere((kind) => kind.dbValue == value, orElse: () => bank);
+}
+
+/// Up to which day the statements of each bank account are part of a savings or
+/// investment balance. Two accounts at one bank may both move money there, and
+/// their files do not end on the same day.
+///
+/// Kept on this device only. Without it the balance date stands for all of them.
+@immutable
+class CountedStatements {
+  const CountedStatements({
+    required this.balance,
+    required this.setAt,
+    required this.since,
+    required this.accounts,
+  });
+
+  /// The balance this was noted for, see [isFor].
+  final double balance;
+  final DateTime setAt;
+
+  /// Everything up to this day is part of the balance, whichever account it
+  /// came from.
+  final DateTime since;
+
+  /// By id of the bank account: the last day its statements covered, and what
+  /// they moved on that day.
+  final Map<String, ({DateTime until, double dayMoves})> accounts;
+
+  /// Whether the balance of [account] is still the one this was noted for. The
+  /// user or another device may have changed it since.
+  bool isFor(Account account) =>
+      (account.balance - balance).abs() < 0.005 &&
+      _seconds(account.balanceSetAt) == _seconds(setAt);
+
+  /// Times are stored in whole seconds.
+  static int _seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
+
+  factory CountedStatements.decode(String text) {
+    final json = jsonDecode(text) as Map<String, dynamic>;
+    final accounts = json['accounts'] as Map<String, dynamic>;
+    return CountedStatements(
+      balance: (json['balance'] as num).toDouble(),
+      setAt: DateTime.fromMillisecondsSinceEpoch(
+        (json['set_at'] as int) * 1000,
+      ),
+      since: DateTime.parse(json['since'] as String),
+      accounts: {
+        for (final MapEntry(key: id, value: account) in accounts.entries)
+          id: (
+            until: DateTime.parse(account['until'] as String),
+            dayMoves: (account['day_moves'] as num).toDouble(),
+          ),
+      },
+    );
+  }
+
+  String encode() => jsonEncode({
+    'balance': balance,
+    'set_at': _seconds(setAt),
+    'since': _day(since),
+    'accounts': {
+      for (final MapEntry(key: id, value: account) in accounts.entries)
+        id: {'until': _day(account.until), 'day_moves': account.dayMoves},
+    },
+  });
+
+  static String _day(DateTime date) => date.toIso8601String().substring(0, 10);
+
+  @override
+  bool operator ==(Object other) =>
+      other is CountedStatements && other.encode() == encode();
+
+  @override
+  int get hashCode => encode().hashCode;
 }
 
 /// Where the user keeps money, with the last balance known for certain.
@@ -34,6 +110,7 @@ class Account implements SyncRecord {
     required this.balanceSetAt,
     this.isFromStatement = false,
     this.countedDayMoves,
+    this.countedStatements,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -58,6 +135,9 @@ class Account implements SyncRecord {
   /// Transfers on [balanceDate] that are already part of [balance]. A later
   /// statement may list more of that day. `null` means all of them are.
   final double? countedDayMoves;
+
+  /// May be out of date, see [CountedStatements.isFor].
+  final CountedStatements? countedStatements;
   final DateTime createdAt;
   @override
   final DateTime updatedAt;
@@ -88,6 +168,7 @@ class Account implements SyncRecord {
       balanceSetAt: balanceSetAt,
       isFromStatement: isFromStatement,
       countedDayMoves: countedDayMoves,
+      countedStatements: countedStatements,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
@@ -102,6 +183,7 @@ class Account implements SyncRecord {
     required DateTime setAt,
     required bool isFromStatement,
     double? countedDayMoves,
+    CountedStatements? countedStatements,
   }) {
     return Account(
       id: id,
@@ -114,6 +196,7 @@ class Account implements SyncRecord {
       balanceSetAt: setAt,
       isFromStatement: isFromStatement,
       countedDayMoves: countedDayMoves,
+      countedStatements: countedStatements,
       createdAt: createdAt,
       updatedAt: setAt,
       isSynced: isSynced,
@@ -158,6 +241,7 @@ class Account implements SyncRecord {
             other.balanceSetAt == balanceSetAt &&
             other.isFromStatement == isFromStatement &&
             other.countedDayMoves == countedDayMoves &&
+            other.countedStatements == countedStatements &&
             other.createdAt == createdAt &&
             other.updatedAt == updatedAt &&
             other.deletedAt == deletedAt &&
@@ -176,7 +260,9 @@ class Account implements SyncRecord {
     balanceSetAt,
     isFromStatement,
     countedDayMoves,
+    countedStatements,
     createdAt,
+
     updatedAt,
     deletedAt,
     isSynced,

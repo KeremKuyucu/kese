@@ -443,7 +443,143 @@ void main() {
     }
   });
 
+  group('two accounts at one bank', () {
+    final banks = [
+      _account('a', 1, bank: 'Enpara', last4: '1111'),
+      _account('b', 1, bank: 'Enpara', last4: '2222'),
+    ];
+    final pot = _account(
+      'inv',
+      5000,
+      kind: AccountKind.investment,
+      bank: 'Enpara',
+    );
+
+    /// The pot after loading [statements] one after the other.
+    Account load(
+      List<StatementBalance> statements, {
+      List<Transfer> transfers = const [],
+      Account? from,
+      List<Account>? accounts,
+    }) {
+      final all = {
+        for (final a in [...(accounts ?? banks), from ?? pot]) a.id: a,
+      };
+      var time = _now;
+      for (final (i, statement) in statements.indexed) {
+        time = time.add(const Duration(hours: 1));
+        final updates = planAccountUpdates(
+          accounts: all.values.toList(),
+          statement: statement,
+          transfers: transfers,
+          now: time,
+          newId: 'new$i',
+        );
+        for (final account in updates) {
+          all[account.id] = account;
+        }
+      }
+      return all['inv']!;
+    }
+
+    final first = _statement(last4: '1111', invested: [(5, 30), (15, 1000)]);
+    final second = _statement(
+      last4: '2222',
+      last: 18,
+      invested: [(5, 40), (17, 800)],
+    );
+
+    test('both change the same investments', () {
+      for (final order in [
+        [first, second],
+        [second, first],
+        [first, second, first, second, second],
+      ]) {
+        expect(load(order).balance, 6800);
+        // Neither account has to be known beforehand.
+        expect(load(order, accounts: []).balance, 6800);
+      }
+      final older = load([first, second]);
+      expect(older.balanceDate, DateTime(2026, 12, 20));
+      expect(older.balanceSetAt, load([first]).balanceSetAt);
+    });
+
+    test('each file goes on where the last one of its account ended', () {
+      final later = _statement(
+        last4: '2222',
+        first: 17,
+        last: 24,
+        invested: [(17, 800), (18, 5), (24, 100)],
+      );
+      final next = _statement(
+        last4: '1111',
+        first: 20,
+        last: 23,
+        invested: [(20, 7), (22, 60)],
+      );
+      expect(load([first, second, later, next]).balance, 6972);
+      expect(load([first, second, later, next, later, next]).balance, 6972);
+    });
+
+    test('a transfer entered by hand is still counted once', () {
+      for (final from in ['b', null]) {
+        final transfers = [_transfer(800, 17, from: from, to: 'inv')];
+        for (final order in [
+          [first, second],
+          [second, first],
+        ]) {
+          expect(_shown(load(order, transfers: transfers), transfers), 6800);
+        }
+      }
+      // From the other account, so the second statement means another one.
+      final other = [_transfer(800, 17, from: 'a', to: 'inv')];
+      final both = _statement(
+        last4: '1111',
+        invested: [(15, 1000), (17, 800)],
+      );
+      expect(_shown(load([both, second], transfers: other), other), 7600);
+    });
+
+    test('correcting the balance starts over', () {
+      final corrected = load([first]).withBalance(
+        9000,
+        date: DateTime(2026, 12, 16),
+        setAt: _now,
+        isFromStatement: false,
+      );
+      expect(load([first, second], from: corrected).balance, 9800);
+    });
+
+    test('what is not known to be missing is not added', () {
+      // Another device moved the balance on, so what is noted here is old.
+      final loaded = load([first]);
+      final elsewhere = Account(
+        id: 'inv',
+        name: 'inv',
+        kind: AccountKind.investment,
+        bank: 'Enpara',
+        balance: 6800,
+        balanceDate: loaded.balanceDate,
+        balanceSetAt: loaded.balanceSetAt.add(const Duration(minutes: 1)),
+        isFromStatement: true,
+        countedDayMoves: 0,
+        countedStatements: loaded.countedStatements,
+        createdAt: _now,
+        updatedAt: _now,
+      );
+      expect(load([second], from: elsewhere).balance, 6800);
+      // The account was deleted and comes back under a new id.
+      final readded = load(
+        [first],
+        from: loaded,
+        accounts: [banks.last],
+      );
+      expect(readded.balance, 6000);
+    });
+  });
+
   test('a dot can separate thousands', () {
+
     expect(AppFormatters.parseAmount('12.500'), 12500);
     expect(AppFormatters.parseAmount('-1.250.000'), -1250000);
     expect(AppFormatters.parseAmount('12.50'), 12.5);

@@ -1,4 +1,6 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers/repository_providers.dart';
@@ -166,6 +168,7 @@ List<Account> planAccountUpdates({
 
   final last4 = statement.ibanLast4;
   final known = findStatementAccount(accounts, statement);
+  final accountId = known?.id ?? newId;
   if (known == null || !statement.lastDate.isBefore(known.balanceDate)) {
     final account =
         known ??
@@ -202,52 +205,100 @@ List<Account> planAccountUpdates({
     final pots = atBank.where((a) => a.kind == kind).toList();
     if (pots.length != 1) continue;
     final pot = pots.single;
-    if (statement.lastDate.isBefore(pot.balanceDate)) continue;
+    final noted = pot.countedStatements;
+    final history = noted != null && noted.isFor(pot) ? noted : null;
+    final source = history == null
+        ? null
+        : history.accounts[accountId] ?? _removedAccount(history, accounts);
+    // Up to [from], what this bank account moved is part of the balance.
+    final from = source?.until ?? history?.since ?? pot.balanceDate;
+    final counted = history == null ? pot.countedDayMoves : source?.dayMoves;
+    if (statement.lastDate.isBefore(from)) continue;
 
     final moves = statement.moves.where((move) => move.kind == kind);
     List<StatementMove> movesOn(DateTime day) =>
         moves.where((move) => move.date == day).toList();
-    final counted = pot.countedDayMoves;
     // What the balance does not contain yet.
     final shown = [
-      ...moves.where((move) => move.date.isAfter(pot.balanceDate)),
-      if (counted != null)
-        ..._withoutCounted(movesOn(pot.balanceDate), counted),
+      ...moves.where((move) => move.date.isAfter(from)),
+      if (counted != null) ..._withoutCounted(movesOn(from), counted),
     ];
     // Hand-set balances keep their date until something really changes them.
     if (shown.isEmpty && counted == null) continue;
 
-    var added = _sum(moves.where((move) => move.date.isAfter(pot.balanceDate)));
-    if (counted != null && !statement.firstDate.isAfter(pot.balanceDate)) {
-      added += _sum(movesOn(pot.balanceDate)) - counted;
+    var added = _sum(moves.where((move) => move.date.isAfter(from)));
+    if (counted != null && !statement.firstDate.isAfter(from)) {
+      added += _sum(movesOn(from)) - counted;
     }
     // The new balance takes over from transfers entered by hand, so it has to
     // include those that this statement does not show.
     for (final transfer in transfers) {
       final change = _changeOf(transfer, pot);
-      if (change == 0 ||
-          transfer.date.isAfter(statement.lastDate) ||
-          !_isNewer(pot, transfer.date, transfer.createdAt)) {
-        continue;
-      }
-      final index = shown.indexWhere(
-        (move) =>
-            (move.amount - change).abs() < 0.005 &&
-            move.date.difference(transfer.date).inDays.abs() <= 1,
-      );
-      index < 0 ? added += change : shown.removeAt(index);
+      if (change == 0 || transfer.date.isAfter(statement.lastDate)) continue;
+      final isNewer = _isNewer(pot, transfer.date, transfer.createdAt);
+      // A statement of another account took it over before.
+      final isCounted =
+          !isNewer &&
+          history != null &&
+          transfer.date.isAfter(from) &&
+          !transfer.createdAt.isAfter(pot.balanceSetAt);
+      if (!isNewer && !isCounted) continue;
+
+      final other = transfer.toAccountId == pot.id
+          ? transfer.fromAccountId
+          : transfer.toAccountId;
+      final isElsewhere =
+          other != accountId && accounts.any((a) => a.id == other);
+      final index = isElsewhere
+          ? -1
+          : shown.indexWhere(
+              (move) =>
+                  (move.amount - change).abs() < 0.005 &&
+                  move.date.difference(transfer.date).inDays.abs() <= 1,
+            );
+      if (index >= 0) shown.removeAt(index);
+      if (isNewer && index < 0) added += change;
+      if (isCounted && index >= 0) added -= change;
     }
+
+    final balance = pot.balance + added;
+    final dayMoves = _sum(movesOn(statement.lastDate));
+    // An account whose file ends earlier leaves the date where it is.
+    final isLatest = !statement.lastDate.isBefore(pot.balanceDate);
+    final setAt = isLatest ? now : pot.balanceSetAt;
     updates.add(
       pot.withBalance(
-        pot.balance + added,
-        date: statement.lastDate,
-        setAt: now,
+        balance,
+        date: isLatest ? statement.lastDate : pot.balanceDate,
+        setAt: setAt,
         isFromStatement: true,
-        countedDayMoves: _sum(movesOn(statement.lastDate)),
+        countedDayMoves: isLatest ? dayMoves : pot.countedDayMoves,
+        countedStatements: CountedStatements(
+          balance: balance,
+          setAt: setAt,
+          since: history?.since ?? pot.balanceDate,
+          accounts: {
+            ...?history?.accounts,
+            accountId: (until: statement.lastDate, dayMoves: dayMoves),
+          },
+        ),
       ),
     );
   }
   return updates;
+}
+
+/// What is known of a bank account that was deleted. It may be the one a
+/// statement brings back under a new id, so nothing is added twice.
+({DateTime until, double dayMoves})? _removedAccount(
+  CountedStatements history,
+  List<Account> accounts,
+) {
+  final ids = {for (final account in accounts) account.id};
+  return [
+    for (final MapEntry(key: id, :value) in history.accounts.entries)
+      if (!ids.contains(id)) value,
+  ].sortedBy((account) => account.until).lastOrNull;
 }
 
 double _sum(Iterable<StatementMove> moves) =>

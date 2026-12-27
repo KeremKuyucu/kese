@@ -19,7 +19,8 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
  yüklenince o gün elle girilen harcama bakiyeden
       siliniyor (540 yerine 640). `planAccountUpdates` `balanceSetAt` değerini
       her seferinde şimdiye çekiyor. (test)
-- [ ] Aynı bankadaki ikinci hesabın ekstresi yatırım bakiyesini bozuyor (6.800
+- [x] Aynı bankadaki ikinci
+ hesabın ekstresi yatırım bakiyesini bozuyor (6.800
       yerine 6.000). Yatırım hesabı tek bir tarih tuttuğu için ikinci ekstrenin
       eski hareketleri atlanıyor. (test)
 - [x] Ekstredeki yatırım giriş ve çıkışları birbirini götürürse elle girilen

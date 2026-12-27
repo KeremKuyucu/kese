@@ -81,6 +81,9 @@ class AccountEntries extends Table {
   DateTimeColumn get balanceSetAt => dateTime()();
   BoolColumn get isFromStatement => boolean()();
   RealColumn get countedDayMoves => real().nullable()();
+
+  /// JSON of `CountedStatements`. Not on the server.
+  TextColumn get countedStatements => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -184,7 +187,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -228,6 +231,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 10) {
         await m.addColumn(subscriptionEntries, subscriptionEntries.renewalDay);
       }
+      if (from >= 7 && from < 11) {
+        await m.addColumn(accountEntries, accountEntries.countedStatements);
+      }
+
     },
   );
 

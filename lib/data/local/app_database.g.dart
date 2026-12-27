@@ -1755,6 +1755,18 @@ class $AccountEntriesTable extends AccountEntries
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _countedStatementsMeta = const VerificationMeta(
+    'countedStatements',
+  );
+  @override
+  late final GeneratedColumn<String> countedStatements =
+      GeneratedColumn<String>(
+        'counted_statements',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1815,6 +1827,7 @@ class $AccountEntriesTable extends AccountEntries
     balanceSetAt,
     isFromStatement,
     countedDayMoves,
+    countedStatements,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1915,6 +1928,15 @@ class $AccountEntriesTable extends AccountEntries
         ),
       );
     }
+    if (data.containsKey('counted_statements')) {
+      context.handle(
+        _countedStatementsMeta,
+        countedStatements.isAcceptableOrUnknown(
+          data['counted_statements']!,
+          _countedStatementsMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1992,6 +2014,10 @@ class $AccountEntriesTable extends AccountEntries
         DriftSqlType.double,
         data['${effectivePrefix}counted_day_moves'],
       ),
+      countedStatements: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counted_statements'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2028,6 +2054,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
   final DateTime balanceSetAt;
   final bool isFromStatement;
   final double? countedDayMoves;
+
+  /// JSON of `CountedStatements`. Not on the server.
+  final String? countedStatements;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -2043,6 +2072,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     required this.balanceSetAt,
     required this.isFromStatement,
     this.countedDayMoves,
+    this.countedStatements,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -2066,6 +2096,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     map['is_from_statement'] = Variable<bool>(isFromStatement);
     if (!nullToAbsent || countedDayMoves != null) {
       map['counted_day_moves'] = Variable<double>(countedDayMoves);
+    }
+    if (!nullToAbsent || countedStatements != null) {
+      map['counted_statements'] = Variable<String>(countedStatements);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2092,6 +2125,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       countedDayMoves: countedDayMoves == null && nullToAbsent
           ? const Value.absent()
           : Value(countedDayMoves),
+      countedStatements: countedStatements == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countedStatements),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -2117,6 +2153,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       balanceSetAt: serializer.fromJson<DateTime>(json['balanceSetAt']),
       isFromStatement: serializer.fromJson<bool>(json['isFromStatement']),
       countedDayMoves: serializer.fromJson<double?>(json['countedDayMoves']),
+      countedStatements: serializer.fromJson<String?>(
+        json['countedStatements'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -2137,6 +2176,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       'balanceSetAt': serializer.toJson<DateTime>(balanceSetAt),
       'isFromStatement': serializer.toJson<bool>(isFromStatement),
       'countedDayMoves': serializer.toJson<double?>(countedDayMoves),
+      'countedStatements': serializer.toJson<String?>(countedStatements),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -2155,6 +2195,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     DateTime? balanceSetAt,
     bool? isFromStatement,
     Value<double?> countedDayMoves = const Value.absent(),
+    Value<String?> countedStatements = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -2172,6 +2213,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     countedDayMoves: countedDayMoves.present
         ? countedDayMoves.value
         : this.countedDayMoves,
+    countedStatements: countedStatements.present
+        ? countedStatements.value
+        : this.countedStatements,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2197,6 +2241,9 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
       countedDayMoves: data.countedDayMoves.present
           ? data.countedDayMoves.value
           : this.countedDayMoves,
+      countedStatements: data.countedStatements.present
+          ? data.countedStatements.value
+          : this.countedStatements,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -2217,6 +2264,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
           ..write('balanceSetAt: $balanceSetAt, ')
           ..write('isFromStatement: $isFromStatement, ')
           ..write('countedDayMoves: $countedDayMoves, ')
+          ..write('countedStatements: $countedStatements, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -2237,6 +2285,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
     balanceSetAt,
     isFromStatement,
     countedDayMoves,
+    countedStatements,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2256,6 +2305,7 @@ class AccountEntry extends DataClass implements Insertable<AccountEntry> {
           other.balanceSetAt == this.balanceSetAt &&
           other.isFromStatement == this.isFromStatement &&
           other.countedDayMoves == this.countedDayMoves &&
+          other.countedStatements == this.countedStatements &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
@@ -2273,6 +2323,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
   final Value<DateTime> balanceSetAt;
   final Value<bool> isFromStatement;
   final Value<double?> countedDayMoves;
+  final Value<String?> countedStatements;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -2289,6 +2340,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     this.balanceSetAt = const Value.absent(),
     this.isFromStatement = const Value.absent(),
     this.countedDayMoves = const Value.absent(),
+    this.countedStatements = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2306,6 +2358,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     required DateTime balanceSetAt,
     required bool isFromStatement,
     this.countedDayMoves = const Value.absent(),
+    this.countedStatements = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.deletedAt = const Value.absent(),
@@ -2331,6 +2384,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Expression<DateTime>? balanceSetAt,
     Expression<bool>? isFromStatement,
     Expression<double>? countedDayMoves,
+    Expression<String>? countedStatements,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -2348,6 +2402,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
       if (balanceSetAt != null) 'balance_set_at': balanceSetAt,
       if (isFromStatement != null) 'is_from_statement': isFromStatement,
       if (countedDayMoves != null) 'counted_day_moves': countedDayMoves,
+      if (countedStatements != null) 'counted_statements': countedStatements,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -2367,6 +2422,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     Value<DateTime>? balanceSetAt,
     Value<bool>? isFromStatement,
     Value<double?>? countedDayMoves,
+    Value<String?>? countedStatements,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -2384,6 +2440,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
       balanceSetAt: balanceSetAt ?? this.balanceSetAt,
       isFromStatement: isFromStatement ?? this.isFromStatement,
       countedDayMoves: countedDayMoves ?? this.countedDayMoves,
+      countedStatements: countedStatements ?? this.countedStatements,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -2425,6 +2482,9 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
     if (countedDayMoves.present) {
       map['counted_day_moves'] = Variable<double>(countedDayMoves.value);
     }
+    if (countedStatements.present) {
+      map['counted_statements'] = Variable<String>(countedStatements.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2456,6 +2516,7 @@ class AccountEntriesCompanion extends UpdateCompanion<AccountEntry> {
           ..write('balanceSetAt: $balanceSetAt, ')
           ..write('isFromStatement: $isFromStatement, ')
           ..write('countedDayMoves: $countedDayMoves, ')
+          ..write('countedStatements: $countedStatements, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -6738,6 +6799,7 @@ typedef $$AccountEntriesTableCreateCompanionBuilder =
       required DateTime balanceSetAt,
       required bool isFromStatement,
       Value<double?> countedDayMoves,
+      Value<String?> countedStatements,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<DateTime?> deletedAt,
@@ -6756,6 +6818,7 @@ typedef $$AccountEntriesTableUpdateCompanionBuilder =
       Value<DateTime> balanceSetAt,
       Value<bool> isFromStatement,
       Value<double?> countedDayMoves,
+      Value<String?> countedStatements,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -6819,6 +6882,11 @@ class $$AccountEntriesTableFilterComposer
 
   ColumnFilters<double> get countedDayMoves => $composableBuilder(
     column: $table.countedDayMoves,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get countedStatements => $composableBuilder(
+    column: $table.countedStatements,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6902,6 +6970,11 @@ class $$AccountEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get countedStatements => $composableBuilder(
+    column: $table.countedStatements,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -6970,6 +7043,11 @@ class $$AccountEntriesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get countedStatements => $composableBuilder(
+    column: $table.countedStatements,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -7026,6 +7104,7 @@ class $$AccountEntriesTableTableManager
                 Value<DateTime> balanceSetAt = const Value.absent(),
                 Value<bool> isFromStatement = const Value.absent(),
                 Value<double?> countedDayMoves = const Value.absent(),
+                Value<String?> countedStatements = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -7042,6 +7121,7 @@ class $$AccountEntriesTableTableManager
                 balanceSetAt: balanceSetAt,
                 isFromStatement: isFromStatement,
                 countedDayMoves: countedDayMoves,
+                countedStatements: countedStatements,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -7060,6 +7140,7 @@ class $$AccountEntriesTableTableManager
                 required DateTime balanceSetAt,
                 required bool isFromStatement,
                 Value<double?> countedDayMoves = const Value.absent(),
+                Value<String?> countedStatements = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -7076,6 +7157,7 @@ class $$AccountEntriesTableTableManager
                 balanceSetAt: balanceSetAt,
                 isFromStatement: isFromStatement,
                 countedDayMoves: countedDayMoves,
+                countedStatements: countedStatements,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,

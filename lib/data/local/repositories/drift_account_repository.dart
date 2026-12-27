@@ -37,6 +37,10 @@ class DriftAccountRepository implements AccountRepository {
       balanceSetAt: row.balanceSetAt,
       isFromStatement: row.isFromStatement,
       countedDayMoves: row.countedDayMoves,
+      countedStatements: switch (row.countedStatements) {
+        final text? => CountedStatements.decode(text),
+        null => null,
+      },
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       deletedAt: row.deletedAt,
@@ -56,6 +60,11 @@ class DriftAccountRepository implements AccountRepository {
       balanceSetAt: Value(account.balanceSetAt),
       isFromStatement: Value(account.isFromStatement),
       countedDayMoves: Value(account.countedDayMoves),
+      // The server does not know it, so its records leave it as it is.
+      countedStatements: Value.absentIfNull(
+        account.countedStatements?.encode(),
+      ),
+
       createdAt: Value(account.createdAt),
       updatedAt: Value(account.updatedAt),
       deletedAt: Value(account.deletedAt),
