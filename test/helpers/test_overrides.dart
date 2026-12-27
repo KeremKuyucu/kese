@@ -5,8 +5,12 @@ import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource
 import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/transfer.dart';
+import 'package:flutter_finance_tracker/domain/repositories/account_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/budget_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/expense_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/income_repository.dart';
 import 'package:flutter_finance_tracker/domain/repositories/statement_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
@@ -76,6 +80,10 @@ List<Override> buildMockAppOverrides(
   List<Income> incomes = const [],
   List<Account> accounts = const [],
   List<Transfer> transfers = const [],
+  ExpenseRepository? expenseRepository,
+  SubscriptionRepository? subscriptionRepository,
+  BudgetRepository? budgetRepository,
+  AccountRepository? accountRepository,
   IncomeRepository? incomeRepository,
   StatementRepository? statementRepository,
   BrandLogoRemoteDataSource? logoRemote,
@@ -97,10 +105,12 @@ List<Override> buildMockAppOverrides(
       return fake;
     }),
     expenseRepositoryProvider.overrideWith((ref) {
-      final repo = InMemoryExpenseRepository(
-        initialExpenses: TestFixtures.expenses(refDate),
-        clock: () => refDate,
-      );
+      final repo =
+          expenseRepository ??
+          InMemoryExpenseRepository(
+            initialExpenses: TestFixtures.expenses(refDate),
+            clock: () => refDate,
+          );
       ref.onDispose(repo.dispose);
       return repo;
     }),
@@ -111,7 +121,9 @@ List<Override> buildMockAppOverrides(
       return repo;
     }),
     accountRepositoryProvider.overrideWith((ref) {
-      final repo = InMemoryAccountRepository(initialAccounts: accounts);
+      final repo =
+          accountRepository ??
+          InMemoryAccountRepository(initialAccounts: accounts);
       ref.onDispose(repo.dispose);
       return repo;
     }),
@@ -130,10 +142,12 @@ List<Override> buildMockAppOverrides(
       return repo;
     }),
     subscriptionRepositoryProvider.overrideWith((ref) {
-      final repo = InMemorySubscriptionRepository(
-        initialSubscriptions: TestFixtures.subscriptions(refDate),
-        clock: () => refDate,
-      );
+      final repo =
+          subscriptionRepository ??
+          InMemorySubscriptionRepository(
+            initialSubscriptions: TestFixtures.subscriptions(refDate),
+            clock: () => refDate,
+          );
       ref.onDispose(repo.dispose);
       return repo;
     }),
@@ -145,10 +159,12 @@ List<Override> buildMockAppOverrides(
       return repo;
     }),
     budgetRepositoryProvider.overrideWith((ref) {
-      final repo = InMemoryBudgetRepository(
-        initialBudgets: TestFixtures.budgets(refDate),
-        clock: () => refDate,
-      );
+      final repo =
+          budgetRepository ??
+          InMemoryBudgetRepository(
+            initialBudgets: TestFixtures.budgets(refDate),
+            clock: () => refDate,
+          );
       ref.onDispose(repo.dispose);
       return repo;
     }),

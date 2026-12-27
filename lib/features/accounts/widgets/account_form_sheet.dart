@@ -41,6 +41,9 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   String? _bank;
   bool _saving = false;
 
+  /// What could not be done, shown above the buttons.
+  String? _error;
+
   Account? get _account => widget.initial?.account;
 
   /// Shown when the name is left empty.
@@ -72,7 +75,10 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) return;
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     final now = ref.read(clockProvider)();
     final typed = _nameController.text.trim();
@@ -105,7 +111,18 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
         );
       }
     }
-    await ref.read(accountRepositoryProvider).saveAccounts([account]);
+    try {
+      await ref.read(accountRepositoryProvider).saveAccounts([account]);
+    } catch (error) {
+      debugPrint('Hesap kaydedilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Hesap kaydedilemedi. Tekrar dene.';
+        });
+      }
+      return;
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -113,11 +130,25 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     final target = _account;
     if (target == null || _saving) return;
     AppHaptics.heavy();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final repo = ref.read(accountRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    await repo.softDeleteAccount(target.id);
+    try {
+      await repo.softDeleteAccount(target.id);
+    } catch (error) {
+      debugPrint('Hesap silinemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Hesap silinemedi. Tekrar dene.';
+        });
+      }
+      return;
+    }
     if (mounted) navigator.pop();
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
@@ -244,6 +275,15 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                   color: semantic.mutedText,
                 ),
               ),
+              if (_error case final error?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               FilledButton(
                 onPressed: _saving ? null : _save,

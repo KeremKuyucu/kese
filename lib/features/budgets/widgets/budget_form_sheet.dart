@@ -47,6 +47,9 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
   late Set<String> _selectedCategories;
   bool _saving = false;
 
+  /// What could not be done, shown above the buttons.
+  String? _error;
+
   bool get _isEditing => widget.initialBudget != null;
 
   @override
@@ -149,7 +152,10 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
       return;
     }
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     final limit = AppFormatters.parseAmount(_amountController.text)!;
     final now = ref.read(nowProvider);
@@ -168,41 +174,52 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
               : _startDate.add(const Duration(days: 30)))
         : null;
 
-    if (_isEditing) {
-      final updated = widget.initialBudget!.copyWith(
-        name: _nameController.text.trim(),
-        budgetType: _budgetType,
-        amountLimit: limit,
-        currency: widget.initialBudget!.currency,
-        periodType: _periodType,
-        startDate: _startDate,
-        endDate: effectiveEndDate,
-        clearEndDate: effectiveEndDate == null,
-        categoryFilterMode: effectiveMode,
-        categories: effectiveCategories,
-        colorHex: _colorHex,
-        updatedAt: now,
-        isSynced: false,
-      );
-      await repo.updateBudget(updated);
-    } else {
-      final budget = Budget(
-        id: _uuid.v4(),
-        name: _nameController.text.trim(),
-        budgetType: _budgetType,
-        amountLimit: limit,
-        currency: 'TRY',
-        periodType: _periodType,
-        startDate: _startDate,
-        endDate: effectiveEndDate,
-        categoryFilterMode: effectiveMode,
-        categories: effectiveCategories,
-        colorHex: _colorHex,
-        createdAt: now,
-        updatedAt: now,
-        isSynced: false,
-      );
-      await repo.addBudget(budget);
+    try {
+      if (_isEditing) {
+        final updated = widget.initialBudget!.copyWith(
+          name: _nameController.text.trim(),
+          budgetType: _budgetType,
+          amountLimit: limit,
+          currency: widget.initialBudget!.currency,
+          periodType: _periodType,
+          startDate: _startDate,
+          endDate: effectiveEndDate,
+          clearEndDate: effectiveEndDate == null,
+          categoryFilterMode: effectiveMode,
+          categories: effectiveCategories,
+          colorHex: _colorHex,
+          updatedAt: now,
+          isSynced: false,
+        );
+        await repo.updateBudget(updated);
+      } else {
+        final budget = Budget(
+          id: _uuid.v4(),
+          name: _nameController.text.trim(),
+          budgetType: _budgetType,
+          amountLimit: limit,
+          currency: 'TRY',
+          periodType: _periodType,
+          startDate: _startDate,
+          endDate: effectiveEndDate,
+          categoryFilterMode: effectiveMode,
+          categories: effectiveCategories,
+          colorHex: _colorHex,
+          createdAt: now,
+          updatedAt: now,
+          isSynced: false,
+        );
+        await repo.addBudget(budget);
+      }
+    } catch (error) {
+      debugPrint('Bütçe kaydedilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Bütçe kaydedilemedi. Tekrar dene.';
+        });
+      }
+      return;
     }
 
     if (mounted) {
@@ -627,6 +644,15 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                   },
                 ),
               ),
+              ],
+              if (_error case final error?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
+                ),
               ],
               const SizedBox(height: 22),
               FilledButton(

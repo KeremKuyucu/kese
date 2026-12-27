@@ -57,6 +57,9 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
   late bool _userPickedCategory;
   bool _saving = false;
 
+  /// What could not be done, shown above the buttons.
+  String? _error;
+
   Timer? _autocompleteDebounce;
   List<BrandSuggestion> _suggestions = const [];
   BrandSuggestion? _selectedSuggestion;
@@ -229,7 +232,10 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
       return;
     }
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     final name = _nameController.text.trim();
     final price = AppFormatters.parseAmount(_priceController.text)!;
@@ -241,44 +247,55 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
     final logoService = ref.read(merchantLogoServiceProvider);
     final pickedSuggestion = _selectedSuggestion;
 
-    if (_isEditing) {
-      final updated = widget.initialSubscription!.copyWith(
-        name: name,
-        category: _category,
-        price: price,
-        billingCycle: _cycle,
-        renewalDate: _renewalDate,
-        status: _status,
-        paymentMethod: paymentMethod.isEmpty ? null : paymentMethod,
-        clearPaymentMethod: paymentMethod.isEmpty,
-        autoRenew: _autoRenew,
-        url: url.isEmpty ? null : url,
-        clearUrl: url.isEmpty,
-        notes: notes.isEmpty ? null : notes,
-        clearNotes: notes.isEmpty,
-        updatedAt: now,
-        isSynced: false,
-      );
-      await repo.updateSubscription(updated);
-    } else {
-      final subscription = Subscription(
-        id: _uuid.v4(),
-        name: name,
-        category: _category,
-        price: price,
-        currency: 'TRY',
-        billingCycle: _cycle,
-        renewalDate: _renewalDate,
-        status: _status,
-        paymentMethod: paymentMethod.isEmpty ? null : paymentMethod,
-        autoRenew: _autoRenew,
-        url: url.isEmpty ? null : url,
-        notes: notes.isEmpty ? null : notes,
-        createdAt: now,
-        updatedAt: now,
-        isSynced: false,
-      );
-      await repo.addSubscription(subscription);
+    try {
+      if (_isEditing) {
+        final updated = widget.initialSubscription!.copyWith(
+          name: name,
+          category: _category,
+          price: price,
+          billingCycle: _cycle,
+          renewalDate: _renewalDate,
+          status: _status,
+          paymentMethod: paymentMethod.isEmpty ? null : paymentMethod,
+          clearPaymentMethod: paymentMethod.isEmpty,
+          autoRenew: _autoRenew,
+          url: url.isEmpty ? null : url,
+          clearUrl: url.isEmpty,
+          notes: notes.isEmpty ? null : notes,
+          clearNotes: notes.isEmpty,
+          updatedAt: now,
+          isSynced: false,
+        );
+        await repo.updateSubscription(updated);
+      } else {
+        final subscription = Subscription(
+          id: _uuid.v4(),
+          name: name,
+          category: _category,
+          price: price,
+          currency: 'TRY',
+          billingCycle: _cycle,
+          renewalDate: _renewalDate,
+          status: _status,
+          paymentMethod: paymentMethod.isEmpty ? null : paymentMethod,
+          autoRenew: _autoRenew,
+          url: url.isEmpty ? null : url,
+          notes: notes.isEmpty ? null : notes,
+          createdAt: now,
+          updatedAt: now,
+          isSynced: false,
+        );
+        await repo.addSubscription(subscription);
+      }
+    } catch (error) {
+      debugPrint('Abonelik kaydedilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Abonelik kaydedilemedi. Tekrar dene.';
+        });
+      }
+      return;
     }
 
     if (pickedSuggestion != null) {
@@ -302,6 +319,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = context.semanticColors;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -517,6 +535,15 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
                   setState(() => _autoRenew = value);
                 },
               ),
+              if (_error case final error?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _saving ? null : _save,

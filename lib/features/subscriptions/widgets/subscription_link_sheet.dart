@@ -28,6 +28,7 @@ class _SubscriptionLinkSheetState extends ConsumerState<SubscriptionLinkSheet> {
   late final List<SubscriptionLinkSuggestion> _suggestions;
   final Set<String> _rejected = {};
   bool _saving = false;
+  bool _saveFailed = false;
 
   @override
   void initState() {
@@ -37,7 +38,10 @@ class _SubscriptionLinkSheetState extends ConsumerState<SubscriptionLinkSheet> {
 
   Future<void> _save() async {
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
     final accepted = [
       for (final item in _suggestions)
         if (!_rejected.contains(item.expense.id)) item,
@@ -45,14 +49,24 @@ class _SubscriptionLinkSheetState extends ConsumerState<SubscriptionLinkSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     ref.read(dismissedLinksProvider.notifier).dismiss(_rejected);
-    await ref.read(subscriptionLinkerProvider).link(accepted);
+    try {
+      await ref.read(subscriptionLinkerProvider).link(accepted);
+    } catch (error) {
+      debugPrint('Harcamalar eşleştirilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
+      }
+      return;
+    }
     // The sheet may have been closed meanwhile, or be sliding away. A pop would
     // then close the page below it.
     if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
       navigator.pop();
     }
-    messenger
-.showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           accepted.isEmpty
@@ -150,8 +164,19 @@ class _SubscriptionLinkSheetState extends ConsumerState<SubscriptionLinkSheet> {
                 },
               ),
             ),
+            if (_saveFailed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: Text(
+                  'Harcamalar eşleştirilemedi. Tekrar dene.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+
               child: FilledButton(
                 onPressed: _saving ? null : _save,
                 style: FilledButton.styleFrom(

@@ -52,7 +52,9 @@ class ExpenseFormSheet extends ConsumerStatefulWidget {
 
 class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   static final RegExp _installmentRegex = RegExp(r'^\d+/\d+$');
-  static const Uuid _uuid = Uuid();
+
+  /// Kept for the whole form, so that saving again does not add a second record.
+  final String _newId = const Uuid().v4();
 
   final _formKey = GlobalKey<FormState>();
   final _descFocusNode = FocusNode();
@@ -69,6 +71,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
   String? _subscriptionId;
   String? _accountId;
   bool _saving = false;
+
+  /// What could not be done, shown above the buttons.
+  String? _error;
 
   Timer? _autocompleteDebounce;
   List<BrandSuggestion> _suggestions = const [];
@@ -257,17 +262,49 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       return;
     }
     AppHaptics.medium();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
-    final amount = AppFormatters.parseAmount(_amountController.text)!;
     final description = _descController.text.trim();
+    final logoService = ref.read(merchantLogoServiceProvider);
+    final pickedSuggestion = _selectedSuggestion;
+    final isPerson = _isPerson;
+    try {
+      await _store(description);
+    } catch (error) {
+      debugPrint('Harcama kaydedilemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Harcama kaydedilemedi. Tekrar dene.';
+        });
+      }
+      return;
+    }
+
+    if (pickedSuggestion != null) {
+      unawaited(
+        logoService.cacheSuggestion(pickedSuggestion, rawInput: description),
+      );
+    } else if (!isPerson) {
+      unawaited(logoService.resolve(description));
+    }
+
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _store(String description) async {
+    final amount = AppFormatters.parseAmount(_amountController.text)!;
     final installmentRaw = _installmentController.text.trim();
     final installment = installmentRaw.isEmpty ? null : installmentRaw;
     final now = ref.read(nowProvider);
     final repo = ref.read(expenseRepositoryProvider);
-    final logoService = ref.read(merchantLogoServiceProvider);
-    final pickedSuggestion = _selectedSuggestion;
-    final isPerson = _isPerson;
+    final linker = ref.read(subscriptionLinkerProvider);
+    final subscriptionId = _subscriptionId;
 
     if (_isEditing) {
       final initial = widget.initialExpense!;
@@ -291,7 +328,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       if (mounted) await _offerSameShop(initial, updated);
     } else {
       final expense = Expense(
-        id: _uuid.v4(),
+        id: _newId,
         date: _selectedDate,
         description: description,
         amount: amount,
@@ -307,22 +344,9 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       );
       await repo.addExpense(expense);
     }
-    final subscriptionId = _subscriptionId;
     if (subscriptionId != null &&
         subscriptionId != widget.initialExpense?.subscriptionId) {
-      await ref.read(subscriptionLinkerProvider).settle({subscriptionId});
-    }
-
-    if (pickedSuggestion != null) {
-      unawaited(
-        logoService.cacheSuggestion(pickedSuggestion, rawInput: description),
-      );
-    } else if (!isPerson) {
-      unawaited(logoService.resolve(description));
-    }
-
-    if (mounted) {
-      Navigator.of(context).pop();
+      await linker.settle({subscriptionId});
     }
   }
 
@@ -380,12 +404,26 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
       return;
     }
     AppHaptics.heavy();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
 
     final repo = ref.read(expenseRepositoryProvider);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    await repo.softDeleteExpense(target.id);
+    try {
+      await repo.softDeleteExpense(target.id);
+    } catch (error) {
+      debugPrint('Harcama silinemedi: $error');
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Harcama silinemedi. Tekrar dene.';
+        });
+      }
+      return;
+    }
 
     if (mounted) {
       navigator.pop();
@@ -579,6 +617,15 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                     AppHaptics.selection();
                     setState(() => _subscriptionId = value);
                   },
+                ),
+              ],
+              if (_error case final error?) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: semantic.expense,
+                  ),
                 ),
               ],
               const SizedBox(height: 20),

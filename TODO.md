@@ -67,7 +67,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [x] `subscription_link_sheet.dart`: eşleştirme sürerken pencere kapatılırsa
       abonelikler ekranı da kapanıyor. `navigator.pop()` öncesinde `mounted`
       kontrolü yok. (test)
-- [ ] Harcama, abonelik, bütçe ve hesap formlarında kayıt hatası yakalanmıyor,
+- [x] Harcama, abonelik, bütçe ve hesap formlarında kayıt hatası yakalanmıyor,
       form "kaydediliyor" hâlinde kilitleniyor. Gelir ve aktarma formları doğru
       yapıyor, örnek alınabilir. (kod)
 - [ ] Harcama ve abonelik formunda her harfte logo aranıyor: yarım yazılan metin
