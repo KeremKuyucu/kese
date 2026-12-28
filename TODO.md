@@ -94,7 +94,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [x] Reel (TÜFE) modunda başka aya düşen iade, listede "iade edildi", kategori
       dökümünde "cashback ile ₺25" görünüyor (`transactions_providers.dart`). (test)
 - [x] `AppFormatters.wholeCurrency(-0.4)` "-₺0" yazıyor. (test)
-- [ ] Abonelik eşleştirmesi yavaş: 1.000 harcama × 12 abonelik bu bilgisayarda
+- [x] Abonelik eşleştirmesi yavaş: 1.000 harcama × 12 abonelik bu bilgisayarda
       yaklaşık 2 sn (debug). Harcama her değiştiğinde baştan hesaplanıyor;
       telefonda ölçülmeli, normalize sonuçları saklanabilir. (test)
 - [x] Uygulama haftalarca bellekte kalırsa bildirimler tükenebiliyor:

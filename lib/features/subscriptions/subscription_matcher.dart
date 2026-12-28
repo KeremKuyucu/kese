@@ -23,7 +23,7 @@ class SubscriptionMatcher {
       final subId = expense.subscriptionId;
       if (subId == null) continue;
       for (final name in [expense.description, ?expense.bankDescription]) {
-        final key = MerchantNormalizer.normalize(name).normalizedKey;
+        final key = _MerchantText.of(name).key;
         if (key.isNotEmpty) {
           _learnedKeys.putIfAbsent(subId, () => {}).add(key);
         }
@@ -91,8 +91,10 @@ class SubscriptionMatcher {
   }
 
   bool _namesMatch(Subscription sub, String description) {
-    final charge = MerchantNormalizer.normalize(description).normalizedKey;
-    final name = MerchantNormalizer.normalize(sub.name).normalizedKey;
+    final chargeText = _MerchantText.of(description);
+    final nameText = _MerchantText.of(sub.name);
+    final charge = chargeText.key;
+    final name = nameText.key;
     if (charge.isEmpty || name.isEmpty) {
       return false;
     }
@@ -100,8 +102,8 @@ class SubscriptionMatcher {
       return true;
     }
 
-    final chargeTokens = charge.split(' ').toSet();
-    final nameTokens = name.split(' ').toSet();
+    final chargeTokens = chargeText.tokens;
+    final nameTokens = nameText.tokens;
     if (chargeTokens.containsAll(nameTokens)) {
       return true;
     }
@@ -118,10 +120,10 @@ class SubscriptionMatcher {
       }
     }
 
-    final subBrand = PopularBrands.match(name);
-    return subBrand != null &&
-        !_multiProductBrands.contains(subBrand.id) &&
-        subBrand.id == PopularBrands.match(charge)?.id;
+    final brand = nameText.brandId;
+    return brand != null &&
+        !_multiProductBrands.contains(brand) &&
+        brand == chargeText.brandId;
   }
 
   static int _tolerance(Subscription sub) =>
@@ -177,4 +179,25 @@ class SubscriptionMatcher {
     }
     return renewal;
   }
+}
+
+/// What the matcher needs to know about one name.
+///
+/// Every change of an expense asks for all of them again, and cleaning a name
+/// is slow, so they are remembered while the app runs.
+class _MerchantText {
+  _MerchantText(String text)
+    : key = MerchantNormalizer.normalize(text).normalizedKey;
+
+  factory _MerchantText.of(String text) {
+    if (_known.length >= _limit) _known.clear();
+    return _known[text] ??= _MerchantText(text);
+  }
+
+  static const int _limit = 10000;
+  static final Map<String, _MerchantText> _known = {};
+
+  final String key;
+  late final Set<String> tokens = key.split(' ').toSet();
+  late final String? brandId = PopularBrands.match(key)?.id;
 }
