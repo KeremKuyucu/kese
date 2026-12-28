@@ -684,6 +684,12 @@ class _CategoryRowState extends State<_CategoryRow> {
     final semantic = context.semanticColors;
     final item = widget.item;
     final canExpand = item.groups.any((group) => group.$1 != null);
+    // Groups that got back more than was spent have no share, and must not
+    // push those of the others above the whole.
+    final spentInGroups = item.groups.fold<double>(
+      0,
+      (sum, group) => group.$2 > 0 ? sum + group.$2 : sum,
+    );
 
     return InkWell(
       onTap: canExpand
@@ -766,7 +772,7 @@ class _CategoryRowState extends State<_CategoryRow> {
                       const SizedBox(width: 8),
                       if (amount > 0)
                         Text(
-                          '%${(amount / item.amount * 100).round()}',
+                          '%${(amount / spentInGroups * 100).round()}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: semantic.mutedText,
                             fontFeatures: AppTheme.tabularFigures,

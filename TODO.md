@@ -108,5 +108,5 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 - [x] Bozuk `.xls`/`.xlsx` dosyası uygulamayı dondurabiliyor ya da belleği
       doldurabiliyor (`xls_workbook.dart`, `xlsx_workbook.dart`). (doğrulanmadı)
-- [ ] Analizde bir alt grubun neti eksiyse diğerinin yüzdesi %100'ü aşıyor
+- [x] Analizde bir alt grubun neti eksiyse diğerinin yüzdesi %100'ü aşıyor
       (`analysis_screen.dart`). (doğrulanmadı)
