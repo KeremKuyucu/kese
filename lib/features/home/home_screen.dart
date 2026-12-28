@@ -10,6 +10,8 @@ import '../../data/sync/sync_service.dart';
 import '../auth/auth_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../notifications/notification_settings_sheet.dart';
+import '../subscriptions/subscriptions_providers.dart';
+
 import 'home_providers.dart';
 import 'widgets/home_budgets_preview_card.dart';
 import 'widgets/home_recent_transactions_card.dart';
@@ -258,8 +260,11 @@ class HomeScreen extends ConsumerWidget {
         referenceDate: now,
         onMarkPaid: (id) async {
           AppHaptics.medium();
-          await ref.read(subscriptionRepositoryProvider).markAsPaid(id);
-          if (context.mounted) {
+          final isPaid = await ref
+              .read(subscriptionPayerProvider)
+              .markAsPaid(id);
+          if (isPaid && context.mounted) {
+
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Abonelik ödendi olarak işaretlendi.'),

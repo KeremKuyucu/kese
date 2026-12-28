@@ -202,3 +202,29 @@ final subscriptionsViewDataProvider =
         );
       });
     });
+
+/// Handles taps on "Ödendi".
+class SubscriptionPayer {
+  SubscriptionPayer(this._ref);
+
+  final Ref _ref;
+  DateTime? _lastTap;
+
+  static const Duration _doubleTap = Duration(milliseconds: 600);
+
+  /// Moves the renewal of [id] one period on. Returns false when nothing was
+  /// done, because the tap is the second half of a double tap: by then the list
+  /// has moved, and it would pay another period or even another subscription.
+  Future<bool> markAsPaid(String id) async {
+    final now = _ref.read(clockProvider)();
+    final last = _lastTap;
+    if (last != null && now.difference(last).abs() < _doubleTap) return false;
+    _lastTap = now;
+    await _ref.read(subscriptionRepositoryProvider).markAsPaid(id);
+    return true;
+  }
+}
+
+final subscriptionPayerProvider = Provider<SubscriptionPayer>(
+  SubscriptionPayer.new,
+);

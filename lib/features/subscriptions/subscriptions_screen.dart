@@ -323,10 +323,11 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       onMarkPaid: () async {
                         AppHaptics.medium();
                         final target = data.items[i];
-                        await ref
-                            .read(subscriptionRepositoryProvider)
+                        final isPaid = await ref
+                            .read(subscriptionPayerProvider)
                             .markAsPaid(target.id);
-                        if (context.mounted) {
+                        if (isPaid && context.mounted) {
+
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
