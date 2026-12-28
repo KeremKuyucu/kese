@@ -99,7 +99,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       telefonda ölçülmeli, normalize sonuçları saklanabilir. (test)
 - [x] Uygulama haftalarca bellekte kalırsa bildirimler tükenebiliyor:
       `notificationCoordinatorProvider` `nowProvider` değişimini dinlemiyor. (kod)
-- [ ] Bütçe düzenlerken "Mevcut dönem" önizlemesi ilk dönemi gösteriyor
+- [x] Bütçe düzenlerken "Mevcut dönem" önizlemesi ilk dönemi gösteriyor
       (`budget_form_sheet.dart`). (kod)
 - [ ] Yaz/kış saati uygulanan ülkelerde "Son 30 Gün" grafiği saat değişiminden önceki
       günleri 0 sayabiliyor (`home_providers.dart`, `today.subtract`). (kod)

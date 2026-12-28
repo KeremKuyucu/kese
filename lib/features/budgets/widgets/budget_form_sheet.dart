@@ -246,7 +246,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
       updatedAt: _startDate,
     );
     final (rangeStart, rangeEnd) = previewBudget.currentPeriodRange(
-      _startDate,
+      ref.watch(nowProvider),
     );
 
     final isInclude = _categoryFilterMode == CategoryFilterMode.include;
