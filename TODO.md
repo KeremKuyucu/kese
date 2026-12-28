@@ -89,7 +89,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       belgesinde yazdığı gibi boşta kalmalı. (test)
 - [x] `statement_parser.dart`: Borç/Alacak sütununda okunamayan tutar 0 sayılıp satır
       atlanıyor. (test)
-- [ ] `statement_parser.dart`: yalnızca tek günün işlemlerini içeren, yeniden eskiye
+- [x] `statement_parser.dart`: yalnızca tek günün işlemlerini içeren, yeniden eskiye
       sıralı ekstrede kapanış bakiyesi yanlış satırdan alınabiliyor. (test)
 - [ ] Reel (TÜFE) modunda başka aya düşen iade, listede "iade edildi", kategori
       dökümünde "cashback ile ₺25" görünüyor (`transactions_providers.dart`). (test)

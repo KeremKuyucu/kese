@@ -215,6 +215,33 @@ void main() {
       }
     });
 
+    test('the closing balance of a day that adds up either way', () {
+      // Paid and got back: from either end the balances follow.
+      double closing(String first, String second) => _papara([
+        [first, 'Papara Card', 'A', 'TRY', '50', '0', '150'],
+        [second, 'Papara Card', 'B', 'TRY', '-50', '0', '100'],
+      ]).closingBalance;
+
+      expect(closing('24.12.2026 15:00:00', '24.12.2026 10:00:00'), 150);
+      expect(closing('24.12.2026 10:00:00', '24.12.2026 15:00:00'), 100);
+      expect(closing('25.12.2026', '24.12.2026'), 150);
+      expect(closing('24.12.2026', '25.12.2026'), 100);
+      // Every bank that was tested puts the newest movement first.
+      expect(closing('24.12.2026', '24.12.2026'), 150);
+    });
+
+    test('Excel dates keep their time for that', () {
+      final statement = parseStatement([
+        const StatementSheet([
+          ['Tarih', 'Açıklama', 'Tutar', 'Bakiye'],
+          [46380.25, 'A', 50, 150],
+          [46380.75, 'B', -50, 100],
+        ]),
+      ]);
+      expect(statement.closingBalance, 100);
+      expect(statement.entries.first.date, DateTime(2026, 12, 24));
+    });
+
     test('accounts in other currencies are refused', () {
 
       expect(

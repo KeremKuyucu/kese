@@ -81,6 +81,7 @@ ParsedStatement parseStatement(List<StatementSheet> sheets) {
 
 ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
   final entries = <StatementEntry>[];
+  final times = <DateTime>[];
   final around = StringBuffer();
   var foreign = 0;
 
@@ -126,6 +127,7 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
         balance: balance,
       ),
     );
+    times.add(date.add(_timeOfDay(_cell(row, columns.date))));
   }
 
   final text = around.toString();
@@ -138,7 +140,7 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
   if (entries.isEmpty) {
     throw const StatementUnreadableException('Dosyada hesap hareketi yok.');
   }
-  final (:broken, :isNewestFirst) = _checkBalances(entries);
+  final (:broken, :isNewestFirst) = _checkBalances(entries, times);
   if (broken * 2 > entries.length) {
     throw const StatementUnreadableException(
       'Dosya okundu ama tutarlar bakiyeyle uyuşmadı.',
@@ -163,7 +165,10 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
 }
 
 /// Files list the newest movement either first or last.
-({int broken, bool isNewestFirst}) _checkBalances(List<StatementEntry> entries) {
+({int broken, bool isNewestFirst}) _checkBalances(
+  List<StatementEntry> entries,
+  List<DateTime> times,
+) {
   var newestFirst = 0;
   var oldestFirst = 0;
   for (var i = 0; i + 1 < entries.length; i++) {
@@ -172,9 +177,10 @@ ParsedStatement _parse(StatementSheet sheet, int headerRow, _Columns columns) {
     if ((b.balance + a.amount - a.balance).abs() > 0.011) newestFirst++;
     if ((a.balance + b.amount - b.balance).abs() > 0.011) oldestFirst++;
   }
-  // Equal counts say nothing, so the dates decide.
+  // Equal counts say nothing, so the dates and times decide. Without a
+  // difference there either, it is as in the files of every bank tested.
   final isNewestFirst = newestFirst == oldestFirst
-      ? entries.first.date.isAfter(entries.last.date)
+      ? !times.first.isBefore(times.last)
       : newestFirst < oldestFirst;
   return (
     broken: isNewestFirst ? newestFirst : oldestFirst,
@@ -303,6 +309,22 @@ DateTime? _date(Object? value) {
   final year = int.parse(match.group(3)!);
   final date = DateTime(year < 100 ? 2000 + year : year, month, day);
   return date.month == month && date.day == day ? date : null;
+}
+
+/// The time in the cell of a date, zero when there is none.
+Duration _timeOfDay(Object? value) {
+  if (value is num) {
+    return Duration(seconds: ((value - value.floor()) * 86400).round());
+  }
+  final match = RegExp(r'\b(\d{1,2}):(\d{2})(?::(\d{2}))?').firstMatch(
+    '${value ?? ''}',
+  );
+  if (match == null) return Duration.zero;
+  return Duration(
+    hours: int.parse(match.group(1)!),
+    minutes: int.parse(match.group(2)!),
+    seconds: int.parse(match.group(3) ?? '0'),
+  );
 }
 
 /// Reads amounts such as `-1.362,80`, `6.366`, `478,54` or `- 600,00 TL`.
