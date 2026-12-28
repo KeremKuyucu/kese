@@ -136,7 +136,9 @@ abstract final class AppFormatters {
   }
 
   /// Parses user-entered Turkish or standard decimal strings into a `double`.
-  /// Accepts `'1.250,50'`, `'1250,50'`, `'1250.50'`, `'₺1.250,50'`.
+  /// Accepts `'1.250,50'`, `'1250,50'`, `'1250.50'`, `'₺1.250,50'`. With both
+  /// separators the first one has to split the thousands: `'15.5,0'` is a slip,
+  /// not 155.
   static double? parseAmount(String input) {
     var cleaned = input
         .replaceAll('₺', '')
@@ -154,11 +156,14 @@ abstract final class AppFormatters {
 
     if (hasComma && hasDot) {
       // Determine which separator is the decimal separator (the rightmost one).
-      if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      if (RegExp(r'^[+-]?[1-9]\d{0,2}(\.\d{3})+,\d*$').hasMatch(cleaned)) {
         cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
-      } else {
+      } else if (RegExp(r'^[+-]?[1-9]\d{0,2}(,\d{3})+\.\d*$').hasMatch(cleaned)) {
         cleaned = cleaned.replaceAll(',', '');
+      } else {
+        return null;
       }
+
     } else if (hasComma) {
       cleaned = cleaned.replaceAll(',', '.');
     } else if (RegExp(r'^-?[1-9]\d{0,2}(\.\d{3})+$').hasMatch(cleaned)) {

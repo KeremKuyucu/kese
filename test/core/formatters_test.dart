@@ -81,6 +81,27 @@ void main() {
       expect(AppFormatters.parseAmount('₺1.250,50'), 1250.5);
       expect(AppFormatters.parseAmount(''), isNull);
       expect(AppFormatters.parseAmount('abc'), isNull);
+      expect(AppFormatters.parseAmount('1,250.50'), 1250.5);
+      expect(AppFormatters.parseAmount('-1.250.000,75'), -1250000.75);
+      expect(AppFormatters.parseAmount('0,50'), 0.5);
+    });
+
+    test('refuses amounts whose separators make no sense', () {
+      // A digit too many or too few must not become another amount.
+      for (final text in [
+        '15.5,0',
+        '12.50,00',
+        '1.2500,00',
+        '1250.000,50',
+        '0.125,50',
+        '1,25.50',
+        '1.250,50,0',
+        '1,250.50.0',
+        '.250,50',
+      ]) {
+        expect(AppFormatters.parseAmount(text), isNull, reason: text);
+      }
+
     });
   });
 }
