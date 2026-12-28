@@ -59,27 +59,27 @@ abstract final class AppFormatters {
 
   /// Standard uniform `tr_TR` currency output, e.g. `₺1.250,50` or `-₺50,25`.
   static String currency(double amount, {String currency = 'TRY'}) {
-    final normalized = amount.abs() < 0.00001 ? 0.0 : amount;
+    final formatted = _decimalTwo.format(amount.abs());
     final symbol = currencySymbol(currency);
-    final sign = normalized < 0 ? '-' : '';
-    final formatted = _decimalTwo.format(normalized.abs());
+    // What rounds to zero has no sign.
+    final sign = amount < 0 && formatted != _decimalTwo.format(0) ? '-' : '';
     return '$sign$symbol$formatted';
   }
 
   /// Full integer currency format for consistent chart Y-axis labels,
   /// e.g. `₺0`, `₺3.000`, `₺12.000` (no mixed `B`/`M` abbreviations).
   static String wholeCurrency(double amount, {String currency = 'TRY'}) {
-    final normalized = amount.abs() < 0.00001 ? 0.0 : amount;
+    final rounded = amount.abs().round();
     final symbol = currencySymbol(currency);
-    final sign = normalized < 0 ? '-' : '';
-    return '$sign$symbol${_decimalZero.format(normalized.abs().round())}';
+    final sign = amount < 0 && rounded > 0 ? '-' : '';
+    return '$sign$symbol${_decimalZero.format(rounded)}';
   }
 
   /// Compact currency label suited for chart Y-axes, e.g. `₺0`, `₺1.500`, `₺25B`.
   static String compactCurrency(double amount, {String currency = 'TRY'}) {
     final symbol = currencySymbol(currency);
     final abs = amount.abs();
-    final sign = amount < 0 ? '-' : '';
+    final sign = amount < 0 && abs.round() > 0 ? '-' : '';
     if (abs >= 1000000) {
       final value = (abs / 1000000).toStringAsFixed(1).replaceAll('.', ',');
       return '$sign$symbol${value}M';
@@ -88,7 +88,7 @@ abstract final class AppFormatters {
       final value = _decimalZero.format((abs / 1000).round());
       return '$sign$symbol${value}B';
     }
-    return '$sign$symbol${_decimalZero.format(abs)}';
+    return '$sign$symbol${_decimalZero.format(abs.round())}';
   }
 
   /// Full Turkish date, e.g. `21 Aralık 2026`.

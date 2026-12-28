@@ -19,6 +19,11 @@ void main() {
       expect(AppFormatters.wholeCurrency(6000), '₺6.000');
       expect(AppFormatters.wholeCurrency(9000), '₺9.000');
       expect(AppFormatters.wholeCurrency(12000), '₺12.000');
+      expect(AppFormatters.wholeCurrency(-0.4), '₺0');
+      expect(AppFormatters.wholeCurrency(-0.6), '-₺1');
+      expect(AppFormatters.compactCurrency(-0.4), '₺0');
+      expect(AppFormatters.compactCurrency(-1500), '-₺1.500');
+      expect(AppFormatters.currency(-0.004), '₺0,00');
     });
 
     test('resolves Turkish category aliases to dedicated icons', () {
