@@ -128,4 +128,59 @@ void main() {
     // More came back than was paid there.
     expect(match(expenses, [back(500, 28, name: 'Mavi Kitap')]), isEmpty);
   });
+
+  test('a refund that fits two purchases equally stays on its own', () {
+    // The shop is named, but nothing says which of the two came back.
+    final sameShop = [paid('Kafe', 50, 9), paid('Kafe', 80, 9)];
+    expect(sameShop.map((e) => e.id).toSet(), hasLength(1));
+    final expenses = [
+      sameShop.first,
+      Expense(
+        id: 'other',
+        date: sameShop.last.date,
+        description: 'Kafe',
+        amount: 80,
+        category: 'Eğlence',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+    final refund = back(20, 12, name: 'Kafe iade');
+    expect(match(expenses, [refund]), isEmpty);
+    expect(match(expenses.reversed.toList(), [refund]), isEmpty);
+
+    // Two shops, one percentage.
+    final shops = [
+      paid('A', 100, 10, bank: 'A-A'),
+      paid('B', 100, 10, bank: 'B-B'),
+    ];
+    expect(match(shops, [cashback(25, 10, 'X Cashback', '%25')]), isEmpty);
+    // It does not go to a third one that merely is of the same day either.
+    expect(
+      match(
+        [...shops, paid('C', 900, 11, bank: 'C-C')],
+        [cashback(25, 11, 'X Cashback', '%25')],
+      ),
+      isEmpty,
+    );
+  });
+
+  test('of two purchases that are the same, each gets one refund', () {
+    Expense coffee(String id) => Expense(
+      id: id,
+      date: DateTime(2026, 12, 9),
+      description: 'Kafe',
+      amount: 50,
+      category: 'Eğlence',
+      createdAt: now,
+      updatedAt: now,
+    );
+    expect(
+      match(
+        [coffee('a'), coffee('b')],
+        [back(50, 12, name: 'Kafe iade'), back(50, 13, name: 'Kafe iade')],
+      ),
+      {'50.0-12': 'a', '50.0-13': 'b'},
+    );
+  });
 }

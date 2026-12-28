@@ -35,6 +35,7 @@ Map<String, Expense> matchRefunds(
     final cashback = _Cashback.parse(refund.bankDescription);
     Expense? best;
     var bestScore = 0.0;
+    var isUnclear = false;
     for (final expense in candidates(refund, cashback)) {
       final isNamed = cashback == null
           ? _isNamedIn(expense, refund)
@@ -48,11 +49,15 @@ Map<String, Expense> matchRefunds(
           (isNamed ? 2 : 0) +
           1 -
           _daysBetween(expense.date, refund.date) / 100;
-      if (score > bestScore) {
+      if ((score - bestScore).abs() < 1e-9) {
+        isUnclear = isUnclear || !_isSamePurchase(expense, best!);
+      } else if (score > bestScore) {
         best = expense;
         bestScore = score;
+        isUnclear = false;
       }
     }
+    if (isUnclear) continue;
     if (best != null) {
       link(refund, best);
     } else if (cashback?.percent != null) {
@@ -71,6 +76,16 @@ Map<String, Expense> matchRefunds(
   }
   return result;
 }
+
+/// Whether nothing tells [a] and [b] apart, so that either may be taken.
+bool _isSamePurchase(Expense a, Expense b) =>
+    a.amount == b.amount &&
+    a.description == b.description &&
+    a.bankDescription == b.bankDescription &&
+    a.category == b.category &&
+    a.subcategory == b.subcategory &&
+    a.accountId == b.accountId &&
+    _daysBetween(a.date, b.date) == 0;
 
 /// Papara's `Play Store-Cashback ile anında %25 nakit kazandın.`
 class _Cashback {

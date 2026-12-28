@@ -85,7 +85,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       da "Mevcut olabilir" oluyor; hesaba bakılmıyor. (kod)
 - [x] "Ödendi"ye çift dokunmak, kart yerinde kalıyorsa (ör. tek abonelik) iki ay
       ilerletiyor. (test)
-- [ ] `refund_matcher.dart`: eşit puanlı iki aday varsa iade ilkine bağlanıyor;
+- [x] `refund_matcher.dart`: eşit puanlı iki aday varsa iade ilkine bağlanıyor;
       belgesinde yazdığı gibi boşta kalmalı. (test)
 - [x] `statement_parser.dart`: Borç/Alacak sütununda okunamayan tutar 0 sayılıp satır
       atlanıyor. (test)
