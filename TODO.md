@@ -91,7 +91,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       atlanıyor. (test)
 - [x] `statement_parser.dart`: yalnızca tek günün işlemlerini içeren, yeniden eskiye
       sıralı ekstrede kapanış bakiyesi yanlış satırdan alınabiliyor. (test)
-- [ ] Reel (TÜFE) modunda başka aya düşen iade, listede "iade edildi", kategori
+- [x] Reel (TÜFE) modunda başka aya düşen iade, listede "iade edildi", kategori
       dökümünde "cashback ile ₺25" görünüyor (`transactions_providers.dart`). (test)
 - [ ] `AppFormatters.wholeCurrency(-0.4)` "-₺0" yazıyor. (test)
 - [ ] Abonelik eşleştirmesi yavaş: 1.000 harcama × 12 abonelik bu bilgisayarda

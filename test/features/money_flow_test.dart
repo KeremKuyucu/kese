@@ -2,6 +2,7 @@ import 'package:flutter_finance_tracker/core/constants/categories.dart';
 import 'package:flutter_finance_tracker/core/utils/cpi_calculator.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
+import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
@@ -316,5 +317,51 @@ void main() {
     expect(data.categories.single.amount, 150);
     expect(data.otherRefunds, 70);
     expect(data.comparison.current, 80);
+  });
+
+  test('a refund of another month cancels its purchase in real prices', () async {
+    final container = ProviderContainer(
+      overrides: [
+        expensesStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            expense('Dükkan', 100, 'Eğlence').copyWith(
+              date: DateTime(2026, 11, 28),
+            ),
+          ]),
+        ),
+        incomesStreamProvider.overrideWith(
+          (ref) => Stream.value([income('Dükkan', 100)]),
+        ),
+        cpiIndicesStreamProvider.overrideWith(
+          (ref) => Stream.value(const [
+            CpiIndex(period: '2026-11', indexValue: 100),
+            CpiIndex(period: '2026-12', indexValue: 125),
+          ]),
+        ),
+        nowProvider.overrideWithValue(now),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(transactionsViewDataProvider, (_, _) {});
+    await container.read(expensesStreamProvider.future);
+    await container.read(incomesStreamProvider.future);
+    await container.read(cpiIndicesStreamProvider.future);
+    final filter = container.read(transactionsFilterProvider.notifier);
+    TransactionsViewData view() =>
+        container.read(transactionsViewDataProvider).requireValue;
+
+    filter.setRealCpi(true);
+    filter.setSearchQuery('dükkan');
+    final listed = view().items.single;
+    final inCategory = view().categories.single;
+    expect(listed.displayAmount, 125);
+    expect(listed.netLabel, 'iade edildi');
+    expect(inCategory.items.single.netLabel, 'iade edildi');
+    expect(inCategory.amount, closeTo(0, 0.001));
+    expect(view().totalAmount, closeTo(0, 0.001));
+
+    // On its own, it is what came back in December.
+    filter.setSearchQuery('');
+    expect(view().totalAmount, -100);
   });
 }

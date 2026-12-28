@@ -214,6 +214,17 @@ class DisplayedExpense {
           '${AppFormatters.currency(net, currency: expense.currency)}',
   };
 
+  /// The same record converted at the rate of [other], if there is one.
+  DisplayedExpense pricedLike(DisplayedExpense? other) =>
+      other == null || !other.isAdjusted && !isAdjusted
+      ? this
+      : DisplayedExpense(
+          expense: expense,
+          displayAmount:
+              expense.amount * other.displayAmount / other.expense.amount,
+          isAdjusted: other.isAdjusted,
+        );
+
   /// The same expense with [refunded] as all that came back of it.
   DisplayedExpense withRefund(double? refunded) => DisplayedExpense(
     expense: expense,
@@ -348,7 +359,17 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
           ),
       ];
       final allExpenses = display(flow.expenses);
-      final allRefunds = display(flow.refunds);
+      final expensesById = {
+        for (final item in allExpenses) item.expense.id: item,
+      };
+      // Next to its purchase, a refund is worth the prices of that day: all of
+      // it back leaves nothing, whatever the inflation in between.
+      final allRefunds = [
+        for (final refund in display(flow.refunds))
+          refund.pricedLike(
+            expensesById[flow.purchaseByRefund[refund.expense.id]],
+          ),
+      ];
       List<DisplayedExpense> filtered(List<DisplayedExpense> items) =>
           items.where((item) => isInFilteredCategory(item.expense)).toList();
       final displayed = filtered(allExpenses);
@@ -356,12 +377,11 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
 
       final itemsByCategory = <CategoryMeta, List<DisplayedExpense>>{};
       var otherRefunds = 0.0;
-      final listed = {for (final item in allExpenses) item.expense.id};
       final refundedHere = <String, double>{};
       final unmatchedRefunds = <DisplayedExpense>[];
       for (final refund in allRefunds) {
         final purchase = flow.purchaseByRefund[refund.expense.id];
-        if (purchase == null || !listed.contains(purchase)) {
+        if (purchase == null || !expensesById.containsKey(purchase)) {
           unmatchedRefunds.add(refund);
           continue;
         }
