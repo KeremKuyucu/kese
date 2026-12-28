@@ -77,7 +77,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 
 - [x] `AppFormatters.parseAmount`: "15.5,0" → 155, "12.50,00" → 1.250 oluyor.
       Geçersiz sayılmalı. (test)
-- [ ] `duplicate_finder.dart`: "FIRIN" ile "Fırın" aynı sayılmıyor, yanlış satır
+- [x] `duplicate_finder.dart`: "FIRIN" ile "Fırın" aynı sayılmıyor, yanlış satır
       "Mevcut olabilir" görünüyor. `MerchantNormalizer.foldTurkish` kullanılmalı. (test)
 - [ ] `duplicate_finder.dart`: aynı gün aynı tutarlı aktarma, gerçek bir harcamayı
       "Mevcut olabilir" yapıyor. (test)

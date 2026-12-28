@@ -1,3 +1,4 @@
+import '../../../core/utils/merchant_normalizer.dart';
 import '../../../domain/models/expense.dart';
 import '../../../domain/models/income.dart';
 import '../../../domain/models/sync_record.dart';
@@ -30,11 +31,14 @@ Map<int, String> findDuplicates(
 
   // Either side may have been renamed, but not what the bank wrote.
   bool sameText(StatementDraft draft, String name, String? bankText) {
-    final saved = {name, ?bankText}.map((t) => t.trim().toLowerCase());
+    final saved = {
+      name,
+      ?bankText,
+    }.map((t) => MerchantNormalizer.foldTurkish(t.trim()));
     final read = {
       draft.description,
       ?draft.bankDescription,
-    }.map((t) => t.trim().toLowerCase());
+    }.map((t) => MerchantNormalizer.foldTurkish(t.trim()));
     return saved.any((x) => read.any((y) => x.contains(y) || y.contains(x)));
   }
 

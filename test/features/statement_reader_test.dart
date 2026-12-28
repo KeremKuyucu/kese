@@ -683,4 +683,53 @@ void main() {
       {1, 2, 3},
     );
   });
+
+  group('findDuplicates', () {
+    final day = DateTime(2026, 12, 5);
+    StatementDraft draft(
+      String description, {
+      double amount = 700,
+      bool isIncome = false,
+      bool isPerson = false,
+      String category = 'Diğer',
+    }) => StatementDraft(
+      date: day,
+      description: description,
+      amount: amount,
+      category: category,
+      isIncome: isIncome,
+      isPerson: isPerson,
+    );
+    Expense saved(String id, String name, {String? bank, String? account}) =>
+        Expense(
+          id: id,
+          date: day,
+          description: name,
+          bankDescription: bank,
+          accountId: account,
+          amount: 700,
+          category: 'Diğer',
+          createdAt: _created,
+          updatedAt: _created,
+        );
+    Map<int, String> find(
+      List<StatementDraft> drafts, {
+      List<Expense> expenses = const [],
+    }) => findDuplicates(
+      drafts,
+      expenses: expenses,
+      incomes: const [],
+      transfers: const [],
+    );
+
+    test('ignores Turkish letters when it compares names', () {
+      expect(
+        find(
+          [draft('KIRTASİYE'), draft('FIRIN')],
+          expenses: [saved('f', 'Fırın')],
+        ),
+        {1: 'f'},
+      );
+    });
+  });
 }
