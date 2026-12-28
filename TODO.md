@@ -87,7 +87,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       ilerletiyor. (test)
 - [ ] `refund_matcher.dart`: eşit puanlı iki aday varsa iade ilkine bağlanıyor;
       belgesinde yazdığı gibi boşta kalmalı. (test)
-- [ ] `statement_parser.dart`: Borç/Alacak sütununda okunamayan tutar 0 sayılıp satır
+- [x] `statement_parser.dart`: Borç/Alacak sütununda okunamayan tutar 0 sayılıp satır
       atlanıyor. (test)
 - [ ] `statement_parser.dart`: yalnızca tek günün işlemlerini içeren, yeniden eskiye
       sıralı ekstrede kapanış bakiyesi yanlış satırdan alınabiliyor. (test)

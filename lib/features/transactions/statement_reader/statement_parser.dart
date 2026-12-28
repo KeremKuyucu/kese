@@ -264,10 +264,17 @@ class _Columns {
     if (amount case final column?) {
       return parseStatementAmount(_cell(row, column));
     }
-    final out = parseStatementAmount(_cell(row, debit!)) ?? 0;
-    final inn = parseStatementAmount(_cell(row, credit!)) ?? 0;
-    return inn.abs() - out.abs();
+    final out = _sideOf(_cell(row, debit!));
+    final inn = _sideOf(_cell(row, credit!));
+    return out == null || inn == null ? null : inn.abs() - out.abs();
   }
+
+  /// A debit or credit, of which one is always left empty.
+  static double? _sideOf(Object? value) =>
+      RegExp(r'^[\s–−-]*$').hasMatch('${value ?? ''}')
+      ? 0
+      : parseStatementAmount(value);
+
 }
 
 Object? _cell(List<Object?> row, int column) =>

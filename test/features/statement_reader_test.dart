@@ -189,7 +189,34 @@ void main() {
       );
     });
 
+    test('an unreadable debit or credit is not taken for an empty one', () {
+      ParsedStatement read(Object? debit, Object? credit) => parseStatement([
+        StatementSheet([
+          ['Tarih', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'],
+          ['03.12.2026', 'Market', debit, credit, '400,00'],
+          ['02.12.2026', 'Maaş', '', '1.000,00', '1.000,00'],
+        ]),
+      ]);
+      for (final empty in [null, '', ' ', '-', '–', '0,00', 0]) {
+        expect(read('600,00', empty).entries.first.amount, -600);
+        expect(read(empty, '600,00').entries.first.amount, 600);
+      }
+      for (final unreadable in ['6OO,00', '600,00 (iptal)', '#####']) {
+        expect(
+          () => read(unreadable, ''),
+          throwsA(isA<StatementUnreadableException>()),
+          reason: unreadable,
+        );
+        expect(
+          () => read('', unreadable),
+          throwsA(isA<StatementUnreadableException>()),
+          reason: unreadable,
+        );
+      }
+    });
+
     test('accounts in other currencies are refused', () {
+
       expect(
         () => parseStatement([
           const StatementSheet([
