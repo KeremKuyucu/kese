@@ -378,7 +378,6 @@ void main() {
     ];
     double shown(Account account) => _shown(account, transfers);
 
-
     expect(shown(investment), 6119);
     final updated = _plan(
       [investment],
@@ -579,7 +578,6 @@ void main() {
   });
 
   test('a dot can separate thousands', () {
-
     expect(AppFormatters.parseAmount('12.500'), 12500);
     expect(AppFormatters.parseAmount('-1.250.000'), -1250000);
     expect(AppFormatters.parseAmount('12.50'), 12.5);

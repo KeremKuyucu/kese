@@ -16,7 +16,6 @@ class SyncChannel<T extends SyncRecord> {
     ConflictRules<T>? rules,
   }) : _rules = rules ?? ConflictRules<T>();
 
-
   final SyncedTable<Table, dynamic, T> _local;
   final RemoteTable<T> _table;
   final RemoteDataSource _remote;

@@ -25,7 +25,6 @@ import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
 import 'package:flutter_finance_tracker/features/incomes/recurring_incomes.dart';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -1284,7 +1283,6 @@ void main() {
     );
   }
 
-
   /// Back to the shape before version 10.
   Future<void> dropRenewalDay(AppDatabase db) async {
     await dropCountedStatements(db);
@@ -1292,7 +1290,6 @@ void main() {
       'ALTER TABLE subscription_entries DROP COLUMN renewal_day',
     );
   }
-
 
   /// Back to the shape before version 7.
   Future<void> dropAccounts(AppDatabase db) async {
@@ -1372,7 +1369,6 @@ void main() {
   });
 
   test('Upgrading a version 9 database keeps subscriptions', () async {
-
     final dir = await Directory.systemTemp.createTemp('kese_migration');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/kese.sqlite');

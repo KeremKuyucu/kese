@@ -267,7 +267,6 @@ class AppDatabase extends _$AppDatabase {
       await delete(budgetEntries).go();
       await delete(syncCheckpoints).go();
       await delete(syncVersions).go();
-
     });
   }
 }

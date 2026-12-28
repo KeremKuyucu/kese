@@ -131,7 +131,6 @@ void main() {
     });
 
     test('hides the owner even when the name is a bank word', () {
-
       expect(censor.text('Vadeli Hesap'), 'xxx Hesap');
     });
 

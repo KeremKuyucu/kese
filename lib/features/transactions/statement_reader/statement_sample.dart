@@ -208,7 +208,6 @@ class StatementCensor {
   }
 
   /// A date of birth must not stay just because it is a date.
-
   bool _isRecent(int year) => year > _now.year - 10 && year <= _now.year + 1;
 
   String _wordText(String word) {

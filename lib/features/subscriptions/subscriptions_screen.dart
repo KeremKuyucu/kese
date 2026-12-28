@@ -327,7 +327,6 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                             .read(subscriptionPayerProvider)
                             .markAsPaid(target.id);
                         if (isPaid && context.mounted) {
-
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(

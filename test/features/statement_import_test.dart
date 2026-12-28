@@ -521,7 +521,6 @@ void main() {
   });
 
   /// Reads a statement with a shop, a salary and a transfer to a person.
-
   Future<ProviderContainer> openReview(
     WidgetTester tester, {
     StatementRepository? statements,

@@ -94,7 +94,6 @@ void main() {
           pause: doubleTap,
         );
         expect(after, {'Haftalık': DateTime(2026, 12, 28)});
-
       });
 
       testWidgets('does not pay the one that moves up instead', (tester) async {

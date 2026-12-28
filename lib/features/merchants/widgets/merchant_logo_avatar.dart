@@ -47,7 +47,6 @@ class MerchantLogoAvatar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (isPerson || isTyping) {
-
       return _buildFallback(context);
     }
     final semantic = context.semanticColors;

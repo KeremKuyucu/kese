@@ -99,7 +99,6 @@ class SyncedTable<Tbl extends Table, Row, T extends SyncRecord> {
   /// Settles local changes that met others on the server, except those changed
   /// again in the meantime: [outdated] ones are replaced by the server's,
   /// [merged] ones are still to be sent and [dropped] ones never existed there.
-
   Future<void> settle({
     required List<({T local, T remote})> outdated,
     required List<({T local, T merged})> merged,

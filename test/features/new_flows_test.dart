@@ -90,7 +90,6 @@ class _SlowRemote implements RemoteDataSource {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
-
 class _RejectingSync extends SyncControllerNotifier {
   @override
   SyncState build() =>
@@ -502,7 +501,6 @@ void main() {
     });
 
     test('data of another account is cleared before syncing', () async {
-
       await prefs.setString('local_data_owner_id', 'someone-else');
       await container.read(syncControllerProvider.notifier).syncNow();
       expect(await storedIncomes(), 0);

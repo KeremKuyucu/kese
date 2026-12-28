@@ -452,7 +452,6 @@ class InMemoryIncomeRepository implements IncomeRepository {
     List<Income> incomes, {
     bool isAutomatic = false,
   }) async {
-
     for (final income in incomes) {
       await saveIncome(income);
     }

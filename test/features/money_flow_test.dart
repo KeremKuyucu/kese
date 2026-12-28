@@ -5,7 +5,6 @@ import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
-
 import 'package:flutter_finance_tracker/features/analysis/analysis_providers.dart';
 import 'package:flutter_finance_tracker/features/budgets/budgets_providers.dart';
 import 'package:flutter_finance_tracker/features/home/home_providers.dart';

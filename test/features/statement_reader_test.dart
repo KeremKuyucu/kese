@@ -243,7 +243,6 @@ void main() {
     });
 
     test('accounts in other currencies are refused', () {
-
       expect(
         () => parseStatement([
           const StatementSheet([
@@ -339,8 +338,7 @@ void main() {
         w('14:30', 88, 110, 800),
         w('Enpara', 250, 280, 800),
         w('08502223672', 283, 330, 800),
-        w('Sayfa'
-, 520, 540, 800),
+        w('Sayfa', 520, 540, 800),
         w('1/2', 543, 553, 800),
       ];
       final onTop = [w('21.12.2026', 42, 85, 40), w('Ekstre', 122, 150, 40)];
@@ -419,7 +417,6 @@ void main() {
   });
 
   group('classifyStatement', () {
-
     test('own transfers, holds and cancelled payments are left out', () {
       final result = _classify([
         _entry('FAST', 'AYŞE ÖRNEK*0829**1*FAST', 500),

@@ -16,7 +16,6 @@ abstract class IncomeRepository {
   /// `updatedAt`, so whatever a person did elsewhere counts as newer.
   Future<void> saveIncomes(List<Income> incomes, {bool isAutomatic = false});
 
-
   Future<void> softDeleteIncome(String id);
 
   void dispose();

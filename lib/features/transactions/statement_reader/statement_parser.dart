@@ -280,7 +280,6 @@ class _Columns {
       RegExp(r'^[\s–−-]*$').hasMatch('${value ?? ''}')
       ? 0
       : parseStatementAmount(value);
-
 }
 
 Object? _cell(List<Object?> row, int column) =>

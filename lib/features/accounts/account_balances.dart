@@ -1,6 +1,5 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers/repository_providers.dart';
@@ -129,7 +128,6 @@ class StatementBalance {
   /// Money moved between this account and savings or investments.
   final List<StatementMove> moves;
 
-
   bool hasMoves(AccountKind kind) => moves.any((move) => move.kind == kind);
 }
 
@@ -155,7 +153,6 @@ Account? findStatementAccount(
 /// must not be newer than the account's new [Account.balanceSetAt], or they
 /// would count on top of it. Savings and investments are not listed in a
 /// statement; only the transfers to and from them are.
-
 List<Account> planAccountUpdates({
   required List<Account> accounts,
   required StatementBalance statement,
@@ -175,7 +172,8 @@ List<Account> planAccountUpdates({
         Account(
           id: newId,
           name: atBank.every((a) => a.kind != AccountKind.bank)
-              ? statement.bank : '${statement.bank} •• $last4',
+              ? statement.bank
+              : '${statement.bank} •• $last4',
           bank: statement.bank,
           balance: statement.closing,
           balanceDate: statement.lastDate,
@@ -330,5 +328,4 @@ final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {
     today: ref.watch(clockProvider)(),
 
   );
-
 });

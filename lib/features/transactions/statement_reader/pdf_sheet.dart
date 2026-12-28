@@ -122,7 +122,6 @@ bool _isFirstColumnDate(PdfWord word, List<_Column> columns) =>
     _date.hasMatch(word.text) && columns.first.distanceTo(word) <= 25;
 
 /// The dates that begin a movement.
-
 ///
 /// A date printed at the edge of a page may stand in the first column too, but
 /// has no amount. Anything near a date that could be one makes it a movement:

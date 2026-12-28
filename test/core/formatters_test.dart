@@ -101,7 +101,6 @@ void main() {
       ]) {
         expect(AppFormatters.parseAmount(text), isNull, reason: text);
       }
-
     });
   });
 }
