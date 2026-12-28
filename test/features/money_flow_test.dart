@@ -364,4 +364,42 @@ void main() {
     filter.setSearchQuery('');
     expect(view().totalAmount, -100);
   });
+
+  test('the chart has every day when the clocks change', () async {
+    // Turkey still changed its clocks then, on 8 November. Where they did not,
+    // this cannot fail.
+    final today = DateTime(2015, 11, 15, 12);
+    final container = ProviderContainer(
+      overrides: [
+        expensesStreamProvider.overrideWith(
+          (ref) => Stream.value([
+            expense('Önce', 100, 'Eğlence').copyWith(
+              date: DateTime(2015, 11, 6),
+            ),
+            expense('Sonra', 40, 'Eğlence').copyWith(
+              date: DateTime(2015, 11, 12),
+            ),
+          ]),
+        ),
+        incomesStreamProvider.overrideWith((ref) => Stream.value([])),
+        subscriptionsStreamProvider.overrideWith((ref) => Stream.value([])),
+        nowProvider.overrideWithValue(today),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(homeDashboardStatsProvider, (_, _) {});
+    await container.read(expensesStreamProvider.future);
+    await container.read(incomesStreamProvider.future);
+    final points = container
+        .read(homeDashboardStatsProvider)
+        .requireValue
+        .last30DaysPoints;
+    expect(points, hasLength(30));
+    expect(points.first.date, DateTime(2015, 10, 17));
+    expect(points.last.total, 140);
+    expect(
+      points.singleWhere((p) => p.date == DateTime(2015, 11, 6)).total,
+      100,
+    );
+  });
 }

@@ -326,7 +326,8 @@ final homeDashboardStatsProvider = Provider<AsyncValue<HomeDashboardStats>>((
   final points = <DailySpendingPoint>[];
   var running = 0.0;
   for (var i = 29; i >= 0; i--) {
-    final day = today.subtract(Duration(days: i));
+    // A day is not always 24 hours long.
+    final day = DateTime(today.year, today.month, today.day - i);
     running += dailySums[day] ?? 0.0;
     // The money back may be for something bought before these days.
     points.add(DailySpendingPoint(date: day, total: math.max(0, running)));

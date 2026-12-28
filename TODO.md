@@ -101,7 +101,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       `notificationCoordinatorProvider` `nowProvider` değişimini dinlemiyor. (kod)
 - [x] Bütçe düzenlerken "Mevcut dönem" önizlemesi ilk dönemi gösteriyor
       (`budget_form_sheet.dart`). (kod)
-- [ ] Yaz/kış saati uygulanan ülkelerde "Son 30 Gün" grafiği saat değişiminden önceki
+- [x] Yaz/kış saati uygulanan ülkelerde "Son 30 Gün" grafiği saat değişiminden önceki
       günleri 0 sayabiliyor (`home_providers.dart`, `today.subtract`). (kod)
 
 ## Önce sınanacak
