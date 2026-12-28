@@ -97,7 +97,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
 - [ ] Abonelik eşleştirmesi yavaş: 1.000 harcama × 12 abonelik bu bilgisayarda
       yaklaşık 2 sn (debug). Harcama her değiştiğinde baştan hesaplanıyor;
       telefonda ölçülmeli, normalize sonuçları saklanabilir. (test)
-- [ ] Uygulama haftalarca bellekte kalırsa bildirimler tükenebiliyor:
+- [x] Uygulama haftalarca bellekte kalırsa bildirimler tükenebiliyor:
       `notificationCoordinatorProvider` `nowProvider` değişimini dinlemiyor. (kod)
 - [ ] Bütçe düzenlerken "Mevcut dönem" önizlemesi ilk dönemi gösteriyor
       (`budget_form_sheet.dart`). (kod)

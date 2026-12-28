@@ -129,4 +129,6 @@ final notificationCoordinatorProvider = Provider<void>((ref) {
   }, fireImmediately: true);
   ref.listen(subscriptionsStreamProvider, (_, _) => updateReminders());
   ref.listen(notificationSettingsProvider, (_, _) => updateReminders());
+  // Only a few are planned ahead, and the app may stay in memory for weeks.
+  ref.listen(nowProvider, (_, _) => updateReminders());
 });

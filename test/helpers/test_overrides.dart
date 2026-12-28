@@ -78,6 +78,7 @@ List<Override> buildMockAppOverrides(
   AuthService? authService,
   bool signedInByDefault = true,
   DateTime Function()? clock,
+  DateTime Function()? now,
   List<Income> incomes = const [],
   List<Account> accounts = const [],
   List<Transfer> transfers = const [],
@@ -91,7 +92,10 @@ List<Override> buildMockAppOverrides(
   MerchantLogoRepository? logoRepository,
 }) {
   return [
-    nowProvider.overrideWithValue(refDate),
+    if (now == null)
+      nowProvider.overrideWithValue(refDate)
+    else
+      nowProvider.overrideWith((ref) => now()),
     clockProvider.overrideWithValue(clock ?? () => refDate),
     appDatabaseProvider.overrideWithValue(null),
     remoteDataSourceProvider.overrideWithValue(null),

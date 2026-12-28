@@ -377,6 +377,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reminders are planned again when a new day begins', (
+    tester,
+  ) async {
+    final gateway = _RecordingGateway();
+    var today = refDate;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        ...buildMockAppOverrides(refDate, now: () => today),
+        notificationGatewayProvider.overrideWithValue(gateway),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const FinanceTrackerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Iterable<DateTime> statements() => gateway.reminders
+        .where((r) => r.kind == ReminderKind.statement)
+        .map((r) => r.when);
+    expect(statements(), hasLength(6));
+
+    // Every one of the first plan has been shown by then.
+    today = DateTime(2027, 8, 10);
+    expect(statements().where((when) => when.isAfter(today)), isEmpty);
+    // What coming back to the app does on another day.
+    container.invalidate(nowProvider);
+    await tester.pumpAndSettle();
+    expect(statements(), hasLength(6));
+    expect(gateway.reminders.every((r) => r.when.isAfter(today)), isTrue);
+  });
+
   testWidgets('reminders do not wait for the permission answer', (
     tester,
   ) async {
