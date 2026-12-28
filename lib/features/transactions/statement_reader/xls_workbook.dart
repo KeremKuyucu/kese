@@ -26,8 +26,13 @@ class _CompoundFile {
         'Bu dosya Excel biçiminde değil.',
       );
     }
-    _sectorSize = 1 << _u16(30);
-    _miniSectorSize = 1 << _u16(32);
+    // The only sizes there are. Others would make the steps below stand still
+    // or leave the file.
+    final shift = _u16(30);
+    if ((shift != 9 && shift != 12) || _u16(32) != 6) {
+      throw const FormatException('Sector size');
+    }
+    _sectorSize = 1 << shift;
     final fatSectors = <int>[
       for (var i = 0; i < 109; i++)
         if (_u32(76 + i * 4) < _endOfChain) _u32(76 + i * 4),
@@ -39,6 +44,9 @@ class _CompoundFile {
       for (var i = 0; i < perSector; i++) {
         final sector = _u32(start + i * 4);
         if (sector < _endOfChain) fatSectors.add(sector);
+      }
+      if (fatSectors.length > _sectorCount) {
+        throw const FormatException('Sector table loop');
       }
       difat = _u32(start + perSector * 4);
     }
@@ -55,7 +63,10 @@ class _CompoundFile {
   final ByteData _data;
   final List<int> _fat = [];
   late final int _sectorSize;
-  late final int _miniSectorSize;
+  static const int _miniSectorSize = 64;
+
+  /// No chain can be longer than this without going round in a circle.
+  int get _sectorCount => _bytes.length ~/ _sectorSize + 1;
 
   int _u16(int at) => _data.getUint16(at, Endian.little);
   int _u32(int at) => _data.getUint32(at, Endian.little);
@@ -65,7 +76,7 @@ class _CompoundFile {
     final out = BytesBuilder(copy: false);
     var sector = first;
     for (var guard = 0; sector < _endOfChain; guard++) {
-      if (guard > _fat.length) throw const FormatException('FAT loop');
+      if (guard > _sectorCount) throw const FormatException('FAT loop');
       final start = _offset(sector);
       final end = start + _sectorSize;
       out.add(
@@ -113,6 +124,9 @@ class _CompoundFile {
     final miniStream = _chain(miniStreamStart);
     final out = BytesBuilder(copy: false);
     for (var sector = start; sector < _endOfChain && out.length < size;) {
+      if (out.length > miniStream.length) {
+        throw const FormatException('Mini FAT loop');
+      }
       final from = sector * _miniSectorSize;
       out.add(Uint8List.sublistView(miniStream, from, from + _miniSectorSize));
       sector = miniFat.getUint32(sector * 4, Endian.little);
@@ -143,8 +157,11 @@ class _BiffReader {
       if (at > _stream.length) break;
       final record = ByteData.sublistView(_stream, start, at);
 
-      void put(int row, int column, Object value) =>
-          (cells[row] ??= {})[column] = value;
+      void put(int row, int column, Object value) {
+        if (column >= _maxColumns) throw const FormatException('Column');
+        (cells[row] ??= {})[column] = value;
+      }
+
       int u16(int offset) => record.getUint16(offset, Endian.little);
 
       switch (id) {
@@ -203,15 +220,22 @@ class _BiffReader {
     return result;
   }
 
-  static List<List<Object?>> _toRows(Map<int, Map<int, Object>> cells) {
+  /// The format has no more columns than this.
+  static const int _maxColumns = 256;
+
+  int _cellCount = 0;
+
+  List<List<Object?>> _toRows(Map<int, Map<int, Object>> cells) {
     final rowIndexes = cells.keys.toList()..sort();
-    return [
-      for (final index in rowIndexes)
-        List<Object?>.generate(
-          cells[index]!.keys.reduce((a, b) => a > b ? a : b) + 1,
-          (column) => cells[index]![column],
-        ),
-    ];
+    final rows = <List<Object?>>[];
+    for (final index in rowIndexes) {
+      final row = cells[index]!;
+      final width = row.keys.reduce((a, b) => a > b ? a : b) + 1;
+      _cellCount += width;
+      if (_cellCount > maxSheetCells) throw const FormatException('Cells');
+      rows.add(List<Object?>.generate(width, (column) => row[column]));
+    }
+    return rows;
   }
 
   static double _rk(int raw) {

@@ -8,6 +8,10 @@ class StatementUnreadableException implements Exception {
   String toString() => message;
 }
 
+/// More cells than any statement has, counting the empty ones before a filled
+/// one. A broken file can ask for billions, which would fill the memory.
+const int maxSheetCells = 5000000;
+
 /// A table read from a statement file. Cells hold a [String], a [num] or
 /// `null`; text around the table is kept as ordinary rows.
 class StatementSheet {

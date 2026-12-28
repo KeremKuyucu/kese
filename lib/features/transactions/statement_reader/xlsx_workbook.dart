@@ -10,9 +10,23 @@ import 'statement_sheet.dart';
 List<StatementSheet> readXlsx(Uint8List bytes) {
   try {
     final archive = ZipDecoder().decodeBytes(bytes);
+    var unpacked = 0;
     XmlDocument? open(String name) {
-      final content = archive.findFile(name)?.readBytes();
+      final file = archive.findFile(name);
+      if (file == null) return null;
+      // Nothing is unpacked beyond the size a file claims to have.
+      unpacked += file.size;
+      if (file.size < 0 || unpacked > _maxUnpackedBytes) throw _tooLarge;
+      final content = file.readBytes();
       return content == null ? null : XmlDocument.parse(utf8.decode(content));
+    }
+
+    var cellCount = 0;
+    List<Object?> read(XmlElement row, List<String> strings) {
+      final cells = _row(row, strings);
+      cellCount += cells.length;
+      if (cellCount > maxSheetCells) throw _tooLarge;
+      return cells;
     }
 
     final strings = [
@@ -34,15 +48,27 @@ List<StatementSheet> readXlsx(Uint8List bytes) {
           for (final row in open(
             name,
           )!.findAllElements('row', namespaceUri: '*'))
-            _row(row, strings),
+            read(row, strings),
         ]),
     ];
+  } on StatementUnreadableException {
+    rethrow;
   } on Object {
     throw const StatementUnreadableException(
       'Excel dosyası açılamadı. Dosya bozuk veya parolalı olabilir.',
     );
   }
 }
+
+/// A few kilobytes can unpack to gigabytes. Statements stay far below this.
+const int _maxUnpackedBytes = 32 * 1024 * 1024;
+
+/// The format ends at column `XFD`.
+const int _maxColumns = 16384;
+
+const _tooLarge = StatementUnreadableException(
+  'Excel dosyası çok büyük veya bozuk.',
+);
 
 /// Joins text runs, leaving out phonetic hints.
 String _text(XmlElement element) => [
@@ -54,6 +80,7 @@ List<Object?> _row(XmlElement row, List<String> strings) {
   final cells = <Object?>[];
   for (final cell in row.childElements.where((e) => e.localName == 'c')) {
     final column = _columnIndex(cell.getAttribute('r')) ?? cells.length;
+    if (column >= _maxColumns) throw const FormatException('Column');
     while (cells.length <= column) {
       cells.add(null);
     }
@@ -78,6 +105,8 @@ int? _columnIndex(String? reference) {
   for (final unit in reference.codeUnits) {
     if (unit < 0x41 || unit > 0x5A) break;
     index = index * 26 + unit - 0x40;
+    // Longer ones would run over into columns that look fine.
+    if (index > _maxColumns) break;
   }
   return index == 0 ? null : index - 1;
 }
