@@ -138,11 +138,23 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
     final result = await ref
         .read(localStatementReaderProvider)
         .read(file, expenses: expenses, incomes: incomes);
+    final accounts = await ref.read(accountRepositoryProvider).getAccounts();
+    final balance = result.balance;
+    final accountId = balance == null
+        ? null
+        : findStatementAccount(accounts, balance)?.id;
     final duplicates = findDuplicates(
       result.drafts,
       expenses: expenses,
       incomes: incomes,
       transfers: await ref.read(transferRepositoryProvider).getTransfers(),
+      accountId: accountId,
+      otherAccountIds: {
+        // Without a bank, it may be this one under another name.
+        if (balance != null)
+          for (final account in accounts)
+            if (account.id != accountId && account.bank != null) account.id,
+      },
     );
     final annotated = [
       for (final (index, draft) in result.drafts.indexed)

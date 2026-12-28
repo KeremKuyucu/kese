@@ -81,7 +81,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       "Mevcut olabilir" görünüyor. `MerchantNormalizer.foldTurkish` kullanılmalı. (test)
 - [x] `duplicate_finder.dart`: aynı gün aynı tutarlı aktarma, gerçek bir harcamayı
       "Mevcut olabilir" yapıyor. (test)
-- [ ] `duplicate_finder.dart`: başka bankadan aynı gün yapılmış aynı tutarlı harcama
+- [x] `duplicate_finder.dart`: başka bankadan aynı gün yapılmış aynı tutarlı harcama
       da "Mevcut olabilir" oluyor; hesaba bakılmıyor. (kod)
 - [x] "Ödendi"ye çift dokunmak, kart yerinde kalıyorsa (ör. tek abonelik) iki ay
       ilerletiyor. (test)

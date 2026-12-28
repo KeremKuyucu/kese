@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/in_memory_repositories.dart';
 import '../helpers/test_overrides.dart';
 
 class _FakeFilePicker implements StatementFilePicker {
@@ -525,6 +526,9 @@ void main() {
     WidgetTester tester, {
     StatementRepository? statements,
     BrandLogoRemoteDataSource? logos,
+    List<Account> accounts = const [],
+    List<Expense>? expenses,
+    StatementBalance? balance,
   }) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -535,6 +539,10 @@ void main() {
           refDate,
           statementRepository: statements,
           logoRemote: logos,
+          accounts: accounts,
+          expenseRepository: expenses == null
+              ? null
+              : InMemoryExpenseRepository(initialExpenses: expenses),
         ),
         statementFilePickerProvider.overrideWithValue(
           _FakeFilePicker(
@@ -547,6 +555,7 @@ void main() {
               period: 'Aralık 2026',
               bankName: 'İş Bankası',
               entryCount: 3,
+              balance: balance,
               drafts: [
                 StatementDraft(
                   date: refDate,
@@ -591,6 +600,52 @@ void main() {
     await tester.tap(find.text('Dosya seçmek için dokunun'));
     await tester.pumpAndSettle();
     return container;
+  }
+
+  for (final (accountId, isMarked) in [('is', true), ('enpara', false)]) {
+    testWidgets('a payment of "$accountId" is saved already: $isMarked', (
+      tester,
+    ) async {
+      Account account(String id, String bank) => Account(
+        id: id,
+        name: bank,
+        bank: bank,
+        balance: 0,
+        balanceDate: DateTime(2026, 12),
+        balanceSetAt: DateTime(2026, 12),
+        createdAt: refDate,
+        updatedAt: refDate,
+      );
+      await openReview(
+        tester,
+        accounts: [account('is', 'İş Bankası'), account('enpara', 'Enpara')],
+        expenses: [
+          Expense(
+            id: 'saved',
+            date: refDate,
+            description: 'Kafe',
+            bankDescription: 'KAFE 4016',
+            amount: 80,
+            category: 'Diğer',
+            accountId: accountId,
+            createdAt: refDate,
+            updatedAt: refDate,
+          ),
+        ],
+        balance: StatementBalance(
+          bank: 'İş Bankası',
+          ibanLast4: null,
+          closing: 900,
+          firstDate: refDate,
+          lastDate: refDate,
+        ),
+      );
+      expect(
+        find.text('Mevcut olabilir'),
+        isMarked ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('the screen cannot be left while saving', (tester) async {

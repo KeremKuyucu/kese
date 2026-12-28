@@ -730,6 +730,8 @@ void main() {
       expenses: expenses,
       incomes: const [],
       transfers: transfers,
+      accountId: 'this',
+      otherAccountIds: const {'other'},
     );
 
     test('ignores Turkish letters when it compares names', () {
@@ -755,6 +757,32 @@ void main() {
         {1: 't'},
       );
       expect(find([draft('Bilinmeyen')], transfers: [transfer]), {0: 't'});
+    });
+
+    test('looks at the accounts of a transfer', () {
+      final out = [draft('Bilinmeyen')];
+      final back = [draft('Bilinmeyen', isIncome: true)];
+      final here = moved('t', from: 'other', to: 'this');
+      expect(find(out, transfers: [here]), isEmpty);
+      expect(find(back, transfers: [here]), {0: 't'});
+      expect(find(out, transfers: [moved('t', from: 'other')]), isEmpty);
+      expect(find(out, transfers: [moved('t', to: 'this')]), isEmpty);
+      expect(find(out, transfers: [moved('t', to: 'other')]), {0: 't'});
+      expect(find(out, transfers: [moved('t', from: 'removed')]), {0: 't'});
+    });
+
+    test('leaves out what another bank listed', () {
+      final drafts = [draft('Migros', category: 'Market')];
+      List<String> ids(Expense expense) =>
+          find(drafts, expenses: [expense]).values.toList();
+
+      expect(ids(saved('a', 'Migros', bank: 'MIGROS', account: 'other')), []);
+      expect(ids(saved('b', 'Kafe', account: 'other')), []);
+      // Typed in by hand, perhaps with the wrong account.
+      expect(ids(saved('c', 'Migros', account: 'other')), ['c']);
+      expect(ids(saved('d', 'Kafe', account: 'this')), ['d']);
+      expect(ids(saved('e', 'Kafe')), ['e']);
+      expect(ids(saved('f', 'Kafe', account: 'removed')), ['f']);
     });
   });
 }

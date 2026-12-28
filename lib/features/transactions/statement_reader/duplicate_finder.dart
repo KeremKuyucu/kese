@@ -11,11 +11,16 @@ import '../statement_draft.dart';
 /// The user may have renamed a record, so day and amount decide and the text
 /// only breaks ties. Each saved record explains one draft at most: buying the
 /// same thing twice in a day stays two records.
+///
+/// [accountId] is the account of the statement and [otherAccountIds] are those
+/// that it certainly is not of, as far as this is known.
 Map<int, String> findDuplicates(
   List<StatementDraft> drafts, {
   required List<Expense> expenses,
   required List<Income> incomes,
   required List<Transfer> transfers,
+  String? accountId,
+  Set<String> otherAccountIds = const {},
 }) {
   final openExpenses = [...expenses];
   final openIncomes = [...incomes];
@@ -47,10 +52,21 @@ Map<int, String> findDuplicates(
     for (var i = 0; i < drafts.length; i++) {
       final draft = drafts[i];
       if (duplicates.containsKey(i)) continue;
-      bool matches(DateTime date, double amount, String name, String? bank) =>
-          (amount - draft.amount).abs() < 0.01 &&
-          _daysBetween(date, draft.date) <= maxDays &&
-          (!needsText || sameText(draft, name, bank));
+      bool matches(
+        DateTime date,
+        double amount,
+        String name,
+        String? bank,
+        String? account,
+      ) {
+        // Listed by another bank, it is another payment. Typed in by hand, it
+        // may have been given the wrong account.
+        final isElsewhere = otherAccountIds.contains(account);
+        return (amount - draft.amount).abs() < 0.01 &&
+            _daysBetween(date, draft.date) <= maxDays &&
+            !(isElsewhere && bank != null) &&
+            (!(needsText || isElsewhere) || sameText(draft, name, bank));
+      }
 
       final found = draft.isIncome
           ? maxDays > 0 && draft.category == 'İade'
@@ -62,29 +78,46 @@ Map<int, String> findDuplicates(
                       r.amount,
                       r.description,
                       r.bankDescription,
+                      r.accountId,
                     ),
                   )
           : maxDays > 0
           ? null
           : take(
               openExpenses,
-              (r) =>
-                  matches(r.date, r.amount, r.description, r.bankDescription),
+              (r) => matches(
+                r.date,
+                r.amount,
+                r.description,
+                r.bankDescription,
+                r.accountId,
+              ),
             );
       if (found != null) duplicates[i] = found;
     }
   }
 
+  // Whether a transfer can have [here] as the account of this statement.
+  bool canBeHere(String? here, String? there) =>
+      !otherAccountIds.contains(here) &&
+      (accountId == null || there != accountId);
+
   // Money moved between the user's own accounts is not spent or earned. Both
   // banks may show the same transfer, each from its own side.
   for (final isIncome in [false, true]) {
-    final open = [...transfers];
-    for (final needsPerson in [true, false]) {
+    final open = [
+      for (final transfer in transfers)
+        if (isIncome
+            ? canBeHere(transfer.toAccountId, transfer.fromAccountId)
+            : canBeHere(transfer.fromAccountId, transfer.toAccountId))
+          transfer,
+    ];
+    for (final onlyTransfers in [true, false]) {
       for (final (i, draft) in drafts.indexed) {
         if (draft.isIncome != isIncome || duplicates.containsKey(i)) continue;
         // What the bank calls a transfer goes first.
         final isTransfer = draft.isPerson || draft.note != null;
-        if (needsPerson ? !isTransfer : !isTransfer && _isPurchase(draft)) {
+        if (onlyTransfers ? !isTransfer : !isTransfer && _isPurchase(draft)) {
           continue;
         }
         final found = take(
