@@ -79,19 +79,33 @@ Map<int, String> findDuplicates(
   // banks may show the same transfer, each from its own side.
   for (final isIncome in [false, true]) {
     final open = [...transfers];
-    for (final (i, draft) in drafts.indexed) {
-      if (draft.isIncome != isIncome || duplicates.containsKey(i)) continue;
-      final found = take(
-        open,
-        (t) =>
-            (t.amount - draft.amount).abs() < 0.01 &&
-            _daysBetween(t.date, draft.date) == 0,
-      );
-      if (found != null) duplicates[i] = found;
+    for (final needsPerson in [true, false]) {
+      for (final (i, draft) in drafts.indexed) {
+        if (draft.isIncome != isIncome || duplicates.containsKey(i)) continue;
+        // What the bank calls a transfer goes first.
+        final isTransfer = draft.isPerson || draft.note != null;
+        if (needsPerson ? !isTransfer : !isTransfer && _isPurchase(draft)) {
+          continue;
+        }
+        final found = take(
+          open,
+          (t) =>
+              (t.amount - draft.amount).abs() < 0.01 &&
+              _daysBetween(t.date, draft.date) == 0,
+        );
+        if (found != null) duplicates[i] = found;
+      }
     }
   }
   return duplicates;
 }
+
+/// Whether [draft] was spent at a shop that is known. Of the others one cannot
+/// tell: topping up a wallet by card looks like a purchase too.
+bool _isPurchase(StatementDraft draft) =>
+    !draft.isIncome &&
+    draft.category != 'Diğer' &&
+    draft.category != 'Finans';
 
 int _daysBetween(DateTime a, DateTime b) => DateTime.utc(
   a.year,

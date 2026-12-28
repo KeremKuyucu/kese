@@ -79,7 +79,7 @@ Her maddenin sonunda nasıl doğrulandığı yazıyor:
       Geçersiz sayılmalı. (test)
 - [x] `duplicate_finder.dart`: "FIRIN" ile "Fırın" aynı sayılmıyor, yanlış satır
       "Mevcut olabilir" görünüyor. `MerchantNormalizer.foldTurkish` kullanılmalı. (test)
-- [ ] `duplicate_finder.dart`: aynı gün aynı tutarlı aktarma, gerçek bir harcamayı
+- [x] `duplicate_finder.dart`: aynı gün aynı tutarlı aktarma, gerçek bir harcamayı
       "Mevcut olabilir" yapıyor. (test)
 - [ ] `duplicate_finder.dart`: başka bankadan aynı gün yapılmış aynı tutarlı harcama
       da "Mevcut olabilir" oluyor; hesaba bakılmıyor. (kod)

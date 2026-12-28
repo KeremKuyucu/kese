@@ -712,14 +712,24 @@ void main() {
           createdAt: _created,
           updatedAt: _created,
         );
+    Transfer moved(String id, {String? from, String? to}) => Transfer(
+      id: id,
+      date: day,
+      amount: 700,
+      fromAccountId: from,
+      toAccountId: to,
+      createdAt: _created,
+      updatedAt: _created,
+    );
     Map<int, String> find(
       List<StatementDraft> drafts, {
       List<Expense> expenses = const [],
+      List<Transfer> transfers = const [],
     }) => findDuplicates(
       drafts,
       expenses: expenses,
       incomes: const [],
-      transfers: const [],
+      transfers: transfers,
     );
 
     test('ignores Turkish letters when it compares names', () {
@@ -730,6 +740,21 @@ void main() {
         ),
         {1: 'f'},
       );
+    });
+
+    test('does not take a purchase for a transfer', () {
+      final transfer = moved('t', from: 'this', to: 'other');
+      expect(find([draft('Migros', category: 'Market')], transfers: [transfer]),
+          isEmpty);
+      // The one that went to somebody is the transfer, wherever it is listed.
+      expect(
+        find(
+          [draft('Bilinmeyen'), draft('AYŞE ÖRNEK', isPerson: true)],
+          transfers: [transfer],
+        ),
+        {1: 't'},
+      );
+      expect(find([draft('Bilinmeyen')], transfers: [transfer]), {0: 't'});
     });
   });
 }
