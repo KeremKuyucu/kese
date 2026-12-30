@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/period_header.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import '../../domain/models/account.dart';
@@ -34,12 +35,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   @override
   void initState() {
     super.initState();
+    // Near the current month.
+    _scrollToMonth(monthsBack);
+  }
+
+  void _scrollToMonth(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_monthScrollController.hasClients) {
-        // Scroll near the current month (index 12 of 15).
+      if (mounted && _monthScrollController.hasClients) {
         const itemExtent = 104.0;
         final viewport = _monthScrollController.position.viewportDimension;
-        final offset = (12 * itemExtent) - (viewport / 2) + (itemExtent / 2);
+        final offset = (index * itemExtent) - (viewport / 2) + (itemExtent / 2);
         _monthScrollController.jumpTo(
           offset.clamp(0.0, _monthScrollController.position.maxScrollExtent),
         );
@@ -56,7 +61,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
   List<DateTime> _buildMonths(DateTime now) {
     final result = <DateTime>[];
-    for (var offset = -12; offset <= 2; offset++) {
+    for (var offset = -monthsBack; offset <= monthsAhead; offset++) {
       final total = (now.year * 12 + (now.month - 1)) + offset;
       result.add(DateTime(total ~/ 12, (total % 12) + 1));
     }
@@ -249,6 +254,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final showsExpenses = filter.tab == TransactionsTab.expenses;
     final groups = _groupsOf(filter.selectedCategory);
     final months = _buildMonths(now);
+    // The month tabs are built anew when they take over from the year.
+    ref.listen(transactionsFilterProvider, (previous, next) {
+      if ((previous?.isYearly ?? false) && !next.isYearly) {
+        final index = months.indexOf(next.selectedMonth);
+        _scrollToMonth(index < 0 ? monthsBack : index);
+      }
+    });
 
     return Scaffold(
       body: SafeArea(
@@ -263,12 +275,38 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text(
-                  'İşlemler',
-                  style: theme.textTheme.headlineLarge,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Text('İşlemler', style: theme.textTheme.headlineLarge),
+                    SegmentedButton<TransactionsPeriod>(
+                      showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      segments: [
+                        for (final period in TransactionsPeriod.values)
+                          ButtonSegment(
+                            value: period,
+                            label: Text(period.labelTr, maxLines: 1),
+                          ),
+                      ],
+                      selected: {filter.period},
+                      onSelectionChanged: (values) {
+                        AppHaptics.selection();
+                        notifier.setPeriod(values.first);
+                      },
+                    ),
+                  ],
                 ),
               ),
             ),
+            if (filter.isYearly)
+            SliverToBoxAdapter(child: _YearBar(year: filter.selectedYear))
+            else
             // Horizontal month tabs matching cashew_transactions.png
             SliverToBoxAdapter(
               child: Container(
@@ -417,7 +455,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                     spacing: 8,
                     children: [
                       ChoiceChip(
-                        label: const Text('Tüm aylar'),
+                        label: Text(filter.allPeriodsLabel),
                         selected: filter.searchAllMonths,
                         onSelected: (_) {
                           AppHaptics.selection();
@@ -425,9 +463,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         },
                       ),
                       ChoiceChip(
-                        label: Text(
-                          'Yalnızca ${AppFormatters.monthYear(filter.selectedMonth)}',
-                        ),
+                        label: Text('Yalnızca ${filter.periodLabel}'),
                         selected: !filter.searchAllMonths,
                         onSelected: (_) {
                           AppHaptics.selection();
@@ -544,11 +580,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             if (!showsExpenses)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                sliver: SliverToBoxAdapter(
-                  child: filter.tab == TransactionsTab.incomes
-                      ? const IncomeList()
-                      : const TransferList(),
-                ),
+                sliver: filter.tab == TransactionsTab.incomes
+                    ? const IncomeList()
+                    : const TransferList(),
               )
             else
             viewAsync.when(
@@ -560,33 +594,26 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               ),
               data: (data) {
                 if (data.dayGroups.isEmpty) {
-                  final monthLabel = AppFormatters.monthName(
-                    filter.selectedMonth.month,
-                  );
-                  final emptyMessage = data.monthHasAnyExpenses
+                  final emptyMessage = data.periodHasAnyExpenses
                       ? 'Filtreye uygun kayıt bulunamadı.'
-                      : '$monthLabel için işlem yok.';
+                      : '${filter.emptyPeriodLabel} için işlem yok.';
                   return SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 96),
                       child: TransactionsEmptyState(
                         message: emptyMessage,
-                        actionLabel: data.monthHasAnyExpenses
+                        actionLabel: data.periodHasAnyExpenses
                             ? 'Filtreleri Temizle'
                             : 'Harcama Ekle',
                         onAction: () {
                           AppHaptics.light();
-                          if (data.monthHasAnyExpenses) {
+                          if (data.periodHasAnyExpenses) {
                             _searchController.clear();
                             notifier.clearFilters();
                           } else {
                             showExpenseFormSheet(
                               context,
-                              initialDate: DateTime(
-                                filter.selectedMonth.year,
-                                filter.selectedMonth.month,
-                                1,
-                              ),
+                              initialDate: filter.initialDateFor(now),
                             );
                           }
                         },
@@ -727,6 +754,38 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           ],
         ),
         ),
+      ),
+    );
+  }
+}
+
+/// Moves the Transactions screen from year to year, in the space of the month
+/// tabs.
+class _YearBar extends ConsumerWidget {
+  const _YearBar({required this.year});
+
+  final int year;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final years = ref.watch(transactionYearsProvider);
+    final notifier = ref.read(transactionsFilterProvider.notifier);
+    return Container(
+      height: 58,
+      padding: const EdgeInsets.only(left: 16, right: 8),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: context.semanticColors.cardBorder),
+        ),
+      ),
+      child: PeriodHeader(
+        label: '$year',
+        previousTooltip: 'Önceki yıl',
+        nextTooltip: 'Sonraki yıl',
+        onPrevious: year > years.first
+            ? () => notifier.selectYear(year - 1)
+            : null,
+        onNext: year < years.last ? () => notifier.selectYear(year + 1) : null,
       ),
     );
   }

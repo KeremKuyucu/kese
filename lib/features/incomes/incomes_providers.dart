@@ -21,16 +21,14 @@ class IncomesViewData {
   final double refundTotal;
 }
 
-/// Incomes for the month and search text selected on the Transactions screen.
+/// Incomes for the period and search text selected on the Transactions screen.
 final incomesViewDataProvider = Provider<AsyncValue<IncomesViewData>>((ref) {
   final filter = ref.watch(transactionsFilterProvider);
   return ref.watch(incomesStreamProvider).whenData((all) {
     final query = MerchantNormalizer.foldTurkish(filter.searchQuery.trim());
     final items = [
       for (final income in all)
-        if ((filter.isSearchingAllMonths ||
-                (income.date.year == filter.selectedMonth.year &&
-                    income.date.month == filter.selectedMonth.month)) &&
+        if (filter.matchesDate(income.date) &&
             filter.matchesAccount(income.accountId) &&
             MerchantNormalizer.foldTurkish(
               '${income.description} ${income.category}',
