@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/models/account.dart';
+import '../../funds/widgets/fund_holding_tile.dart';
 import '../account_balances.dart';
 import 'account_form_sheet.dart';
 
@@ -25,6 +27,7 @@ class AccountsCard extends ConsumerWidget {
     final semantic = context.semanticColors;
     final balances = ref.watch(accountBalancesProvider);
     final total = balances.fold<double>(0, (sum, b) => sum + b.current);
+    final gain = gainOf([for (final b in balances) ...b.funds]);
 
     void open([AccountBalance? balance]) {
       AppHaptics.light();
@@ -79,6 +82,11 @@ class AccountsCard extends ConsumerWidget {
                 ),
               ),
             ),
+            if (gain != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: FundGainText(gain: gain, prefix: 'Fon kâr/zararı '),
+              ),
             for (final item in balances) ...[
               const Divider(height: 1),
               ListTile(
@@ -94,6 +102,8 @@ class AccountsCard extends ConsumerWidget {
                 ),
                 subtitle: Text(
                   [
+                    if (item.funds.isNotEmpty)
+                      'TL: ${AppFormatters.currency(item.cash)}',
                     '${AppFormatters.shortDayMonth(item.account.balanceDate)} '
                         '${item.account.isFromStatement ? 'ekstresi' : 'elle girildi'}',
                     if (item.laterRecords > 0)
@@ -111,6 +121,9 @@ class AccountsCard extends ConsumerWidget {
                   ),
                 ),
               ),
+              for (final holdings
+                  in item.funds.groupListsBy((h) => h.lot.fundCode).values)
+                FundHoldingTile(account: item, holdings: holdings),
             ],
           ],
         ],

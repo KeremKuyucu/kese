@@ -1,6 +1,7 @@
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/fund_lot.dart';
 import '../../domain/models/income.dart';
 import '../../domain/models/subscription.dart';
 import '../../domain/models/sync_record.dart';
@@ -109,6 +110,25 @@ abstract final class RemoteTables {
       'deleted_at': _timestamp(transfer.deletedAt),
     },
     labelOf: (transfer) => transfer.note ?? 'Aktarma',
+  );
+
+  static final fundLots = RemoteTable<FundLot>(
+    name: 'fund_lots',
+    columns: 'id, account_id, kind, fund_code, units, cost, bought_on, paid_from_balance, created_at, updated_at, deleted_at',
+    fromJson: (json) => FundLot.fromJson(json).copyWith(isSynced: true),
+    toJson: (lot) => {
+      'id': lot.id,
+      'account_id': lot.accountId,
+      'kind': lot.kind.dbValue,
+      'fund_code': lot.fundCode,
+      'units': lot.units,
+      'cost': lot.cost,
+      'bought_on': _dateOnly(lot.boughtOn),
+      'paid_from_balance': lot.paidFromBalance,
+      'created_at': _timestamp(lot.createdAt),
+      'deleted_at': _timestamp(lot.deletedAt),
+    },
+    labelOf: (lot) => '${lot.fundCode} alışı',
   );
 
   static final subscriptions = RemoteTable<Subscription>(

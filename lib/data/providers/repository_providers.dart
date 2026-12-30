@@ -5,6 +5,8 @@ import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/cpi_index.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/fund_lot.dart';
+import '../../domain/models/fund_price.dart';
 import '../../domain/models/income.dart';
 import '../../domain/models/subscription.dart';
 import '../../domain/models/transfer.dart';
@@ -12,6 +14,8 @@ import '../../domain/repositories/account_repository.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/cpi_repository.dart';
 import '../../domain/repositories/expense_repository.dart';
+import '../../domain/repositories/fund_lot_repository.dart';
+import '../../domain/repositories/fund_price_repository.dart';
 import '../../domain/repositories/income_repository.dart';
 import '../../domain/repositories/statement_repository.dart';
 import '../../domain/repositories/subscription_repository.dart';
@@ -22,6 +26,8 @@ import '../local/repositories/drift_account_repository.dart';
 import '../local/repositories/drift_budget_repository.dart';
 import '../local/repositories/drift_cpi_repository.dart';
 import '../local/repositories/drift_expense_repository.dart';
+import '../local/repositories/drift_fund_lot_repository.dart';
+import '../local/repositories/drift_fund_price_repository.dart';
 import '../local/repositories/drift_income_repository.dart';
 import '../local/repositories/drift_statement_repository.dart';
 import '../local/repositories/drift_subscription_repository.dart';
@@ -105,6 +111,21 @@ final _driftTransferRepositoryProvider = Provider<DriftTransferRepository?>((
   );
 });
 
+final _driftFundLotRepositoryProvider = Provider<DriftFundLotRepository?>((
+  ref,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  if (db == null) {
+    return null;
+  }
+  return DriftFundLotRepository(
+    db: db,
+    clock: ref.watch(clockProvider),
+    onLocalMutation: () =>
+        ref.read(syncControllerProvider.notifier).syncSilently(),
+  );
+});
+
 final _driftSubscriptionRepositoryProvider =
     Provider<DriftSubscriptionRepository?>((ref) {
       final db = ref.watch(appDatabaseProvider);
@@ -145,6 +166,7 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
   final incomeRepo = ref.watch(_driftIncomeRepositoryProvider);
   final accountRepo = ref.watch(_driftAccountRepositoryProvider);
   final transferRepo = ref.watch(_driftTransferRepositoryProvider);
+  final fundLotRepo = ref.watch(_driftFundLotRepositoryProvider);
   final subRepo = ref.watch(_driftSubscriptionRepositoryProvider);
   final budgetRepo = ref.watch(_driftBudgetRepositoryProvider);
   final cpiRepo = ref.watch(_driftCpiRepositoryProvider);
@@ -153,6 +175,7 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
       incomeRepo == null ||
       accountRepo == null ||
       transferRepo == null ||
+      fundLotRepo == null ||
       subRepo == null ||
       budgetRepo == null ||
       cpiRepo == null ||
@@ -164,6 +187,7 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
     incomeRepository: incomeRepo,
     accountRepository: accountRepo,
     transferRepository: transferRepo,
+    fundLotRepository: fundLotRepo,
     subscriptionRepository: subRepo,
     budgetRepository: budgetRepo,
     cpiRepository: cpiRepo,
@@ -224,6 +248,22 @@ final transferRepositoryProvider = Provider<TransferRepository>((ref) {
   return driftRepo;
 });
 
+final fundLotRepositoryProvider = Provider<FundLotRepository>((ref) {
+  final driftRepo = ref.watch(_driftFundLotRepositoryProvider);
+  if (driftRepo == null) {
+    throw StateError('appDatabaseProvider overridden without fundLotRepositoryProvider');
+  }
+  return driftRepo;
+});
+
+final fundPriceRepositoryProvider = Provider<FundPriceRepository>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  if (db == null) {
+    throw StateError('appDatabaseProvider overridden without fundPriceRepositoryProvider');
+  }
+  return DriftFundPriceRepository(db: db);
+});
+
 final subscriptionRepositoryProvider = Provider<SubscriptionRepository>((ref) {
   final driftRepo = ref.watch(_driftSubscriptionRepositoryProvider);
   if (driftRepo == null) {
@@ -264,6 +304,15 @@ final accountsStreamProvider = StreamProvider<List<Account>>((ref) {
 
 final transfersStreamProvider = StreamProvider<List<Transfer>>((ref) {
   return ref.watch(transferRepositoryProvider).watchTransfers();
+});
+
+final fundLotsStreamProvider = StreamProvider<List<FundLot>>((ref) {
+  return ref.watch(fundLotRepositoryProvider).watchLots();
+});
+
+/// Last known prices by fund code.
+final fundPricesStreamProvider = StreamProvider<Map<String, FundPrice>>((ref) {
+  return ref.watch(fundPriceRepositoryProvider).watchPrices();
 });
 
 final subscriptionsStreamProvider = StreamProvider<List<Subscription>>((ref) {

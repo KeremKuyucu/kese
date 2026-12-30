@@ -10,6 +10,7 @@ import 'core/theme/theme_provider.dart';
 import 'data/providers/repository_providers.dart';
 import 'data/sync/sync_service.dart';
 import 'features/auth/auth_providers.dart';
+import 'features/funds/fund_providers.dart';
 import 'features/incomes/recurring_incomes.dart';
 import 'features/notifications/notification_providers.dart';
 
@@ -46,6 +47,7 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
 
   void _onResume() {
     _refreshDate();
+    ref.read(fundPriceRefresherProvider)();
     if (ref.read(currentUserProvider) != null) {
       ref.read(syncControllerProvider.notifier).refreshOnResume();
     }
@@ -82,6 +84,7 @@ class _FinanceTrackerAppState extends ConsumerState<FinanceTrackerApp> {
 
     ref.watch(notificationCoordinatorProvider);
     ref.watch(recurringIncomesRunnerProvider);
+    ref.watch(fundPriceRefresherProvider);
     final router = ref.watch(goRouterProvider);
     final themeState = ref.watch(appThemeProvider);
 

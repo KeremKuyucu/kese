@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
 import 'package:flutter_finance_tracker/data/remote/brand_logo_remote_datasource.dart';
+import 'package:flutter_finance_tracker/data/remote/fund_price_source.dart';
 import 'package:flutter_finance_tracker/domain/models/account.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_lot.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_price.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/repositories/account_repository.dart';
@@ -14,6 +17,7 @@ import 'package:flutter_finance_tracker/domain/repositories/statement_repository
 import 'package:flutter_finance_tracker/domain/repositories/subscription_repository.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_providers.dart';
 import 'package:flutter_finance_tracker/features/auth/auth_service.dart';
+import 'package:flutter_finance_tracker/features/funds/fund_providers.dart';
 import 'package:flutter_finance_tracker/features/merchants/merchant_logo_providers.dart';
 import 'package:flutter_riverpod/misc.dart';
 
@@ -82,6 +86,9 @@ List<Override> buildMockAppOverrides(
   List<Income> incomes = const [],
   List<Account> accounts = const [],
   List<Transfer> transfers = const [],
+  List<FundLot> lots = const [],
+  List<FundPrice> prices = const [],
+  FundPriceSource? priceSource,
   ExpenseRepository? expenseRepository,
   SubscriptionRepository? subscriptionRepository,
   BudgetRepository? budgetRepository,
@@ -147,6 +154,19 @@ List<Override> buildMockAppOverrides(
       ref.onDispose(repo.dispose);
       return repo;
     }),
+    fundLotRepositoryProvider.overrideWith((ref) {
+      final repo = InMemoryFundLotRepository(initialLots: lots);
+      ref.onDispose(repo.dispose);
+      return repo;
+    }),
+    fundPriceRepositoryProvider.overrideWith((ref) {
+      final repo = InMemoryFundPriceRepository(initialPrices: prices);
+      ref.onDispose(repo.dispose);
+      return repo;
+    }),
+    fundPriceSourceProvider.overrideWithValue(
+      priceSource ?? FakeFundPriceSource(),
+    ),
     subscriptionRepositoryProvider.overrideWith((ref) {
       final repo =
           subscriptionRepository ??

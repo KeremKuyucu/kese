@@ -5,23 +5,67 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/fund_lot.dart';
+import '../../domain/models/fund_price.dart';
 import '../../domain/models/income.dart';
 import '../../domain/models/transfer.dart';
 import '../transactions/statement_reader/statement_parser.dart';
+
+/// A fund purchase and what it is worth now.
+@immutable
+class FundHolding {
+  const FundHolding({required this.lot, this.price});
+
+  final FundLot lot;
+
+  /// Last known price, which may be days old. `null` until the first arrives.
+  final FundPrice? price;
+
+  /// Without any price the cost stands in, since the money is not gone.
+  double get value => switch (price) {
+    final price? => lot.units * price.price,
+    null => lot.cost,
+  };
+
+  /// Profit, or loss when negative. `null` when there is no price yet.
+  double? get gain => price == null ? null : value - lot.cost;
+}
+
+/// What [holdings] gained together, or `null` when none has a price yet. This
+/// is only shown: it is neither income nor part of a budget.
+({double amount, double percent})? gainOf(Iterable<FundHolding> holdings) {
+  final priced = holdings.where((h) => h.gain != null);
+  if (priced.isEmpty) return null;
+  final cost = priced.fold<double>(0, (sum, h) => sum + h.lot.cost);
+  final amount = priced.fold<double>(0, (sum, h) => sum + h.gain!);
+  return (amount: amount, percent: cost > 0 ? amount / cost * 100 : 0);
+}
+
+/// The part of the balance of [accountId] that was spent on [lots]. Statements
+/// only see money reach the account, not what was bought with it there.
+double spentOnFunds(Iterable<FundLot> lots, String accountId) => lots
+    .where((lot) => lot.accountId == accountId && lot.paidFromBalance)
+    .fold(0, (sum, lot) => sum + lot.cost);
 
 @immutable
 class AccountBalance {
   const AccountBalance({
     required this.account,
-    required this.current,
+    required this.cash,
     required this.laterRecords,
+    this.funds = const [],
   });
 
   final Account account;
 
-  /// Last known balance plus what was added by hand since then.
-  final double current;
+  /// Last known balance plus what was added by hand since then, without what
+  /// was spent on funds.
+  final double cash;
   final int laterRecords;
+  final List<FundHolding> funds;
+
+  /// Everything in the account, with funds at their last known price.
+  double get current => funds.fold(cash, (sum, h) => sum + h.value);
 }
 
 /// Counts records entered by hand on top of each account's known balance.
@@ -32,6 +76,8 @@ List<AccountBalance> computeAccountBalances({
   required List<Income> incomes,
   required List<Transfer> transfers,
   required DateTime today,
+  List<FundLot> lots = const [],
+  Map<String, FundPrice> prices = const {},
 }) {
   final tomorrow = DateTime(today.year, today.month, today.day + 1);
 
@@ -62,8 +108,13 @@ List<AccountBalance> computeAccountBalances({
     }
     return AccountBalance(
       account: account,
-      current: current,
+      cash: current - spentOnFunds(lots, account.id),
       laterRecords: count,
+      funds: [
+        for (final lot in lots)
+          if (lot.accountId == account.id)
+            FundHolding(lot: lot, price: prices[lot.fundCode]),
+      ],
     );
   }
 
@@ -326,6 +377,7 @@ final accountBalancesProvider = Provider<List<AccountBalance>>((ref) {
     incomes: ref.watch(incomesStreamProvider).value ?? const [],
     transfers: ref.watch(transfersStreamProvider).value ?? const [],
     today: ref.watch(clockProvider)(),
-
+    lots: ref.watch(fundLotsStreamProvider).value ?? const [],
+    prices: ref.watch(fundPricesStreamProvider).value ?? const {},
   );
 });

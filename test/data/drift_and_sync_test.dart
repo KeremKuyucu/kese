@@ -7,6 +7,8 @@ import 'package:flutter_finance_tracker/data/local/repositories/drift_account_re
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_cpi_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_expense_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_fund_lot_repository.dart';
+import 'package:flutter_finance_tracker/data/local/repositories/drift_fund_price_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_income_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_merchant_logo_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_statement_repository.dart';
@@ -19,6 +21,8 @@ import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
 import 'package:flutter_finance_tracker/domain/models/expense.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_lot.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_price.dart';
 import 'package:flutter_finance_tracker/domain/models/income.dart';
 import 'package:flutter_finance_tracker/domain/models/merchant_logo.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
@@ -163,6 +167,7 @@ void main() {
   late DriftIncomeRepository incomeRepo;
   late DriftAccountRepository accountRepo;
   late DriftTransferRepository transferRepo;
+  late DriftFundLotRepository lotRepo;
   late DriftSubscriptionRepository subRepo;
   late DriftCpiRepository cpiRepo;
   late DriftBudgetRepository budgetRepo;
@@ -175,6 +180,7 @@ void main() {
     incomeRepo = DriftIncomeRepository(db: db, clock: () => now);
     accountRepo = DriftAccountRepository(db: db, clock: () => now);
     transferRepo = DriftTransferRepository(db: db, clock: () => now);
+    lotRepo = DriftFundLotRepository(db: db, clock: () => now);
     subRepo = DriftSubscriptionRepository(db: db, clock: () => now);
     cpiRepo = DriftCpiRepository(db: db);
     budgetRepo = DriftBudgetRepository(db: db, clock: () => now);
@@ -184,6 +190,7 @@ void main() {
       incomeRepository: incomeRepo,
       accountRepository: accountRepo,
       transferRepository: transferRepo,
+      fundLotRepository: lotRepo,
       subscriptionRepository: subRepo,
       budgetRepository: budgetRepo,
       cpiRepository: cpiRepo,
@@ -650,7 +657,8 @@ void main() {
     // Midnight where the record was saved is another hour of the day here.
     for (final hours in [-11, -9.5, -3, -2, -0.25, 0, 1, 5.75, 11]) {
       final stored =
-          day.add(Duration(minutes: (hours * 60).round()))
+          day
+              .add(Duration(minutes: (hours * 60).round()))
               .millisecondsSinceEpoch ~/
           1000;
       for (final column in [
@@ -879,10 +887,7 @@ void main() {
 
     test('goes on from a device that was offline', () async {
       await addDue();
-      expect(await afterSync(), [
-        (december6, 4000, null),
-        (january6, 4000, 6),
-      ]);
+      expect(await afterSync(), [(december6, 4000, null), (january6, 4000, 6)]);
     });
 
     test('stopped elsewhere does not start again', () async {
@@ -922,10 +927,7 @@ void main() {
       await addDue();
       expect(await afterSync(), [(december6, 5000, 6)]);
       await addDue();
-      expect(await afterSync(), [
-        (december6, 5000, null),
-        (january6, 5000, 6),
-      ]);
+      expect(await afterSync(), [(december6, 5000, null), (january6, 5000, 6)]);
     });
 
     test('is not started again by a later edit of an old record', () async {
@@ -1164,6 +1166,7 @@ void main() {
         incomeRepository: incomeRepo,
         accountRepository: accountRepo,
         transferRepository: transferRepo,
+        fundLotRepository: lotRepo,
         subscriptionRepository: subRepo,
         budgetRepository: budgetRepo,
         cpiRepository: cpiRepo,
@@ -1234,6 +1237,7 @@ void main() {
       RemoteTables.incomes,
       RemoteTables.accounts,
       RemoteTables.transfers,
+      RemoteTables.fundLots,
       RemoteTables.subscriptions,
       RemoteTables.budgets,
     ]) {
@@ -1319,6 +1323,106 @@ void main() {
     expect(await DriftIncomeRepository(db: upgraded).getIncomes(), isEmpty);
   });
 
+  final lot = FundLot(
+    id: 'lot',
+    accountId: 'inv',
+    kind: FundKind.gold,
+    fundCode: 'TTA',
+    units: 1029.2851,
+    cost: 600,
+    boughtOn: DateTime(2026, 12, 18),
+    paidFromBalance: true,
+    createdAt: now,
+    updatedAt: now,
+  );
+
+  test('fund purchases are synced with everything they have', () async {
+    await lotRepo.saveLot(lot);
+    await syncService.synchronize();
+    // Through the server and back, as on another device.
+    await db.clearRemoteCachedTables();
+    expect(await lotRepo.getLots(), isEmpty);
+    await syncService.synchronize();
+    final saved = (await lotRepo.getLots()).single;
+    expect(
+      (saved.accountId, saved.kind, saved.fundCode, saved.units, saved.cost),
+      ('inv', FundKind.gold, 'TTA', 1029.2851, 600),
+    );
+    expect(saved.boughtOn, DateTime(2026, 12, 18));
+    expect(saved.paidFromBalance, isTrue);
+
+    await lotRepo.softDeleteLot('lot');
+    await syncService.synchronize();
+    expect(await lotRepo.getLots(), isEmpty);
+  });
+
+  test('the last known fund price outlives failures', () async {
+    final repo = DriftFundPriceRepository(db: db);
+    await repo.noteFailure('TTA', attemptedAt: now);
+    expect(await repo.getPrices(), isEmpty);
+
+    final price = FundPrice(
+      code: 'TTA',
+      date: DateTime(2026, 12, 18),
+      price: 0.574855,
+    );
+    await repo.savePrice(price, fetchedAt: now);
+    await repo.noteFailure(
+      'TTA',
+      attemptedAt: now.add(const Duration(days: 1)),
+    );
+    // An older answer does not take its place either.
+    await repo.savePrice(
+      FundPrice(code: 'TTA', date: DateTime(2026, 12, 17), price: 0.570337),
+      fetchedAt: now.add(const Duration(days: 2)),
+    );
+    expect(await repo.getPrices(), {'TTA': price});
+
+    await db.clearRemoteCachedTables();
+    expect(await repo.getPrices(), isEmpty);
+  });
+
+  test(
+    'Upgrading a version 12 database leaves every balance as it is',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('kese_migration');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/kese.sqlite');
+      final old = AppDatabase(NativeDatabase(file));
+      final repo = DriftAccountRepository(db: old, clock: () => now);
+      await repo.saveAccounts([
+        for (final (id, kind, balance) in [
+          ('inv', AccountKind.investment, 4085.53),
+          ('bank', AccountKind.bank, 231.26),
+        ])
+          Account(
+            id: id,
+            name: id,
+            kind: kind,
+            bank: 'Enpara',
+            balance: balance,
+            balanceDate: DateTime(2026, 12, 20),
+            balanceSetAt: now,
+            createdAt: now,
+            updatedAt: now,
+          ),
+      ]);
+      final before = await repo.getAccounts();
+      await old.customStatement('DROP TABLE fund_lot_entries');
+      await old.customStatement('DROP TABLE fund_price_entries');
+      await old.customStatement('PRAGMA user_version = 12');
+      await old.close();
+
+      final upgraded = AppDatabase(NativeDatabase(file));
+      addTearDown(upgraded.close);
+      expect(await DriftAccountRepository(db: upgraded).getAccounts(), before);
+      final lots = DriftFundLotRepository(db: upgraded, clock: () => now);
+      expect(await lots.getLots(), isEmpty);
+      await lots.saveLot(lot);
+      expect((await lots.getLots()).single.fundCode, 'TTA');
+    },
+  );
+
   test('Upgrading a version 11 database can sync', () async {
     final dir = await Directory.systemTemp.createTemp('kese_migration');
     addTearDown(() => dir.delete(recursive: true));
@@ -1362,8 +1466,9 @@ void main() {
 
     final upgraded = AppDatabase(NativeDatabase(file));
     addTearDown(upgraded.close);
-    final account =
-        (await DriftAccountRepository(db: upgraded).getAccounts()).single;
+    final account = (await DriftAccountRepository(
+      db: upgraded,
+    ).getAccounts()).single;
     expect((account.name, account.balance), ('Enpara', 750));
     expect(account.countedStatements, isNull);
   });
