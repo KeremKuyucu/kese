@@ -13,6 +13,10 @@ import '../transactions_providers.dart';
 
 const _expandDuration = Duration(milliseconds: 200);
 
+/// How many expenses a category lists at once: a year can hold hundreds, which
+/// are too many to build in one frame.
+const _pageSize = 100;
+
 /// Shows what was spent in each category of the period on screen.
 Future<void> showCategorySpendingSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -59,8 +63,8 @@ class _CategorySpendingSheet extends ConsumerWidget {
             Text(
               [
                 filter.isSearchingAllMonths
-                    ? 'Tüm aylar'
-                    : AppFormatters.monthYear(filter.selectedMonth),
+                    ? filter.allPeriodsLabel
+                    : filter.periodLabel,
                 if (filter.isRealCpi) 'Reel',
               ].join(' • '),
               style: theme.textTheme.bodySmall?.copyWith(
@@ -73,7 +77,9 @@ class _CategorySpendingSheet extends ConsumerWidget {
                 key: ValueKey(item.category.key),
                 item: item,
                 share: spent > 0 ? math.max(0, item.amount) / spent : 0,
-                year: filter.selectedMonth.year,
+                year: filter.isYearly
+                    ? filter.selectedYear
+                    : filter.selectedMonth.year,
                 amountStyle: amountStyle,
               ),
             if (otherRefunds > 0)
@@ -146,6 +152,7 @@ class _CategoryRow extends StatefulWidget {
 
 class _CategoryRowState extends State<_CategoryRow> {
   bool _expanded = false;
+  int _shown = _pageSize;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +171,10 @@ class _CategoryRowState extends State<_CategoryRow> {
             borderRadius: BorderRadius.circular(10),
             onTap: () {
               AppHaptics.selection();
-              setState(() => _expanded = !_expanded);
+              setState(() {
+                _expanded = !_expanded;
+                _shown = _pageSize;
+              });
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -233,8 +243,18 @@ class _CategoryRowState extends State<_CategoryRow> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
                     children: [
-                      for (final item in items)
+                      for (final item in items.take(_shown))
                         _ExpenseRow(item: item, year: widget.year),
+                      if (items.length > _shown)
+                        TextButton(
+                          onPressed: () {
+                            AppHaptics.selection();
+                            setState(() => _shown += _pageSize);
+                          },
+                          child: Text(
+                            'Daha fazla göster (${items.length - _shown})',
+                          ),
+                        ),
                     ],
                   ),
                 )

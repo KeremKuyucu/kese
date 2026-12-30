@@ -11,7 +11,7 @@ const String otherAccountLabel = 'Başka hesabım';
 /// A transfer with the names of both accounts.
 typedef NamedTransfer = ({Transfer transfer, String from, String to});
 
-/// Transfers for the month, account and search text selected on the
+/// Transfers for the period, account and search text selected on the
 /// Transactions screen.
 final transfersViewDataProvider = Provider<AsyncValue<List<NamedTransfer>>>((
   ref,
@@ -29,9 +29,7 @@ final transfersViewDataProvider = Provider<AsyncValue<List<NamedTransfer>>>((
     final query = MerchantNormalizer.foldTurkish(filter.searchQuery.trim());
     return [
       for (final transfer in all)
-        if ((filter.isSearchingAllMonths ||
-                (transfer.date.year == filter.selectedMonth.year &&
-                    transfer.date.month == filter.selectedMonth.month)) &&
+        if (filter.matchesDate(transfer.date) &&
             (filter.matchesAccount(transfer.fromAccountId) ||
                 filter.matchesAccount(transfer.toAccountId)))
           if ((

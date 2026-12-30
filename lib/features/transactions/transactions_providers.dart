@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +9,8 @@ import '../../core/utils/merchant_normalizer.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../core/constants/categories.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/income.dart';
+import '../../domain/models/transfer.dart';
 import 'expense_labels.dart';
 import 'money_flow.dart';
 
@@ -34,10 +38,22 @@ enum TransactionsTab {
   final String labelTr;
 }
 
+/// How long a period the Transactions screen shows at once.
+enum TransactionsPeriod {
+  month('Aylık'),
+  year('Yıllık');
+
+  const TransactionsPeriod(this.labelTr);
+
+  final String labelTr;
+}
+
 @immutable
 class TransactionsFilterState {
   const TransactionsFilterState({
     required this.selectedMonth,
+    required this.selectedYear,
+    this.period = TransactionsPeriod.month,
     this.searchQuery = '',
     this.selectedCategory,
     this.selectedGroup,
@@ -48,7 +64,12 @@ class TransactionsFilterState {
     this.tab = TransactionsTab.expenses,
   });
 
+  /// The month on screen, kept while [period] is a year.
   final DateTime selectedMonth;
+
+  /// The year on screen while [period] is a year.
+  final int selectedYear;
+  final TransactionsPeriod period;
   final String searchQuery;
   final String? selectedCategory;
 
@@ -63,13 +84,40 @@ class TransactionsFilterState {
   final ExpenseSort sort;
   final bool isRealCpi;
 
-  /// Whether a search looks through every month instead of the selected one.
+  /// Whether a search looks through every record instead of the selected
+  /// period.
   final bool searchAllMonths;
 
   final TransactionsTab tab;
 
   bool get isSearchingAllMonths =>
       searchAllMonths && searchQuery.trim().isNotEmpty;
+
+  bool get isYearly => period == TransactionsPeriod.year;
+
+  /// The selected period, e.g. `Aralık 2026` or `2026`.
+  String get periodLabel =>
+      isYearly ? '$selectedYear' : AppFormatters.monthYear(selectedMonth);
+
+  String get allPeriodsLabel => isYearly ? 'Tüm yıllar' : 'Tüm aylar';
+
+  /// The selected period in the message that it has no records.
+  String get emptyPeriodLabel =>
+      isYearly ? '$selectedYear' : AppFormatters.monthName(selectedMonth.month);
+
+  /// The date a record added to the empty selected period starts with.
+  DateTime initialDateFor(DateTime now) {
+    if (!isYearly) return selectedMonth;
+    return selectedYear == now.year ? now : DateTime(selectedYear);
+  }
+
+  /// Whether a record of [date] belongs to what is on screen.
+  bool matchesDate(DateTime date) =>
+      isSearchingAllMonths ||
+      (isYearly
+          ? date.year == selectedYear
+          : date.year == selectedMonth.year &&
+                date.month == selectedMonth.month);
 
   bool get hasActiveFilter =>
       searchQuery.trim().isNotEmpty ||
@@ -82,6 +130,8 @@ class TransactionsFilterState {
 
   TransactionsFilterState copyWith({
     DateTime? selectedMonth,
+    int? selectedYear,
+    TransactionsPeriod? period,
     String? searchQuery,
     String? selectedCategory,
     bool clearCategory = false,
@@ -96,6 +146,8 @@ class TransactionsFilterState {
   }) {
     return TransactionsFilterState(
       selectedMonth: selectedMonth ?? this.selectedMonth,
+      selectedYear: selectedYear ?? this.selectedYear,
+      period: period ?? this.period,
       searchQuery: searchQuery ?? this.searchQuery,
       selectedCategory: clearCategory
           ? null
@@ -118,11 +170,27 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
   @override
   TransactionsFilterState build() {
     final now = ref.watch(nowProvider);
-    return TransactionsFilterState(selectedMonth: DateTime(now.year, now.month));
+    return TransactionsFilterState(
+      selectedMonth: DateTime(now.year, now.month),
+      selectedYear: now.year,
+    );
   }
 
   void selectMonth(DateTime month) {
     state = state.copyWith(selectedMonth: DateTime(month.year, month.month));
+  }
+
+  /// Switches between months and years. A year starts as that of the month.
+  void setPeriod(TransactionsPeriod period) {
+    if (period == state.period) return;
+    state = state.copyWith(
+      period: period,
+      selectedYear: state.selectedMonth.year,
+    );
+  }
+
+  void selectYear(int year) {
+    state = state.copyWith(selectedYear: year);
   }
 
   void setSearchQuery(String query) {
@@ -168,6 +236,7 @@ class TransactionsFilterNotifier extends Notifier<TransactionsFilterState> {
   void showMonth(TransactionsTab tab, DateTime month) {
     state = state.copyWith(
       selectedMonth: DateTime(month.year, month.month),
+      period: TransactionsPeriod.month,
       tab: tab,
     );
   }
@@ -189,6 +258,31 @@ final transactionsFilterProvider =
     NotifierProvider<TransactionsFilterNotifier, TransactionsFilterState>(
       TransactionsFilterNotifier.new,
     );
+
+/// The months before and after the current one that can be chosen.
+const int monthsBack = 12;
+const int monthsAhead = 2;
+
+/// The first and last year that can be chosen: those with records, and those
+/// of the months that can be chosen.
+final transactionYearsProvider = Provider<({int first, int last})>((ref) {
+  final now = ref.watch(nowProvider);
+  var first = DateTime(now.year, now.month - monthsBack).year;
+  var last = DateTime(now.year, now.month + monthsAhead).year;
+  for (final date in [
+    for (final e in ref.watch(expensesStreamProvider).value ?? const <Expense>[])
+      e.date,
+    for (final i in ref.watch(incomesStreamProvider).value ?? const <Income>[])
+      i.date,
+    for (final t
+        in ref.watch(transfersStreamProvider).value ?? const <Transfer>[])
+      t.date,
+  ]) {
+    first = math.min(first, date.year);
+    last = math.max(last, date.year);
+  }
+  return (first: first, last: last);
+});
 
 @immutable
 class DisplayedExpense {
@@ -280,7 +374,7 @@ class TransactionsViewData {
     required this.categories,
     required this.otherRefunds,
     required this.basePeriod,
-    required this.monthHasAnyExpenses,
+    required this.periodHasAnyExpenses,
   });
 
   final List<DisplayedExpense> items;
@@ -299,7 +393,7 @@ class TransactionsViewData {
   /// Money back whose category is not known.
   final double otherRefunds;
   final String? basePeriod;
-  final bool monthHasAnyExpenses;
+  final bool periodHasAnyExpenses;
 }
 
 final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
@@ -309,12 +403,9 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
     final calculator = ref.watch(cpiCalculatorProvider);
 
     return flowAsync.whenData((flow) {
-      bool isInPeriod(Expense expense) =>
-          filter.isSearchingAllMonths ||
-          expense.date.year == filter.selectedMonth.year &&
-              expense.date.month == filter.selectedMonth.month;
-
-      final monthHasAny = flow.expenses.any(isInPeriod);
+      final periodHasAny = flow.expenses.any(
+        (expense) => filter.matchesDate(expense.date),
+      );
       final normalizedQuery = MerchantNormalizer.foldTurkish(
         filter.searchQuery.trim(),
       );
@@ -326,7 +417,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
               expense.group == filter.selectedGroup);
 
       bool isInScope(Expense expense) {
-        if (!isInPeriod(expense)) return false;
+        if (!filter.matchesDate(expense.date)) return false;
         if (!filter.matchesAccount(expense.accountId)) return false;
         if (normalizedQuery.isNotEmpty) {
           // The bank's own text too: it is what a statement shows.
@@ -484,7 +575,7 @@ final transactionsViewDataProvider = Provider<AsyncValue<TransactionsViewData>>(
         ]..sort((a, b) => b.amount.compareTo(a.amount)),
         otherRefunds: otherRefunds,
         basePeriod: targetPeriod,
-        monthHasAnyExpenses: monthHasAny,
+        periodHasAnyExpenses: periodHasAny,
       );
     });
   },
