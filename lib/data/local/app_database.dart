@@ -110,6 +110,43 @@ class TransferEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Local SQLite cache table for `public.fund_lots` plus offline sync columns.
+class FundLotEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get accountId => text()();
+  TextColumn get kind => text()();
+  TextColumn get fundCode => text()();
+  RealColumn get units => real()();
+  RealColumn get cost => real()();
+  DateTimeColumn get boughtOn => dateTime()();
+  BoolColumn get paidFromBalance => boolean()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Last known price of each fund. Not on the server.
+class FundPriceEntries extends Table {
+  TextColumn get code => text()();
+
+  /// Empty until the first price arrives, never zero.
+  RealColumn get price => real().nullable()();
+  DateTimeColumn get priceDate => dateTime().nullable()();
+
+  /// When a price last arrived.
+  DateTimeColumn get fetchedAt => dateTime().nullable()();
+
+  /// When it was last asked for, whether one arrived or not.
+  DateTimeColumn get attemptedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {code};
+}
+
 /// Local SQLite cache table for `public.cpi_indices`.
 class CpiIndexEntries extends Table {
   TextColumn get period => text()();
@@ -188,6 +225,8 @@ class SyncVersions extends Table {
     IncomeEntries,
     AccountEntries,
     TransferEntries,
+    FundLotEntries,
+    FundPriceEntries,
     SubscriptionEntries,
     CpiIndexEntries,
     BudgetEntries,
@@ -201,7 +240,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'finance_tracker'));
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -251,7 +290,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 12) {
         await m.createTable(syncVersions);
       }
-
+      if (from < 13) {
+        await m.createTable(fundLotEntries);
+        await m.createTable(fundPriceEntries);
+      }
     },
   );
 
@@ -262,6 +304,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(incomeEntries).go();
       await delete(accountEntries).go();
       await delete(transferEntries).go();
+      await delete(fundLotEntries).go();
+      await delete(fundPriceEntries).go();
       await delete(subscriptionEntries).go();
       await delete(cpiIndexEntries).go();
       await delete(budgetEntries).go();

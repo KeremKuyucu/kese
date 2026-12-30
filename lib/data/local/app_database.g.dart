@@ -3144,6 +3144,1092 @@ class TransferEntriesCompanion extends UpdateCompanion<TransferEntry> {
   }
 }
 
+class $FundLotEntriesTable extends FundLotEntries
+    with TableInfo<$FundLotEntriesTable, FundLotEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FundLotEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fundCodeMeta = const VerificationMeta(
+    'fundCode',
+  );
+  @override
+  late final GeneratedColumn<String> fundCode = GeneratedColumn<String>(
+    'fund_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitsMeta = const VerificationMeta('units');
+  @override
+  late final GeneratedColumn<double> units = GeneratedColumn<double>(
+    'units',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _costMeta = const VerificationMeta('cost');
+  @override
+  late final GeneratedColumn<double> cost = GeneratedColumn<double>(
+    'cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _boughtOnMeta = const VerificationMeta(
+    'boughtOn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> boughtOn = GeneratedColumn<DateTime>(
+    'bought_on',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paidFromBalanceMeta = const VerificationMeta(
+    'paidFromBalance',
+  );
+  @override
+  late final GeneratedColumn<bool> paidFromBalance = GeneratedColumn<bool>(
+    'paid_from_balance',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("paid_from_balance" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    accountId,
+    kind,
+    fundCode,
+    units,
+    cost,
+    boughtOn,
+    paidFromBalance,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'fund_lot_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FundLotEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('fund_code')) {
+      context.handle(
+        _fundCodeMeta,
+        fundCode.isAcceptableOrUnknown(data['fund_code']!, _fundCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fundCodeMeta);
+    }
+    if (data.containsKey('units')) {
+      context.handle(
+        _unitsMeta,
+        units.isAcceptableOrUnknown(data['units']!, _unitsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitsMeta);
+    }
+    if (data.containsKey('cost')) {
+      context.handle(
+        _costMeta,
+        cost.isAcceptableOrUnknown(data['cost']!, _costMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_costMeta);
+    }
+    if (data.containsKey('bought_on')) {
+      context.handle(
+        _boughtOnMeta,
+        boughtOn.isAcceptableOrUnknown(data['bought_on']!, _boughtOnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boughtOnMeta);
+    }
+    if (data.containsKey('paid_from_balance')) {
+      context.handle(
+        _paidFromBalanceMeta,
+        paidFromBalance.isAcceptableOrUnknown(
+          data['paid_from_balance']!,
+          _paidFromBalanceMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_paidFromBalanceMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FundLotEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FundLotEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      fundCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fund_code'],
+      )!,
+      units: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}units'],
+      )!,
+      cost: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}cost'],
+      )!,
+      boughtOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}bought_on'],
+      )!,
+      paidFromBalance: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}paid_from_balance'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $FundLotEntriesTable createAlias(String alias) {
+    return $FundLotEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class FundLotEntry extends DataClass implements Insertable<FundLotEntry> {
+  final String id;
+  final String accountId;
+  final String kind;
+  final String fundCode;
+  final double units;
+  final double cost;
+  final DateTime boughtOn;
+  final bool paidFromBalance;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final bool isSynced;
+  const FundLotEntry({
+    required this.id,
+    required this.accountId,
+    required this.kind,
+    required this.fundCode,
+    required this.units,
+    required this.cost,
+    required this.boughtOn,
+    required this.paidFromBalance,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account_id'] = Variable<String>(accountId);
+    map['kind'] = Variable<String>(kind);
+    map['fund_code'] = Variable<String>(fundCode);
+    map['units'] = Variable<double>(units);
+    map['cost'] = Variable<double>(cost);
+    map['bought_on'] = Variable<DateTime>(boughtOn);
+    map['paid_from_balance'] = Variable<bool>(paidFromBalance);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  FundLotEntriesCompanion toCompanion(bool nullToAbsent) {
+    return FundLotEntriesCompanion(
+      id: Value(id),
+      accountId: Value(accountId),
+      kind: Value(kind),
+      fundCode: Value(fundCode),
+      units: Value(units),
+      cost: Value(cost),
+      boughtOn: Value(boughtOn),
+      paidFromBalance: Value(paidFromBalance),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory FundLotEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FundLotEntry(
+      id: serializer.fromJson<String>(json['id']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      fundCode: serializer.fromJson<String>(json['fundCode']),
+      units: serializer.fromJson<double>(json['units']),
+      cost: serializer.fromJson<double>(json['cost']),
+      boughtOn: serializer.fromJson<DateTime>(json['boughtOn']),
+      paidFromBalance: serializer.fromJson<bool>(json['paidFromBalance']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'accountId': serializer.toJson<String>(accountId),
+      'kind': serializer.toJson<String>(kind),
+      'fundCode': serializer.toJson<String>(fundCode),
+      'units': serializer.toJson<double>(units),
+      'cost': serializer.toJson<double>(cost),
+      'boughtOn': serializer.toJson<DateTime>(boughtOn),
+      'paidFromBalance': serializer.toJson<bool>(paidFromBalance),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  FundLotEntry copyWith({
+    String? id,
+    String? accountId,
+    String? kind,
+    String? fundCode,
+    double? units,
+    double? cost,
+    DateTime? boughtOn,
+    bool? paidFromBalance,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    bool? isSynced,
+  }) => FundLotEntry(
+    id: id ?? this.id,
+    accountId: accountId ?? this.accountId,
+    kind: kind ?? this.kind,
+    fundCode: fundCode ?? this.fundCode,
+    units: units ?? this.units,
+    cost: cost ?? this.cost,
+    boughtOn: boughtOn ?? this.boughtOn,
+    paidFromBalance: paidFromBalance ?? this.paidFromBalance,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  FundLotEntry copyWithCompanion(FundLotEntriesCompanion data) {
+    return FundLotEntry(
+      id: data.id.present ? data.id.value : this.id,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      fundCode: data.fundCode.present ? data.fundCode.value : this.fundCode,
+      units: data.units.present ? data.units.value : this.units,
+      cost: data.cost.present ? data.cost.value : this.cost,
+      boughtOn: data.boughtOn.present ? data.boughtOn.value : this.boughtOn,
+      paidFromBalance: data.paidFromBalance.present
+          ? data.paidFromBalance.value
+          : this.paidFromBalance,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FundLotEntry(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('kind: $kind, ')
+          ..write('fundCode: $fundCode, ')
+          ..write('units: $units, ')
+          ..write('cost: $cost, ')
+          ..write('boughtOn: $boughtOn, ')
+          ..write('paidFromBalance: $paidFromBalance, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    kind,
+    fundCode,
+    units,
+    cost,
+    boughtOn,
+    paidFromBalance,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FundLotEntry &&
+          other.id == this.id &&
+          other.accountId == this.accountId &&
+          other.kind == this.kind &&
+          other.fundCode == this.fundCode &&
+          other.units == this.units &&
+          other.cost == this.cost &&
+          other.boughtOn == this.boughtOn &&
+          other.paidFromBalance == this.paidFromBalance &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.isSynced == this.isSynced);
+}
+
+class FundLotEntriesCompanion extends UpdateCompanion<FundLotEntry> {
+  final Value<String> id;
+  final Value<String> accountId;
+  final Value<String> kind;
+  final Value<String> fundCode;
+  final Value<double> units;
+  final Value<double> cost;
+  final Value<DateTime> boughtOn;
+  final Value<bool> paidFromBalance;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const FundLotEntriesCompanion({
+    this.id = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.fundCode = const Value.absent(),
+    this.units = const Value.absent(),
+    this.cost = const Value.absent(),
+    this.boughtOn = const Value.absent(),
+    this.paidFromBalance = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FundLotEntriesCompanion.insert({
+    required String id,
+    required String accountId,
+    required String kind,
+    required String fundCode,
+    required double units,
+    required double cost,
+    required DateTime boughtOn,
+    required bool paidFromBalance,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       accountId = Value(accountId),
+       kind = Value(kind),
+       fundCode = Value(fundCode),
+       units = Value(units),
+       cost = Value(cost),
+       boughtOn = Value(boughtOn),
+       paidFromBalance = Value(paidFromBalance),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<FundLotEntry> custom({
+    Expression<String>? id,
+    Expression<String>? accountId,
+    Expression<String>? kind,
+    Expression<String>? fundCode,
+    Expression<double>? units,
+    Expression<double>? cost,
+    Expression<DateTime>? boughtOn,
+    Expression<bool>? paidFromBalance,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (accountId != null) 'account_id': accountId,
+      if (kind != null) 'kind': kind,
+      if (fundCode != null) 'fund_code': fundCode,
+      if (units != null) 'units': units,
+      if (cost != null) 'cost': cost,
+      if (boughtOn != null) 'bought_on': boughtOn,
+      if (paidFromBalance != null) 'paid_from_balance': paidFromBalance,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FundLotEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? accountId,
+    Value<String>? kind,
+    Value<String>? fundCode,
+    Value<double>? units,
+    Value<double>? cost,
+    Value<DateTime>? boughtOn,
+    Value<bool>? paidFromBalance,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return FundLotEntriesCompanion(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+      kind: kind ?? this.kind,
+      fundCode: fundCode ?? this.fundCode,
+      units: units ?? this.units,
+      cost: cost ?? this.cost,
+      boughtOn: boughtOn ?? this.boughtOn,
+      paidFromBalance: paidFromBalance ?? this.paidFromBalance,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (fundCode.present) {
+      map['fund_code'] = Variable<String>(fundCode.value);
+    }
+    if (units.present) {
+      map['units'] = Variable<double>(units.value);
+    }
+    if (cost.present) {
+      map['cost'] = Variable<double>(cost.value);
+    }
+    if (boughtOn.present) {
+      map['bought_on'] = Variable<DateTime>(boughtOn.value);
+    }
+    if (paidFromBalance.present) {
+      map['paid_from_balance'] = Variable<bool>(paidFromBalance.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FundLotEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('kind: $kind, ')
+          ..write('fundCode: $fundCode, ')
+          ..write('units: $units, ')
+          ..write('cost: $cost, ')
+          ..write('boughtOn: $boughtOn, ')
+          ..write('paidFromBalance: $paidFromBalance, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FundPriceEntriesTable extends FundPriceEntries
+    with TableInfo<$FundPriceEntriesTable, FundPriceEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FundPriceEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<String> code = GeneratedColumn<String>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<double> price = GeneratedColumn<double>(
+    'price',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _priceDateMeta = const VerificationMeta(
+    'priceDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> priceDate = GeneratedColumn<DateTime>(
+    'price_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attemptedAtMeta = const VerificationMeta(
+    'attemptedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> attemptedAt = GeneratedColumn<DateTime>(
+    'attempted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    code,
+    price,
+    priceDate,
+    fetchedAt,
+    attemptedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'fund_price_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FundPriceEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    }
+    if (data.containsKey('price_date')) {
+      context.handle(
+        _priceDateMeta,
+        priceDate.isAcceptableOrUnknown(data['price_date']!, _priceDateMeta),
+      );
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    }
+    if (data.containsKey('attempted_at')) {
+      context.handle(
+        _attemptedAtMeta,
+        attemptedAt.isAcceptableOrUnknown(
+          data['attempted_at']!,
+          _attemptedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_attemptedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {code};
+  @override
+  FundPriceEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FundPriceEntry(
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}code'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}price'],
+      ),
+      priceDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}price_date'],
+      ),
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      ),
+      attemptedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}attempted_at'],
+      )!,
+    );
+  }
+
+  @override
+  $FundPriceEntriesTable createAlias(String alias) {
+    return $FundPriceEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class FundPriceEntry extends DataClass implements Insertable<FundPriceEntry> {
+  final String code;
+
+  /// Empty until the first price arrives, never zero.
+  final double? price;
+  final DateTime? priceDate;
+
+  /// When a price last arrived.
+  final DateTime? fetchedAt;
+
+  /// When it was last asked for, whether one arrived or not.
+  final DateTime attemptedAt;
+  const FundPriceEntry({
+    required this.code,
+    this.price,
+    this.priceDate,
+    this.fetchedAt,
+    required this.attemptedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['code'] = Variable<String>(code);
+    if (!nullToAbsent || price != null) {
+      map['price'] = Variable<double>(price);
+    }
+    if (!nullToAbsent || priceDate != null) {
+      map['price_date'] = Variable<DateTime>(priceDate);
+    }
+    if (!nullToAbsent || fetchedAt != null) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    }
+    map['attempted_at'] = Variable<DateTime>(attemptedAt);
+    return map;
+  }
+
+  FundPriceEntriesCompanion toCompanion(bool nullToAbsent) {
+    return FundPriceEntriesCompanion(
+      code: Value(code),
+      price: price == null && nullToAbsent
+          ? const Value.absent()
+          : Value(price),
+      priceDate: priceDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceDate),
+      fetchedAt: fetchedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fetchedAt),
+      attemptedAt: Value(attemptedAt),
+    );
+  }
+
+  factory FundPriceEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FundPriceEntry(
+      code: serializer.fromJson<String>(json['code']),
+      price: serializer.fromJson<double?>(json['price']),
+      priceDate: serializer.fromJson<DateTime?>(json['priceDate']),
+      fetchedAt: serializer.fromJson<DateTime?>(json['fetchedAt']),
+      attemptedAt: serializer.fromJson<DateTime>(json['attemptedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'code': serializer.toJson<String>(code),
+      'price': serializer.toJson<double?>(price),
+      'priceDate': serializer.toJson<DateTime?>(priceDate),
+      'fetchedAt': serializer.toJson<DateTime?>(fetchedAt),
+      'attemptedAt': serializer.toJson<DateTime>(attemptedAt),
+    };
+  }
+
+  FundPriceEntry copyWith({
+    String? code,
+    Value<double?> price = const Value.absent(),
+    Value<DateTime?> priceDate = const Value.absent(),
+    Value<DateTime?> fetchedAt = const Value.absent(),
+    DateTime? attemptedAt,
+  }) => FundPriceEntry(
+    code: code ?? this.code,
+    price: price.present ? price.value : this.price,
+    priceDate: priceDate.present ? priceDate.value : this.priceDate,
+    fetchedAt: fetchedAt.present ? fetchedAt.value : this.fetchedAt,
+    attemptedAt: attemptedAt ?? this.attemptedAt,
+  );
+  FundPriceEntry copyWithCompanion(FundPriceEntriesCompanion data) {
+    return FundPriceEntry(
+      code: data.code.present ? data.code.value : this.code,
+      price: data.price.present ? data.price.value : this.price,
+      priceDate: data.priceDate.present ? data.priceDate.value : this.priceDate,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+      attemptedAt: data.attemptedAt.present
+          ? data.attemptedAt.value
+          : this.attemptedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FundPriceEntry(')
+          ..write('code: $code, ')
+          ..write('price: $price, ')
+          ..write('priceDate: $priceDate, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('attemptedAt: $attemptedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(code, price, priceDate, fetchedAt, attemptedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FundPriceEntry &&
+          other.code == this.code &&
+          other.price == this.price &&
+          other.priceDate == this.priceDate &&
+          other.fetchedAt == this.fetchedAt &&
+          other.attemptedAt == this.attemptedAt);
+}
+
+class FundPriceEntriesCompanion extends UpdateCompanion<FundPriceEntry> {
+  final Value<String> code;
+  final Value<double?> price;
+  final Value<DateTime?> priceDate;
+  final Value<DateTime?> fetchedAt;
+  final Value<DateTime> attemptedAt;
+  final Value<int> rowid;
+  const FundPriceEntriesCompanion({
+    this.code = const Value.absent(),
+    this.price = const Value.absent(),
+    this.priceDate = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.attemptedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FundPriceEntriesCompanion.insert({
+    required String code,
+    this.price = const Value.absent(),
+    this.priceDate = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    required DateTime attemptedAt,
+    this.rowid = const Value.absent(),
+  }) : code = Value(code),
+       attemptedAt = Value(attemptedAt);
+  static Insertable<FundPriceEntry> custom({
+    Expression<String>? code,
+    Expression<double>? price,
+    Expression<DateTime>? priceDate,
+    Expression<DateTime>? fetchedAt,
+    Expression<DateTime>? attemptedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (code != null) 'code': code,
+      if (price != null) 'price': price,
+      if (priceDate != null) 'price_date': priceDate,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (attemptedAt != null) 'attempted_at': attemptedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FundPriceEntriesCompanion copyWith({
+    Value<String>? code,
+    Value<double?>? price,
+    Value<DateTime?>? priceDate,
+    Value<DateTime?>? fetchedAt,
+    Value<DateTime>? attemptedAt,
+    Value<int>? rowid,
+  }) {
+    return FundPriceEntriesCompanion(
+      code: code ?? this.code,
+      price: price ?? this.price,
+      priceDate: priceDate ?? this.priceDate,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      attemptedAt: attemptedAt ?? this.attemptedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (code.present) {
+      map['code'] = Variable<String>(code.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<double>(price.value);
+    }
+    if (priceDate.present) {
+      map['price_date'] = Variable<DateTime>(priceDate.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (attemptedAt.present) {
+      map['attempted_at'] = Variable<DateTime>(attemptedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FundPriceEntriesCompanion(')
+          ..write('code: $code, ')
+          ..write('price: $price, ')
+          ..write('priceDate: $priceDate, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('attemptedAt: $attemptedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SubscriptionEntriesTable extends SubscriptionEntries
     with TableInfo<$SubscriptionEntriesTable, SubscriptionEntry> {
   @override
@@ -6244,6 +7330,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TransferEntriesTable transferEntries = $TransferEntriesTable(
     this,
   );
+  late final $FundLotEntriesTable fundLotEntries = $FundLotEntriesTable(this);
+  late final $FundPriceEntriesTable fundPriceEntries = $FundPriceEntriesTable(
+    this,
+  );
   late final $SubscriptionEntriesTable subscriptionEntries =
       $SubscriptionEntriesTable(this);
   late final $CpiIndexEntriesTable cpiIndexEntries = $CpiIndexEntriesTable(
@@ -6265,6 +7355,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     incomeEntries,
     accountEntries,
     transferEntries,
+    fundLotEntries,
+    fundPriceEntries,
     subscriptionEntries,
     cpiIndexEntries,
     budgetEntries,
@@ -7769,6 +8861,569 @@ typedef $$TransferEntriesTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $TransferEntriesTable, TransferEntry>,
       ),
       TransferEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$FundLotEntriesTableCreateCompanionBuilder =
+    FundLotEntriesCompanion Function({
+      required String id,
+      required String accountId,
+      required String kind,
+      required String fundCode,
+      required double units,
+      required double cost,
+      required DateTime boughtOn,
+      required bool paidFromBalance,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+typedef $$FundLotEntriesTableUpdateCompanionBuilder =
+    FundLotEntriesCompanion Function({
+      Value<String> id,
+      Value<String> accountId,
+      Value<String> kind,
+      Value<String> fundCode,
+      Value<double> units,
+      Value<double> cost,
+      Value<DateTime> boughtOn,
+      Value<bool> paidFromBalance,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+
+class $$FundLotEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $FundLotEntriesTable> {
+  $$FundLotEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fundCode => $composableBuilder(
+    column: $table.fundCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get cost => $composableBuilder(
+    column: $table.cost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get boughtOn => $composableBuilder(
+    column: $table.boughtOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get paidFromBalance => $composableBuilder(
+    column: $table.paidFromBalance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FundLotEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FundLotEntriesTable> {
+  $$FundLotEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fundCode => $composableBuilder(
+    column: $table.fundCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get cost => $composableBuilder(
+    column: $table.cost,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get boughtOn => $composableBuilder(
+    column: $table.boughtOn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get paidFromBalance => $composableBuilder(
+    column: $table.paidFromBalance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FundLotEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FundLotEntriesTable> {
+  $$FundLotEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get fundCode =>
+      $composableBuilder(column: $table.fundCode, builder: (column) => column);
+
+  GeneratedColumn<double> get units =>
+      $composableBuilder(column: $table.units, builder: (column) => column);
+
+  GeneratedColumn<double> get cost =>
+      $composableBuilder(column: $table.cost, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get boughtOn =>
+      $composableBuilder(column: $table.boughtOn, builder: (column) => column);
+
+  GeneratedColumn<bool> get paidFromBalance => $composableBuilder(
+    column: $table.paidFromBalance,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$FundLotEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FundLotEntriesTable,
+          FundLotEntry,
+          $$FundLotEntriesTableFilterComposer,
+          $$FundLotEntriesTableOrderingComposer,
+          $$FundLotEntriesTableAnnotationComposer,
+          $$FundLotEntriesTableCreateCompanionBuilder,
+          $$FundLotEntriesTableUpdateCompanionBuilder,
+          (
+            FundLotEntry,
+            BaseReferences<_$AppDatabase, $FundLotEntriesTable, FundLotEntry>,
+          ),
+          FundLotEntry,
+          PrefetchHooks Function()
+        > {
+  $$FundLotEntriesTableTableManager(
+    _$AppDatabase db,
+    $FundLotEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FundLotEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FundLotEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FundLotEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> accountId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> fundCode = const Value.absent(),
+                Value<double> units = const Value.absent(),
+                Value<double> cost = const Value.absent(),
+                Value<DateTime> boughtOn = const Value.absent(),
+                Value<bool> paidFromBalance = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FundLotEntriesCompanion(
+                id: id,
+                accountId: accountId,
+                kind: kind,
+                fundCode: fundCode,
+                units: units,
+                cost: cost,
+                boughtOn: boughtOn,
+                paidFromBalance: paidFromBalance,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String accountId,
+                required String kind,
+                required String fundCode,
+                required double units,
+                required double cost,
+                required DateTime boughtOn,
+                required bool paidFromBalance,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FundLotEntriesCompanion.insert(
+                id: id,
+                accountId: accountId,
+                kind: kind,
+                fundCode: fundCode,
+                units: units,
+                cost: cost,
+                boughtOn: boughtOn,
+                paidFromBalance: paidFromBalance,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FundLotEntriesTable, FundLotEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FundLotEntriesTable,
+                    FundLotEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FundLotEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FundLotEntriesTable,
+      FundLotEntry,
+      $$FundLotEntriesTableFilterComposer,
+      $$FundLotEntriesTableOrderingComposer,
+      $$FundLotEntriesTableAnnotationComposer,
+      $$FundLotEntriesTableCreateCompanionBuilder,
+      $$FundLotEntriesTableUpdateCompanionBuilder,
+      (
+        FundLotEntry,
+        BaseReferences<_$AppDatabase, $FundLotEntriesTable, FundLotEntry>,
+      ),
+      FundLotEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$FundPriceEntriesTableCreateCompanionBuilder =
+    FundPriceEntriesCompanion Function({
+      required String code,
+      Value<double?> price,
+      Value<DateTime?> priceDate,
+      Value<DateTime?> fetchedAt,
+      required DateTime attemptedAt,
+      Value<int> rowid,
+    });
+typedef $$FundPriceEntriesTableUpdateCompanionBuilder =
+    FundPriceEntriesCompanion Function({
+      Value<String> code,
+      Value<double?> price,
+      Value<DateTime?> priceDate,
+      Value<DateTime?> fetchedAt,
+      Value<DateTime> attemptedAt,
+      Value<int> rowid,
+    });
+
+class $$FundPriceEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $FundPriceEntriesTable> {
+  $$FundPriceEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get priceDate => $composableBuilder(
+    column: $table.priceDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FundPriceEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $FundPriceEntriesTable> {
+  $$FundPriceEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get priceDate => $composableBuilder(
+    column: $table.priceDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FundPriceEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FundPriceEntriesTable> {
+  $$FundPriceEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<double> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get priceDate =>
+      $composableBuilder(column: $table.priceDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$FundPriceEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FundPriceEntriesTable,
+          FundPriceEntry,
+          $$FundPriceEntriesTableFilterComposer,
+          $$FundPriceEntriesTableOrderingComposer,
+          $$FundPriceEntriesTableAnnotationComposer,
+          $$FundPriceEntriesTableCreateCompanionBuilder,
+          $$FundPriceEntriesTableUpdateCompanionBuilder,
+          (
+            FundPriceEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $FundPriceEntriesTable,
+              FundPriceEntry
+            >,
+          ),
+          FundPriceEntry,
+          PrefetchHooks Function()
+        > {
+  $$FundPriceEntriesTableTableManager(
+    _$AppDatabase db,
+    $FundPriceEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FundPriceEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FundPriceEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FundPriceEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> code = const Value.absent(),
+                Value<double?> price = const Value.absent(),
+                Value<DateTime?> priceDate = const Value.absent(),
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                Value<DateTime> attemptedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FundPriceEntriesCompanion(
+                code: code,
+                price: price,
+                priceDate: priceDate,
+                fetchedAt: fetchedAt,
+                attemptedAt: attemptedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String code,
+                Value<double?> price = const Value.absent(),
+                Value<DateTime?> priceDate = const Value.absent(),
+                Value<DateTime?> fetchedAt = const Value.absent(),
+                required DateTime attemptedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => FundPriceEntriesCompanion.insert(
+                code: code,
+                price: price,
+                priceDate: priceDate,
+                fetchedAt: fetchedAt,
+                attemptedAt: attemptedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FundPriceEntriesTable, FundPriceEntry>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FundPriceEntriesTable,
+                    FundPriceEntry
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FundPriceEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FundPriceEntriesTable,
+      FundPriceEntry,
+      $$FundPriceEntriesTableFilterComposer,
+      $$FundPriceEntriesTableOrderingComposer,
+      $$FundPriceEntriesTableAnnotationComposer,
+      $$FundPriceEntriesTableCreateCompanionBuilder,
+      $$FundPriceEntriesTableUpdateCompanionBuilder,
+      (
+        FundPriceEntry,
+        BaseReferences<_$AppDatabase, $FundPriceEntriesTable, FundPriceEntry>,
+      ),
+      FundPriceEntry,
       PrefetchHooks Function()
     >;
 typedef $$SubscriptionEntriesTableCreateCompanionBuilder =
@@ -9453,6 +11108,10 @@ class $AppDatabaseManager {
       $$AccountEntriesTableTableManager(_db, _db.accountEntries);
   $$TransferEntriesTableTableManager get transferEntries =>
       $$TransferEntriesTableTableManager(_db, _db.transferEntries);
+  $$FundLotEntriesTableTableManager get fundLotEntries =>
+      $$FundLotEntriesTableTableManager(_db, _db.fundLotEntries);
+  $$FundPriceEntriesTableTableManager get fundPriceEntries =>
+      $$FundPriceEntriesTableTableManager(_db, _db.fundPriceEntries);
   $$SubscriptionEntriesTableTableManager get subscriptionEntries =>
       $$SubscriptionEntriesTableTableManager(_db, _db.subscriptionEntries);
   $$CpiIndexEntriesTableTableManager get cpiIndexEntries =>

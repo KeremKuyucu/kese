@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 abstract final class AppFormatters {
   static final NumberFormat _decimalTwo = NumberFormat('#,##0.00', 'tr_TR');
   static final NumberFormat _decimalZero = NumberFormat('#,##0', 'tr_TR');
+  static final NumberFormat _units = NumberFormat('#,##0.####', 'tr_TR');
 
   static const List<String> _monthsFull = [
     'Ocak',
@@ -65,6 +66,9 @@ abstract final class AppFormatters {
     final sign = amount < 0 && formatted != _decimalTwo.format(0) ? '-' : '';
     return '$sign$symbol$formatted';
   }
+
+  /// Units of a fund, e.g. `7.245` or `1.029,2851`.
+  static String units(double units) => _units.format(units);
 
   /// Full integer currency format for consistent chart Y-axis labels,
   /// e.g. `₺0`, `₺3.000`, `₺12.000` (no mixed `B`/`M` abbreviations).

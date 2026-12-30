@@ -337,7 +337,7 @@ void main() {
         AccountFormSheet(
           initial: AccountBalance(
             account: account,
-            current: 100,
+            cash: 100,
             laterRecords: 0,
           ),
         ),

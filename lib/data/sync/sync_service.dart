@@ -5,6 +5,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
 import '../../domain/models/expense.dart';
+import '../../domain/models/fund_lot.dart';
 import '../../domain/models/income.dart';
 import '../../domain/models/subscription.dart';
 import '../../domain/models/transfer.dart';
@@ -13,6 +14,7 @@ import '../local/repositories/drift_account_repository.dart';
 import '../local/repositories/drift_budget_repository.dart';
 import '../local/repositories/drift_cpi_repository.dart';
 import '../local/repositories/drift_expense_repository.dart';
+import '../local/repositories/drift_fund_lot_repository.dart';
 import '../local/repositories/drift_income_repository.dart';
 import '../local/repositories/drift_subscription_repository.dart';
 import '../local/repositories/drift_transfer_repository.dart';
@@ -82,6 +84,7 @@ class SyncService {
     required DriftIncomeRepository incomeRepository,
     required DriftAccountRepository accountRepository,
     required DriftTransferRepository transferRepository,
+    required DriftFundLotRepository fundLotRepository,
     required DriftSubscriptionRepository subscriptionRepository,
     required DriftBudgetRepository budgetRepository,
     required DriftCpiRepository cpiRepository,
@@ -108,6 +111,11 @@ class SyncService {
          SyncChannel<Transfer>(
            transferRepository.synced,
            RemoteTables.transfers,
+           remoteDataSource,
+         ),
+         SyncChannel<FundLot>(
+           fundLotRepository.synced,
+           RemoteTables.fundLots,
            remoteDataSource,
          ),
          SyncChannel<Subscription>(

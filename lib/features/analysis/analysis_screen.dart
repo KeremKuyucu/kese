@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_haptics.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/period_header.dart';
 import 'analysis_providers.dart';
 
 /// Income/expense trend, category breakdown and inflation split.
@@ -383,33 +384,17 @@ class _MonthHeader extends StatelessWidget {
   final DateTime latestMonth;
   final ValueChanged<DateTime> onChanged;
 
-  void _move(int offset) {
-    AppHaptics.selection();
-    onChanged(DateTime(month.year, month.month + offset));
-  }
+  void _move(int offset) =>
+      onChanged(DateTime(month.year, month.month + offset));
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            AppFormatters.monthYear(month),
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Önceki ay',
-          onPressed: () => _move(-1),
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
-        IconButton(
-          tooltip: 'Sonraki ay',
-          onPressed: month.isBefore(latestMonth) ? () => _move(1) : null,
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
-      ],
+    return PeriodHeader(
+      label: AppFormatters.monthYear(month),
+      previousTooltip: 'Önceki ay',
+      nextTooltip: 'Sonraki ay',
+      onPrevious: () => _move(-1),
+      onNext: month.isBefore(latestMonth) ? () => _move(1) : null,
     );
   }
 }

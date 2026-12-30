@@ -827,6 +827,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
   ) {
     if (balance == null) return const [];
     final accounts = ref.watch(accountsStreamProvider).value ?? const [];
+    final lots = ref.watch(fundLotsStreamProvider).value ?? const [];
     final bankUpdate = _accountUpdates
         .where((a) => a.kind == AccountKind.bank)
         .firstOrNull;
@@ -853,8 +854,11 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           if (_accountUpdates.where((a) => a.kind == kind).firstOrNull
               case final update?)
             (
-              '${update.name} bakiyesi '
-                  '${AppFormatters.currency(update.balance)} olacak',
+              lots.any((lot) => lot.accountId == update.id)
+                  ? '${update.name} hesabındaki TL '
+                        '${AppFormatters.currency(update.balance - spentOnFunds(lots, update.id))} olacak'
+                  : '${update.name} bakiyesi '
+                        '${AppFormatters.currency(update.balance)} olacak',
               semantic.income,
             )
           else if (!accounts.any(

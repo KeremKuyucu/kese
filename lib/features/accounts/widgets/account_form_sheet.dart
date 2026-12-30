@@ -7,6 +7,9 @@ import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/account.dart';
+import '../../../domain/models/fund_lot.dart';
+import '../../funds/widgets/fund_lot_fields.dart';
+import '../../funds/widgets/fund_lot_form_sheet.dart';
 import '../../transactions/statement_reader/statement_parser.dart';
 import '../account_balances.dart';
 
@@ -41,10 +44,18 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   String? _bank;
   bool _saving = false;
 
+  /// The first purchase of a new account that holds a fund, `null` for lira.
+  FundLotDraft? _fund;
+
+  // Kept for the next try when saving fails halfway.
+  final String _newId = const Uuid().v4();
+  final String _newLotId = const Uuid().v4();
+
   /// What could not be done, shown above the buttons.
   String? _error;
 
   Account? get _account => widget.initial?.account;
+  bool get _hasFunds => widget.initial?.funds.isNotEmpty ?? false;
 
   /// Shown when the name is left empty.
   String get _suggestedName {
@@ -59,7 +70,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     _nameController = TextEditingController(text: _account?.name ?? '');
     _balanceController = TextEditingController(
       text:
-          widget.initial?.current.toStringAsFixed(2).replaceAll('.', ',') ?? '',
+          widget.initial?.cash.toStringAsFixed(2).replaceAll('.', ',') ?? '',
     );
     _kind = _account?.kind ?? AccountKind.bank;
     _bank = _account?.bank;
@@ -69,6 +80,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
   void dispose() {
     _nameController.dispose();
     _balanceController.dispose();
+    _fund?.dispose();
     super.dispose();
   }
 
@@ -83,13 +95,15 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     final now = ref.read(clockProvider)();
     final typed = _nameController.text.trim();
     final name = typed.isEmpty ? _suggestedName : typed;
-    final balance = AppFormatters.parseAmount(_balanceController.text)!;
+    final fund = _fund;
+    // Next to a fund there may be no lira at all.
+    final balance = AppFormatters.parseAmount(_balanceController.text) ?? 0;
     final initial = widget.initial;
 
     Account account;
     if (initial == null) {
       account = Account(
-        id: const Uuid().v4(),
+        id: _newId,
         name: name,
         kind: _kind,
         bank: _bank,
@@ -102,9 +116,13 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     } else {
       account = initial.account.copyWith(name: name);
       // Renaming alone must not make an old balance look current.
-      if ((balance - initial.current).abs() >= 0.005) {
+      if ((balance - initial.cash).abs() >= 0.005) {
+        final spent = spentOnFunds(
+          initial.funds.map((holding) => holding.lot),
+          account.id,
+        );
         account = account.withBalance(
-          balance,
+          balance + spent,
           date: now,
           setAt: now,
           isFromStatement: false,
@@ -113,6 +131,16 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     }
     try {
       await ref.read(accountRepositoryProvider).saveAccounts([account]);
+      if (fund != null) {
+        final lot = fund.toLot(
+          id: _newLotId,
+          accountId: account.id,
+          paidFromBalance: false,
+          createdAt: now,
+          now: now,
+        );
+        await ref.read(fundLotRepositoryProvider).saveLot(lot);
+      }
     } catch (error) {
       debugPrint('Hesap kaydedilemedi: $error');
       if (mounted) {
@@ -124,6 +152,33 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
       return;
     }
     if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Leaves this form, whose balance the purchase may change.
+  void _addFund() {
+    final initial = widget.initial;
+    if (initial == null || _saving) return;
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    showFundLotFormSheet(navigator.context, account: initial);
+  }
+
+  void _setFundKind(FundKind? kind) {
+    AppHaptics.selection();
+    final old = _fund;
+    setState(() {
+      if (kind == null) {
+        _fund = null;
+      } else if (old == null) {
+        _fund = FundLotDraft(kind: kind);
+      } else {
+        old.kind = kind;
+      }
+    });
+    if (kind == null && old != null) {
+      // Its fields are still on screen until the next frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
   }
 
   Future<void> _delete() async {
@@ -211,6 +266,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                         label: Text(kind.labelTr),
                         selected: _kind == kind,
                         onSelected: (_) {
+                          if (kind == AccountKind.bank) _setFundKind(null);
                           AppHaptics.selection();
                           setState(() => _kind = kind);
                         },
@@ -235,6 +291,27 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                       ),
                   ],
                 ),
+                if (_kind != AccountKind.bank) ...[
+                  const SizedBox(height: 14),
+                  Text('Birikim türü', style: theme.textTheme.labelLarge),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final kind in [null, ...FundKind.values])
+                        ChoiceChip(
+                          label: Text(kind?.labelTr ?? 'TL'),
+                          selected: _fund?.kind == kind,
+                          onSelected: (_) => _setFundKind(kind),
+                        ),
+                    ],
+                  ),
+                ],
+                if (_fund case final fund?) ...[
+                  const SizedBox(height: 14),
+                  FundLotFields(draft: fund),
+                ],
               ],
               const SizedBox(height: 14),
               TextFormField(
@@ -243,12 +320,16 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                   decimal: true,
                   signed: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Şu anki bakiye',
+                decoration: InputDecoration(
+                  labelText: _fund != null || _hasFunds
+                      ? 'Hesaptaki TL (fonlar hariç)'
+                      : 'Şu anki bakiye',
+                  hintText: _fund != null ? '0' : null,
                   prefixText: '₺ ',
                 ),
                 validator: (value) =>
-                    AppFormatters.parseAmount(value ?? '') == null
+                    !(_fund != null && (value ?? '').trim().isEmpty) &&
+                        AppFormatters.parseAmount(value ?? '') == null
                     ? 'Geçerli bir tutar gir.'
                     : null,
               ),
@@ -269,12 +350,23 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                     ? '$_bank ekstresi yükledikçe bakiye kendiliğinden '
                           'güncellenir.'
                     : '$_bank ekstresindeki ${_kind.labelTr.toLowerCase()} '
-                          'aktarımları eklenir veya düşülür. Kazancı veya '
-                          'kaybı sen düzeltirsin.',
+                          'aktarımları eklenir veya düşülür. '
+                          '${_fund != null || _hasFunds ? 'Fonların değeri her gün son fiyatla güncellenir.' : 'Kazancı veya kaybı sen düzeltirsin.'}',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: semantic.mutedText,
                 ),
               ),
+              if (_account != null && _kind != AccountKind.bank) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _saving ? null : _addFund,
+                    icon: const Icon(Icons.add_chart_rounded, size: 19),
+                    label: const Text('Fon veya altın ekle'),
+                  ),
+                ),
+              ],
               if (_error case final error?) ...[
                 const SizedBox(height: 12),
                 Text(

@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_haptics.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/sliver_card_list.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/income.dart';
 import '../../transactions/transactions_providers.dart';
@@ -13,7 +14,8 @@ import '../../transactions/widgets/transactions_empty_state.dart';
 import '../incomes_providers.dart';
 import 'income_form_sheet.dart';
 
-/// Income total and records shown on the "Gelirler" side of Transactions.
+/// Income total and records shown on the "Gelirler" side of Transactions, as a
+/// sliver.
 class IncomeList extends ConsumerWidget {
   const IncomeList({super.key});
 
@@ -22,77 +24,78 @@ class IncomeList extends ConsumerWidget {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
     final filter = ref.watch(transactionsFilterProvider);
-    final month = filter.selectedMonth;
 
     return ref
         .watch(incomesViewDataProvider)
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => Center(child: Text('Hata: $err')),
+          loading: () => const SliverToBoxAdapter(
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (err, _) =>
+              SliverToBoxAdapter(child: Center(child: Text('Hata: $err'))),
           data: (data) {
             if (data.items.isEmpty) {
-              return TransactionsEmptyState(
-                message:
-                    filter.searchQuery.trim().isEmpty &&
-                        filter.selectedAccountId == null
-                    ? '${AppFormatters.monthName(month.month)} için gelir yok.'
-                    : 'Filtreye uygun gelir bulunamadı.',
-                actionLabel: 'Gelir Ekle',
-                onAction: () {
-                  AppHaptics.light();
-                  showIncomeFormSheet(
-                    context,
-                    initialDate: DateTime(month.year, month.month),
-                  );
-                },
+              return SliverToBoxAdapter(
+                child: TransactionsEmptyState(
+                  message:
+                      filter.searchQuery.trim().isEmpty &&
+                          filter.selectedAccountId == null
+                      ? '${filter.emptyPeriodLabel} için gelir yok.'
+                      : 'Filtreye uygun gelir bulunamadı.',
+                  actionLabel: 'Gelir Ekle',
+                  onAction: () {
+                    AppHaptics.light();
+                    showIncomeFormSheet(
+                      context,
+                      initialDate: filter.initialDateFor(ref.read(nowProvider)),
+                    );
+                  },
+                ),
               );
             }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Toplam gelir',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: semantic.mutedText,
+            return SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Toplam gelir',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: semantic.mutedText,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        AppFormatters.currency(data.total),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTheme.tabularFigures,
+                        Text(
+                          AppFormatters.currency(data.total),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 if (data.refundTotal > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                    child: Text(
-                      '${AppFormatters.currency(data.refundTotal)} iade gelire '
-                      'katılmadı, harcamadan düşüldü.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: semantic.mutedText,
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                      child: Text(
+                        '${AppFormatters.currency(data.refundTotal)} iade '
+                        'gelire katılmadı, harcamadan düşüldü.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: semantic.mutedText,
+                        ),
                       ),
                     ),
                   ),
-                Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < data.items.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _IncomeTile(income: data.items[i]),
-                      ],
-                    ],
-                  ),
+                SliverCardList(
+                  itemCount: data.items.length,
+                  itemBuilder: (_, index) =>
+                      _IncomeTile(income: data.items[index]),
                 ),
               ],
             );

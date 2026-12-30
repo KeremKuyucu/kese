@@ -199,7 +199,8 @@ class _TransferFormSheetState extends ConsumerState<TransferFormSheet> {
         prefixIcon: const Icon(Icons.account_balance_outlined),
       ),
       items: [
-        for (final AccountBalance(:account, :current) in accounts)
+        // Only lira can be moved; funds have to be sold first.
+        for (final AccountBalance(:account, :cash) in accounts)
           DropdownMenuItem(
             value: account.id,
             child: Row(
@@ -208,7 +209,7 @@ class _TransferFormSheetState extends ConsumerState<TransferFormSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${account.name} • ${AppFormatters.currency(current)}',
+                    '${account.name} • ${AppFormatters.currency(cash)}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

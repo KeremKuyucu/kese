@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter_finance_tracker/data/remote/fund_price_source.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_lot.dart';
+import 'package:flutter_finance_tracker/domain/models/fund_price.dart';
+import 'package:flutter_finance_tracker/domain/repositories/fund_lot_repository.dart';
+import 'package:flutter_finance_tracker/domain/repositories/fund_price_repository.dart';
 import 'package:flutter_finance_tracker/domain/models/account.dart';
 import 'package:flutter_finance_tracker/domain/models/budget.dart';
 import 'package:flutter_finance_tracker/domain/models/cpi_index.dart';
@@ -554,6 +559,113 @@ class InMemoryTransferRepository implements TransferRepository {
   @override
   void dispose() {
     _controller.close();
+  }
+}
+
+class InMemoryFundLotRepository implements FundLotRepository {
+  InMemoryFundLotRepository({List<FundLot> initialLots = const []})
+    : _items = {for (final lot in initialLots) lot.id: lot};
+
+  final Map<String, FundLot> _items;
+  final StreamController<List<FundLot>> _controller =
+      StreamController<List<FundLot>>.broadcast();
+
+  @override
+  Stream<List<FundLot>> watchLots() {
+    return Stream<List<FundLot>>.multi((multi) {
+      multi.add(_items.values.toList());
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<List<FundLot>> getLots() async => _items.values.toList();
+
+  @override
+  Future<void> saveLot(FundLot lot) async {
+    _items[lot.id] = lot;
+    _controller.add(_items.values.toList());
+  }
+
+  @override
+  Future<void> softDeleteLot(String id) async {
+    _items.remove(id);
+    _controller.add(_items.values.toList());
+  }
+
+  @override
+  void dispose() => _controller.close();
+}
+
+class InMemoryFundPriceRepository implements FundPriceRepository {
+  InMemoryFundPriceRepository({List<FundPrice> initialPrices = const []})
+    : _prices = {for (final price in initialPrices) price.code: price};
+
+  final Map<String, FundPrice> _prices;
+  final Map<String, FundPriceCheck> _checks = {};
+  final StreamController<Map<String, FundPrice>> _controller =
+      StreamController<Map<String, FundPrice>>.broadcast();
+
+  @override
+  Stream<Map<String, FundPrice>> watchPrices() {
+    return Stream<Map<String, FundPrice>>.multi((multi) {
+      multi.add({..._prices});
+      final subscription = _controller.stream.listen(
+        multi.add,
+        onDone: multi.close,
+      );
+      multi.onCancel = subscription.cancel;
+    }, isBroadcast: true);
+  }
+
+  @override
+  Future<Map<String, FundPrice>> getPrices() async => {..._prices};
+
+  @override
+  Future<Map<String, FundPriceCheck>> getChecks() async => {..._checks};
+
+  @override
+  Future<void> savePrice(FundPrice price, {required DateTime fetchedAt}) async {
+    _prices[price.code] = price;
+    _checks[price.code] = (attemptedAt: fetchedAt, fetchedAt: fetchedAt);
+    if (!_controller.isClosed) _controller.add({..._prices});
+  }
+
+  @override
+  Future<void> noteFailure(String code, {required DateTime attemptedAt}) async {
+    _checks[code] = (
+      attemptedAt: attemptedAt,
+      fetchedAt: _checks[code]?.fetchedAt,
+    );
+  }
+
+  @override
+  void dispose() => _controller.close();
+}
+
+/// Answers with [prices], or fails while [isOffline].
+class FakeFundPriceSource implements FundPriceSource {
+  FakeFundPriceSource([this.prices = const []]);
+
+  List<FundPrice> prices;
+  bool isOffline = false;
+  final List<String> requests = [];
+
+  @override
+  Future<List<FundPrice>> fetchPrices(
+    String code, {
+    required DateTime since,
+  }) async {
+    requests.add(code);
+    if (isOffline) throw Exception('SocketException: offline');
+    return [
+      for (final price in prices)
+        if (price.code == code) price,
+    ];
   }
 }
 
