@@ -1,33 +1,130 @@
-# flutter_finance_tracker
+<p align="center">
+  <img src="store/icons/logo.png" alt="Kese logosu" width="112">
+</p>
 
-A new Flutter project.
+<h1 align="center">Kese</h1>
 
-## Getting Started
+<p align="center">
+  Harcama, gelir, abonelik ve bütçe takibi için çevrimdışı çalışan Android uygulaması.<br>
+  Banka ekstreni telefonunda okur, harcamalarını enflasyona (TÜFE) göre karşılaştırır.
+</p>
 
-This project is a starting point for a Flutter application.
+<p align="center">
+  <a href="https://github.com/KeremKuyucu/kese/releases/latest">APK indir</a> ·
+  <a href="#geliştirme">Geliştirme</a> ·
+  <a href="LICENSE">GPL-3.0</a>
+</p>
 
-A few resources to get you started if this is your first Flutter project:
+<p align="center">
+  <img src="store/images/tr/1.png" alt="Ana sayfa: 30 günlük harcama grafiği ve aylık özet" width="24%">
+  <img src="store/images/tr/2.png" alt="Ekstreden okunan harcamaların listesi" width="24%">
+  <img src="store/images/tr/3.png" alt="Analiz: farkın ne kadarı fiyat artışından geliyor" width="24%">
+  <img src="store/images/tr/5.png" alt="Abonelikler ve yaklaşan ödemeler" width="24%">
+</p>
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+> **In English:** Kese is an offline-first personal finance app for Android, built with Flutter. It tracks expenses, incomes, subscriptions, budgets and accounts, reads Turkish bank statements on the device, and adjusts spending for inflation. The app itself is only in Turkish.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Özellikler
 
-## Store images and listing
+- **Ekstre okuma:** İş Bankası, Enpara ve Papara hesap hareketlerini PDF ya da Excel'den okur, kategorilere ayırır ve daha önce kaydettiklerini işaretler. Yalnızca onayladıkların kaydedilir.
+- **Nominal ve reel (TÜFE) görünüm:** Geçmiş harcamaları bugünün parasıyla gösterir; iki dönem arasındaki farkın ne kadarının fiyat artışından geldiğini ayırır.
+- **Abonelikler:** Aylık sabit maliyeti hesaplar, yaklaşan yenilemeleri gösterir ve ödeme gününden önce hatırlatır. Ekstredeki ödemeleri aboneliklerle eşleştirir.
+- **Bütçeler:** Haftalık, aylık, yıllık ya da özel dönemli gider limiti veya tasarruf hedefi.
+- **Hesaplar ve birikim:** Banka, birikim ve yatırım hesapları, hesaplar arası aktarmalar, TEFAS fiyatlarıyla güncellenen fonlar ve altın fonları.
+- **Gelirler ve iadeler:** Her ay tekrarlanan gelirler; iade ve cashback'lerin ait olduğu harcamadan düşülmesi.
+- **Çevrimdışı kullanım:** Kayıtlar telefondaki SQLite veritabanında durur, bağlantı gelince hesabınla eşitlenir.
+- **Görünüm:** Açık ve koyu tema, Material You renkleri, düzenlenebilir ana sayfa.
+
+## Verilerin nereye gidiyor?
+
+Uygulamayı kullanmak için Google hesabıyla giriş yapmak gerekir.
+
+| Ne | Nereye |
+| :-- | :-- |
+| Ekstre dosyası | Hiçbir yere. Telefonda okunur. |
+| Kayıtların (harcama, gelir, abonelik, bütçe, hesap) | Supabase. Satır düzeyinde güvenlik (RLS) ile her kullanıcı yalnızca kendi kayıtlarına erişir. |
+| İşyeri ve servis adları | Logo bulmak için Brandfetch'e, gerekirse site adresi Google'ın favicon servisine. |
+| Fon kodları | Fiyat almak için TEFAS'a. |
+| Sansürlü ekstre örneği | Yalnızca bankan desteklenmiyorsa ve önizleyip kendin gönderirsen Supabase'e. |
+
+Hesaplarda IBAN'ın tamamı değil, son dört hanesi saklanır.
+
+## Kurulum
+
+[Son sürümden](https://github.com/KeremKuyucu/kese/releases/latest) telefonuna uygun APK'yı indir. Güncel telefonların çoğu için doğru dosya `app-arm64-v8a-release.apk`.
+
+## Geliştirme
+
+Gerekenler: [Flutter](https://docs.flutter.dev/get-started/install) 3.50.3 (CI'ın kullandığı sürüm), Java 17 ve Android SDK.
 
 ```bash
-# Renders the app's real screens (no device needed) -> store/images/
-# Requires Python with Pillow, and Chrome or Edge.
-python tool/store/build_images.py
+git clone https://github.com/KeremKuyucu/kese.git
+cd kese
+flutter pub get
+flutter run
 ```
 
-Headlines are in `tool/store/captions.json`; the sample records are made up in `tool/store/capture_test.dart`. Regenerate the images after a visible design change and look at the result.
+Değişiklik göndermeden önce:
 
-The **Kese – Update Store Listing** workflow sends `store/store_listing.txt` and `store/images/` to Google Play. It only sends what changed; `preview` lists the differences first.
+```bash
+flutter analyze
+flutter test
+```
 
-## License
+Drift tablolarını değiştirdiysen kodu yeniden üret:
 
-Copyright (C) 2026 Kerem Kuyucu. Licensed under the [GNU General Public License v3.0](LICENSE).
+```bash
+dart run build_runner build
+```
+
+`android/key.properties` yoksa release derlemesi imzasız çıkar; geliştirirken `flutter run` yeterlidir.
+
+### Kendi sunucunla çalıştırma
+
+Ayar verilmezse uygulama Kese'nin kendi Supabase projesine bağlanır. Kendi projeni kullanmak için bir `.env` dosyası oluştur:
+
+```ini
+SUPABASE_URL=https://proje-kimligin.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+BRANDFETCH_CLIENT_ID=...
+```
+
+```bash
+flutter run --dart-define-from-file=.env
+```
+
+Supabase'de Google ile girişi aç ve `dev.kuyucu.kese://login-callback` adresini yönlendirme adreslerine ekle.
+
+> [!NOTE]
+> `supabase/migrations/` boş bir veritabanını tek başına kurmaz. İlk migration, `expenses`, `subscriptions`, `budgets`, `cpi_indices` ve `admin_users` tablolarının ve bunların kurallarının önceden var olduğunu varsayar.
+
+### Klasörler
+
+```text
+lib/
+  core/       tema, yönlendirme, biçimlendirme ve ortak bileşenler
+  domain/     modeller ve repository arayüzleri
+  data/       yerel veritabanı (Drift), Supabase ve eşitleme
+  features/   ekranlar ve iş kuralları (her özellik kendi klasöründe)
+supabase/     veritabanı migration'ları
+store/        Play Store metinleri, görselleri ve logolar
+tool/store/   mağaza görsellerini üreten araç
+```
+
+Durum yönetimi Riverpod, yönlendirme go_router ile yapılır.
+
+### Sürüm ve mağaza
+
+- `v1.2.3` biçiminde bir etiket göndermek **Kese Release** iş akışını başlatır: analiz, test, imzalı APK/AAB, GitHub sürümü ve Play Store. Etiket `pubspec.yaml` içindeki sürümle aynı olmalıdır.
+- `python tool/store/build_images.py`, uygulamanın gerçek ekranlarından mağaza görsellerini üretir. Cihaz gerekmez; Flutter, Pillow ve Chrome ya da Edge gerekir. Başlıklar `tool/store/captions.json` içinde, örnek kayıtlar uydurmadır. Tasarım değişince görselleri yeniden üret ve sonucu gözden geçir.
+- **Kese – Update Store Listing** iş akışı `store/store_listing.txt` ve `store/images/` içeriğini Google Play'e gönderir. Yalnızca değişenler gider; önce `preview` ile farklara bak.
+
+## Katkı
+
+Hata bildirimleri ve öneriler için [issue aç](https://github.com/KeremKuyucu/kese/issues). Bankanın ekstresi okunmuyorsa uygulamadaki **Örnek Ekstre Gönder** seçeneğini kullan; gerçek ekstreni issue'ya ekleme.
+
+## Lisans
+
+Copyright (C) 2026 Kerem Kuyucu
+
+Kese, [GNU General Public License v3.0](LICENSE) ile lisanslanmıştır. Kullanabilir, değiştirebilir ve dağıtabilirsin; dağıttığın değiştirilmiş sürümler de aynı lisansla ve kaynak koduyla paylaşılmalıdır. Banka ve marka adları sahiplerine aittir.
