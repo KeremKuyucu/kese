@@ -81,17 +81,14 @@ dart run build_runner build
 
 ### Kendi sunucunla çalıştırma
 
-Ayar verilmezse uygulama Kese'nin kendi Supabase projesine bağlanır. Kendi projeni kullanmak için bir `.env` dosyası oluştur:
+Depodaki ayarlar Kese'nin kendi Supabase projesine bağlanır. Kendi projeni kullanmak için şu dosyalardaki `defaultValue` değerlerini değiştir:
 
-```ini
-SUPABASE_URL=https://proje-kimligin.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-BRANDFETCH_CLIENT_ID=...
-```
+| Dosya | Değiştirilecek değerler |
+| :-- | :-- |
+| `lib/config/supabase_config.dart` | `url` ve `publishableKey` |
+| `lib/config/brand_logo_config.dart` | `brandfetchClientId` (logolar için) |
 
-```bash
-flutter run --dart-define-from-file=.env
-```
+`publishableKey` alanına yalnızca herkese açık (`sb_publishable_...`) anahtarı yaz; `sb_secret_...` ya da `service_role` anahtarını uygulamaya asla koyma.
 
 Supabase'de Google ile girişi aç ve `dev.kuyucu.kese://login-callback` adresini yönlendirme adreslerine ekle.
 
