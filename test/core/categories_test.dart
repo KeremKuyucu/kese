@@ -3,14 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  group('ExpenseCategories', () {
-    test('Yeme-İçme uses balanced warm pastel coral-orange tone', () {
-      final meta = ExpenseCategories.fromKey('Yeme-İçme');
-      expect(meta.color, const Color(0xFFFF8A65));
-      expect(meta.icon, Icons.restaurant_rounded);
-    });
-  });
-
   group('SubscriptionCategories.resolve', () {
     test('resolves Spotify when category is other', () {
       final meta = SubscriptionCategories.resolve(

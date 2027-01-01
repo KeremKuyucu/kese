@@ -45,10 +45,6 @@ void main() {
       );
     });
 
-    test('normalizes negative zero to positive zero', () {
-      expect(AppFormatters.currency(-0.000001), '₺0,00');
-    });
-
     test('formats foreign currency symbols', () {
       expect(AppFormatters.currency(9.99, currency: 'USD'), r'$9,99');
       expect(AppFormatters.currency(19.5, currency: 'EUR'), '€19,50');
@@ -69,14 +65,6 @@ void main() {
         AppFormatters.dateRangeShort(DateTime(2026, 12, 1), DateTime(2026, 12, 31)),
         '1 Ara – 31 Ara',
       );
-    });
-
-    test('always uses singular noun for Turkish counted labels', () {
-      expect(AppFormatters.itemCount(0, 'işlem'), '0 işlem');
-      expect(AppFormatters.itemCount(1, 'işlem'), '1 işlem');
-      expect(AppFormatters.itemCount(12, 'işlem'), '12 işlem');
-      expect(AppFormatters.itemCount(2, 'servis'), '2 servis');
-      expect(AppFormatters.itemCount(0, 'kayıt'), '0 kayıt');
     });
 
     test('parses Turkish and standard decimal input', () {

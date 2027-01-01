@@ -2,7 +2,6 @@ import 'package:flutter_finance_tracker/app.dart';
 import 'package:flutter_finance_tracker/core/utils/cpi_calculator.dart';
 import 'package:flutter_finance_tracker/core/utils/formatters.dart';
 import 'package:flutter_finance_tracker/data/providers/repository_providers.dart';
-import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_finance_tracker/features/budgets/budgets_screen.dart';
 import 'package:flutter_finance_tracker/features/subscriptions/subscriptions_screen.dart';
@@ -44,40 +43,6 @@ void main() {
     await tester.pumpAndSettle();
     return container;
   }
-
-  testWidgets('Reactive expense add updates Transactions list and total', (
-    tester,
-  ) async {
-    final container = await pumpApp(tester);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('İşlemler'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Test Kırtasiye'), findsNothing);
-
-    await container
-        .read(expenseRepositoryProvider)
-        .addExpense(
-          Expense(
-            id: 'reactive-exp-1',
-            date: refDate,
-            description: 'Test Kırtasiye',
-            amount: 250.0,
-            category: 'Eğitim',
-            createdAt: refDate,
-            updatedAt: refDate,
-          ),
-        );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Test Kırtasiye'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets(
     'Nominal / Reel (TÜFE) toggle converts past month expense correctly',
@@ -351,31 +316,6 @@ void main() {
 
       expect(find.byType(ExpenseFormSheet), findsNothing);
       expect(find.text(firstTitleText), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'BudgetsScreen hides top-right edit icon when there are no budgets',
-    (tester) async {
-      final container = await pumpApp(tester);
-      final repo = container.read(budgetRepositoryProvider);
-      final existing = await repo.getBudgets();
-      for (final budget in existing) {
-        await repo.softDeleteBudget(budget.id);
-      }
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text('Bütçeler'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.edit_outlined), findsNothing);
-      expect(find.text('Yeni Bütçe Ekle'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

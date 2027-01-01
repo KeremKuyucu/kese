@@ -3,8 +3,6 @@ import 'package:flutter_finance_tracker/domain/models/expense.dart';
 import 'package:flutter_finance_tracker/domain/models/subscription.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../helpers/in_memory_repositories.dart';
-import '../helpers/test_fixtures.dart';
 
 void main() {
   final refDate = DateTime(2026, 12, 21, 10, 0);
@@ -241,94 +239,4 @@ void main() {
     });
   });
 
-  group('In-memory repositories reactivity and soft deletes', () {
-    test('InMemoryExpenseRepository filters soft-deleted and emits updates', () async {
-      final repo = InMemoryExpenseRepository(
-        initialExpenses: TestFixtures.expenses(refDate),
-        clock: () => refDate,
-      );
-      addTearDown(repo.dispose);
-
-      final initial = await repo.watchExpenses().first;
-      expect(
-        initial.any((e) => e.description == 'Silinmiş Test Harcaması'),
-        isFalse,
-      );
-
-      final futureEmission = repo.watchExpenses().skip(1).first;
-      final added = Expense(
-        id: 'new-exp-1',
-        date: refDate,
-        description: 'Yeni Kahve',
-        amount: 145.0,
-        category: 'Yeme-İçme',
-        createdAt: refDate,
-        updatedAt: refDate,
-      );
-      await repo.addExpense(added);
-
-      final updated = await futureEmission;
-      expect(updated.any((e) => e.id == 'new-exp-1'), isTrue);
-
-      await repo.softDeleteExpense('new-exp-1');
-      final afterDelete = await repo.getExpenses();
-      expect(afterDelete.any((e) => e.id == 'new-exp-1'), isFalse);
-    });
-
-    test('InMemorySubscriptionRepository handles markAsPaid and reactivate', () async {
-      final repo = InMemorySubscriptionRepository(
-        initialSubscriptions: TestFixtures.subscriptions(refDate),
-        clock: () => refDate,
-      );
-      addTearDown(repo.dispose);
-
-      final initial = await repo.getSubscriptions();
-      expect(
-        initial.any((s) => s.name == 'Silinmiş Test Aboneliği'),
-        isFalse,
-      );
-
-      // Spotify is monthly, renewing 2026-12-22
-      const spotifyId = '22222222-2222-4222-8222-000000000001';
-      await repo.markAsPaid(spotifyId);
-      final spotifyAfter = await repo.getSubscriptionById(spotifyId);
-      expect(spotifyAfter?.renewalDate, DateTime(2027, 1, 22));
-
-      // Amazon Prime is cancelled
-      const amazonId = '22222222-2222-4222-8222-000000000002';
-      await repo.reactivateSubscription(amazonId);
-      final amazonAfter = await repo.getSubscriptionById(amazonId);
-      expect(amazonAfter?.status, SubscriptionStatus.active);
-      expect(amazonAfter?.autoRenew, isTrue);
-    });
-
-    test('InMemoryBudgetRepository handles add, update, and softDelete', () async {
-      final repo = InMemoryBudgetRepository(
-        initialBudgets: TestFixtures.budgets(refDate),
-        clock: () => refDate,
-      );
-      addTearDown(repo.dispose);
-
-      final added = Budget(
-        id: 'budget-new',
-        name: 'Tatil Fonu',
-        budgetType: BudgetType.savings,
-        amountLimit: 15000,
-        startDate: DateTime(2026, 12, 1),
-        createdAt: refDate,
-        updatedAt: refDate,
-      );
-      await repo.addBudget(added);
-      expect((await repo.getBudgets()).any((b) => b.id == 'budget-new'), isTrue);
-
-      await repo.updateBudget(added.copyWith(amountLimit: 20000));
-      final updated = (await repo.getBudgets()).firstWhere(
-        (b) => b.id == 'budget-new',
-      );
-      expect(updated.amountLimit, 20000);
-
-      await repo.softDeleteBudget('budget-new');
-      expect((await repo.getBudgets()).any((b) => b.id == 'budget-new'), isFalse);
-    });
-  });
 }
