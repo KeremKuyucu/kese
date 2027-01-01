@@ -7,7 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/app_haptics.dart';
 import 'home_providers.dart';
 
-/// Modular layout customizer matching `cashew_home_edit.png`.
+/// Modular layout customizer.
 class HomeEditScreen extends ConsumerWidget {
   const HomeEditScreen({super.key});
 

@@ -5,7 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../subscriptions_providers.dart';
 
-/// 2x2 summary grid matching `web_subscriptions.png` using IntrinsicHeight
+/// 2x2 summary grid using IntrinsicHeight
 /// rows so text never clips on narrow 360px viewports.
 class SubscriptionSummaryGrid extends StatelessWidget {
   const SubscriptionSummaryGrid({super.key, required this.metrics});

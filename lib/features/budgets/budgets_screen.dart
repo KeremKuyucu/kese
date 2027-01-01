@@ -83,7 +83,7 @@ class BudgetsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                 ],
-                // Prominent outlined '+' add card matching cashew_budgets.png
+                // Prominent outlined '+' add card
                 InkWell(
                   onTap: () {
                     AppHaptics.light();

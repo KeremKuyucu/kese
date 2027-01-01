@@ -10,8 +10,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../data/providers/repository_providers.dart';
 import '../../../domain/models/budget.dart';
 
-/// Opens the create/edit budget modal bottom sheet aligned with `public.budgets`
-/// and `cashew_budget_add.png`.
+/// Opens the create/edit budget modal bottom sheet aligned with `public.budgets`.
 Future<void> showBudgetFormSheet(
   BuildContext context, {
   Budget? initialBudget,
@@ -318,7 +317,7 @@ class _BudgetFormSheetState extends ConsumerState<BudgetFormSheet> {
                 },
               ),
               const SizedBox(height: 16),
-              // Hero box matching cashew_budget_add.png
+              // Hero box
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(18),

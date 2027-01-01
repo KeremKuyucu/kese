@@ -8,7 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../home_providers.dart';
 
 /// 30-day cumulative spending line chart with tight rounded Y-axis ticks and
-/// soft M3 contrast matching `cashew_home.png`.
+/// soft M3 contrast.
 class HomeSpendingChartCard extends StatelessWidget {
   const HomeSpendingChartCard({
     super.key,

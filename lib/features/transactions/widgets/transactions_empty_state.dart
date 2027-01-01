@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 
-/// Clean empty state inspired by `cashew_transactions.png` and `web_expenses.png`.
+/// Clean empty state.
 class TransactionsEmptyState extends StatelessWidget {
   const TransactionsEmptyState({
     super.key,

@@ -8,7 +8,7 @@ import '../../../domain/models/expense.dart';
 import '../../../domain/models/subscription.dart';
 import '../../merchants/widgets/merchant_logo_avatar.dart';
 
-/// Subscription card matching `web_subscriptions.png` with business rule:
+/// Subscription card with business rule:
 /// cancelled subscriptions display `Yeniden Aktifleştir` instead of `Ödendi`.
 class SubscriptionCard extends StatelessWidget {
   const SubscriptionCard({

@@ -27,3 +27,7 @@ python tool/store/build_images.py
 Headlines are in `tool/store/captions.json`; the sample records are made up in `tool/store/capture_test.dart`. Regenerate the images after a visible design change and look at the result.
 
 The **Kese – Update Store Listing** workflow sends `store/store_listing.txt` and `store/images/` to Google Play. It only sends what changed; `preview` lists the differences first.
+
+## License
+
+Copyright (C) 2026 Kerem Kuyucu. Licensed under the [GNU General Public License v3.0](LICENSE).

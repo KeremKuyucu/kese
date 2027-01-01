@@ -307,7 +307,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             if (filter.isYearly)
             SliverToBoxAdapter(child: _YearBar(year: filter.selectedYear))
             else
-            // Horizontal month tabs matching cashew_transactions.png
+            // Horizontal month tabs
             SliverToBoxAdapter(
               child: Container(
                 height: 58,
