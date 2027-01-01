@@ -10,6 +10,7 @@ import '../../data/sync/sync_service.dart';
 import '../auth/auth_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../notifications/notification_settings_sheet.dart';
+import '../privacy/privacy_sheet.dart';
 import '../subscriptions/subscriptions_providers.dart';
 import 'home_providers.dart';
 import 'widgets/home_budgets_preview_card.dart';
@@ -128,6 +129,9 @@ class HomeScreen extends ConsumerWidget {
                 case 'notifications':
                   AppHaptics.light();
                   await showNotificationSettingsSheet(context);
+                case 'privacy':
+                  AppHaptics.light();
+                  await showPrivacySheet(context);
               }
             },
             itemBuilder: (context) => [
@@ -172,6 +176,16 @@ class HomeScreen extends ConsumerWidget {
                     Icon(Icons.notifications_outlined, size: 18),
                     SizedBox(width: 8),
                     Text('Bildirimler'),
+                  ],
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'privacy',
+                child: Row(
+                  children: [
+                    Icon(Icons.privacy_tip_outlined, size: 18),
+                    SizedBox(width: 8),
+                    Text('Gizlilik'),
                   ],
                 ),
               ),

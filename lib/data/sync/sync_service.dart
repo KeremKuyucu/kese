@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthRetryableFetchException;
 
+import '../../core/telemetry/telemetry_service.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/budget.dart';
@@ -200,10 +206,19 @@ class SyncService {
         pendingChanges: rejected.length,
         rejected: rejected,
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
       // An error of an abandoned sync is no news for the next account either.
       if (session != _session) {
         return const SyncResult(succeeded: false, skippedUnauthenticated: true);
+      }
+      if (!_isConnectionError(error)) {
+        unawaited(
+          TelemetryService.sendError(
+            event: 'sync_failed',
+            error: error,
+            stackTrace: stackTrace,
+          ),
+        );
       }
       return SyncResult(
         succeeded: false,
@@ -258,11 +273,22 @@ class SyncService {
     return count;
   }
 
-  String _friendlyError(Object error) {
+  static bool _isOffline(Object error) {
     final text = error.toString().toLowerCase();
-    if (text.contains('socketexception') ||
+    return text.contains('socketexception') ||
         text.contains('failed host lookup') ||
-        text.contains('network')) {
+        text.contains('network');
+  }
+
+  /// Being offline, or a connection that broke off or was too slow.
+  static bool _isConnectionError(Object error) =>
+      error is ClientException ||
+      error is TimeoutException ||
+      error is AuthRetryableFetchException ||
+      _isOffline(error);
+
+  String _friendlyError(Object error) {
+    if (_isOffline(error)) {
       return 'İnternet bağlantısı yok. Değişiklikler cihazda güvenle saklandı.';
     }
     return 'Senkronizasyon hatası: $error';

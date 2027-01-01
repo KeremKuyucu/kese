@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter_finance_tracker/core/telemetry/telemetry_service.dart';
 import 'package:flutter_finance_tracker/data/local/app_database.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_account_repository.dart';
 import 'package:flutter_finance_tracker/data/local/repositories/drift_budget_repository.dart';
@@ -30,6 +32,8 @@ import 'package:flutter_finance_tracker/domain/models/transfer.dart';
 import 'package:flutter_finance_tracker/domain/models/sync_record.dart';
 import 'package:flutter_finance_tracker/features/incomes/recurring_incomes.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 /// Server stand-in. Like the real one it stamps every write with its own time
@@ -399,6 +403,46 @@ void main() {
     expect(result.pendingChanges, 1);
     expect((await expenseRepo.getExpenses()).length, 1);
     expect((await expenseRepo.synced.getUnsynced()).length, 1);
+  });
+
+  test('SyncService reports unexpected errors by type only', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final sent = <String>[];
+    void configure({required bool enabled}) => TelemetryService.configure(
+      app: 'test_app',
+      isEnabled: () => enabled,
+      userId: () => 'user-id',
+      sendErrorText: false,
+      client: MockClient((request) async {
+        sent.add(request.body);
+        return http.Response('{}', 201);
+      }),
+    );
+    configure(enabled: true);
+    addTearDown(() => configure(enabled: false));
+    TelemetryService.start();
+
+    remote.shouldFail = true;
+    await syncService.synchronize();
+    remote.shouldFail = false;
+    for (final error in [
+      http.ClientException('Connection closed'),
+      TimeoutException('slow'),
+    ]) {
+      remote.duringFetch = () async => throw error;
+      await syncService.synchronize();
+    }
+    await pumpEventQueue();
+    expect(sent, isEmpty);
+
+    remote.duringFetch = () async =>
+        throw const FormatException('Migros 123,45 TL');
+    expect((await syncService.synchronize()).succeeded, isFalse);
+    await pumpEventQueue();
+    final body = jsonDecode(sent.single) as Map<String, dynamic>;
+    expect(body['event'], 'sync_failed');
+    expect(body['message'], 'FormatException');
+    expect(sent.single, isNot(contains('Migros')));
   });
 
   test('SyncService syncs incomes and expense subscription links', () async {

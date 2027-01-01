@@ -46,6 +46,7 @@ Uygulamayı kullanmak için Google hesabıyla giriş yapmak gerekir.
 | İşyeri ve servis adları | Logo bulmak için Brandfetch'e, gerekirse site adresi Google'ın favicon servisine. |
 | Fon kodları | Fiyat almak için TEFAS'a. |
 | Sansürlü ekstre örneği | Yalnızca bankan desteklenmiyorsa ve önizleyip kendin gönderirsen Supabase'e. |
+| Uygulamanın açıldığı ve oluşan hatalar (sürüm, platform, hesap kimliği ya da giriş yapmadıysan rastgele bir cihaz kimliği, hatanın türü ve koddaki yeri) | Geliştiricinin sunucusu kuyucu.dev'e. Sunucu IP adresini ve ondan çıkan yaklaşık konumu da kaydeder; kayıtlar en fazla 90 gün saklanır. Finansal bilgi içermez, menüdeki Gizlilik bölümünden kapatabilirsin. |
 
 Hesaplarda IBAN'ın tamamı değil, son dört hanesi saklanır.
 
