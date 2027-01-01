@@ -92,8 +92,15 @@ Depodaki ayarlar Kese'nin kendi Supabase projesine bağlanır. Kendi projeni kul
 
 Supabase'de Google ile girişi aç ve `dev.kuyucu.kese://login-callback` adresini yönlendirme adreslerine ekle.
 
-> [!NOTE]
-> `supabase/migrations/` boş bir veritabanını tek başına kurmaz. İlk migration, `expenses`, `subscriptions`, `budgets`, `cpi_indices` ve `admin_users` tablolarının ve bunların kurallarının önceden var olduğunu varsayar.
+Veritabanını kurmak için yeni bir Supabase projesinde önce `supabase/migrations/` içindeki dosyaları ad sırasıyla, sonra `supabase/seed.sql` dosyasını çalıştır. Bunu SQL Editor'de ya da `psql` ile yapabilirsin:
+
+```bash
+for f in supabase/migrations/*.sql supabase/seed.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f "$f" || break
+done
+```
+
+`seed.sql` reel görünümün kullandığı aylık TÜFE endeksini ekler. Yeni aylar açıklandıkça `cpi_indices` tablosuna elle eklenmelidir.
 
 ### Klasörler
 
@@ -103,7 +110,7 @@ lib/
   domain/     modeller ve repository arayüzleri
   data/       yerel veritabanı (Drift), Supabase ve eşitleme
   features/   ekranlar ve iş kuralları (her özellik kendi klasöründe)
-supabase/     veritabanı migration'ları
+supabase/     veritabanı migration'ları ve TÜFE verisi
 store/        Play Store metinleri, görselleri ve logolar
 tool/store/   mağaza görsellerini üreten araç
 ```
