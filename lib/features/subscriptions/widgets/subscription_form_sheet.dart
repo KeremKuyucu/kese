@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../config/brand_logo_config.dart';
+import '../../../core/utils/brand_logo_urls.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_haptics.dart';
@@ -157,7 +157,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
 
     if (mounted) {
       setState(() {
-        _loadingRemoteSuggestions = BrandLogoConfig.hasClientId(clientId);
+        _loadingRemoteSuggestions = BrandLogoUrls.hasClientId(clientId);
       });
     }
 
@@ -169,7 +169,7 @@ class _SubscriptionFormSheetState extends ConsumerState<SubscriptionFormSheet> {
       });
     }());
 
-    if (!BrandLogoConfig.hasClientId(clientId)) {
+    if (!BrandLogoUrls.hasClientId(clientId)) {
       return;
     }
 

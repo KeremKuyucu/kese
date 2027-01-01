@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../config/brand_logo_config.dart';
+import '../../core/utils/brand_logo_urls.dart';
 import '../../core/utils/merchant_normalizer.dart';
 import '../../domain/models/merchant_logo.dart';
 
@@ -53,7 +54,7 @@ class BrandfetchRemoteDataSource implements BrandLogoRemoteDataSource {
     int limit = 5,
   }) async {
     final trimmed = query.trim();
-    if (!BrandLogoConfig.hasClientId(_clientId) || trimmed.length < 2) {
+    if (!BrandLogoUrls.hasClientId(_clientId) || trimmed.length < 2) {
       return const [];
     }
     try {
@@ -66,7 +67,7 @@ class BrandfetchRemoteDataSource implements BrandLogoRemoteDataSource {
   @override
   Future<BrandSuggestion?> findBestBrand(String query) async {
     final trimmed = query.trim();
-    if (!BrandLogoConfig.hasClientId(_clientId) || trimmed.length < 2) {
+    if (!BrandLogoUrls.hasClientId(_clientId) || trimmed.length < 2) {
       return null;
     }
 
@@ -83,7 +84,7 @@ class BrandfetchRemoteDataSource implements BrandLogoRemoteDataSource {
     String query, {
     required int limit,
   }) async {
-    final uri = BrandLogoConfig.brandfetchSearchUri(
+    final uri = BrandLogoUrls.brandfetchSearchUri(
       query,
       clientId: _clientId,
     );
@@ -123,11 +124,11 @@ class BrandfetchRemoteDataSource implements BrandLogoRemoteDataSource {
         BrandSuggestion(
           displayName: displayName,
           domain: domain,
-          logoUrl: BrandLogoConfig.brandfetchLogoUrl(
+          logoUrl: BrandLogoUrls.brandfetchLogoUrl(
             domain,
             clientId: _clientId,
           ),
-          fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(domain),
+          fallbackLogoUrl: BrandLogoUrls.googleFaviconUrl(domain),
           isLocal: false,
         ),
       );

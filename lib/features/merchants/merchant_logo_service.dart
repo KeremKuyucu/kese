@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../config/brand_logo_config.dart';
+import '../../core/utils/brand_logo_urls.dart';
 import '../../core/constants/popular_brands.dart';
 import '../../core/utils/merchant_normalizer.dart';
 import '../../domain/models/merchant_logo.dart';
@@ -69,7 +70,7 @@ class MerchantLogoService {
         displayName: brand.displayName,
         domain: brand.domain,
         logoUrl: _primaryUrlForDomain(brand.domain),
-        fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(brand.domain),
+        fallbackLogoUrl: BrandLogoUrls.googleFaviconUrl(brand.domain),
         source: MerchantLogoSource.localDictionary,
         notFound: false,
         updatedAt: now,
@@ -88,7 +89,7 @@ class MerchantLogoService {
         displayName: rawDescription.trim(),
         domain: sanitizedDomain,
         logoUrl: _primaryUrlForDomain(sanitizedDomain),
-        fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(sanitizedDomain),
+        fallbackLogoUrl: BrandLogoUrls.googleFaviconUrl(sanitizedDomain),
         source: MerchantLogoSource.aiHint,
         notFound: false,
         updatedAt: now,
@@ -153,7 +154,7 @@ class MerchantLogoService {
     }
 
     // No Brandfetch Client ID configured yet.
-    if (!BrandLogoConfig.hasClientId(_clientId)) {
+    if (!BrandLogoUrls.hasClientId(_clientId)) {
       final noKeyResult = MerchantLogo(
         normalizedKey: key,
         source: MerchantLogoSource.noApiKey,
@@ -176,7 +177,7 @@ class MerchantLogoService {
           logoUrl: match.logoUrl ?? _primaryUrlForDomain(match.domain),
           fallbackLogoUrl:
               match.fallbackLogoUrl ??
-              BrandLogoConfig.googleFaviconUrl(match.domain),
+              BrandLogoUrls.googleFaviconUrl(match.domain),
           source: MerchantLogoSource.brandfetchSearch,
           notFound: false,
           updatedAt: now,
@@ -276,7 +277,7 @@ class MerchantLogoService {
     final primaryUrl = suggestion.logoUrl ?? _primaryUrlForDomain(suggestion.domain);
     final fallbackUrl =
         suggestion.fallbackLogoUrl ??
-        BrandLogoConfig.googleFaviconUrl(suggestion.domain);
+        BrandLogoUrls.googleFaviconUrl(suggestion.domain);
 
     final toSave = <MerchantLogo>[];
     final nameKey = MerchantNormalizer.normalize(
@@ -338,7 +339,7 @@ class MerchantLogoService {
           displayName: brand.displayName,
           domain: brand.domain,
           logoUrl: _primaryUrlForDomain(brand.domain),
-          fallbackLogoUrl: BrandLogoConfig.googleFaviconUrl(brand.domain),
+          fallbackLogoUrl: BrandLogoUrls.googleFaviconUrl(brand.domain),
           suggestedCategory: brand.suggestedCategory,
           isLocal: true,
         ),
@@ -382,7 +383,7 @@ class MerchantLogoService {
       return false;
     }
     if (logo.source == MerchantLogoSource.noApiKey &&
-        BrandLogoConfig.hasClientId(_clientId)) {
+        BrandLogoUrls.hasClientId(_clientId)) {
       return true;
     }
     if (logo.notFound &&
@@ -393,10 +394,10 @@ class MerchantLogoService {
   }
 
   String _primaryUrlForDomain(String domain) {
-    if (BrandLogoConfig.hasClientId(_clientId)) {
-      return BrandLogoConfig.brandfetchLogoUrl(domain, clientId: _clientId);
+    if (BrandLogoUrls.hasClientId(_clientId)) {
+      return BrandLogoUrls.brandfetchLogoUrl(domain, clientId: _clientId);
     }
-    return BrandLogoConfig.googleFaviconUrl(domain);
+    return BrandLogoUrls.googleFaviconUrl(domain);
   }
 
   Future<void> _safeUpsert(MerchantLogo logo) async {

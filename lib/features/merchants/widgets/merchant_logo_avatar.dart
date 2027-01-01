@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../config/brand_logo_config.dart';
+import '../../../core/utils/brand_logo_urls.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/merchant_normalizer.dart';
@@ -64,13 +64,13 @@ class MerchantLogoAvatar extends ConsumerWidget {
 
     final sanitizedHintDomain = MerchantNormalizer.sanitizeDomain(domainHint);
     if (sanitizedHintDomain != null) {
-      primaryUrl ??= BrandLogoConfig.hasClientId(clientId)
-          ? BrandLogoConfig.brandfetchLogoUrl(
+      primaryUrl ??= BrandLogoUrls.hasClientId(clientId)
+          ? BrandLogoUrls.brandfetchLogoUrl(
               sanitizedHintDomain,
               clientId: clientId,
             )
-          : BrandLogoConfig.googleFaviconUrl(sanitizedHintDomain);
-      fallbackUrl = BrandLogoConfig.googleFaviconUrl(sanitizedHintDomain);
+          : BrandLogoUrls.googleFaviconUrl(sanitizedHintDomain);
+      fallbackUrl = BrandLogoUrls.googleFaviconUrl(sanitizedHintDomain);
     }
 
     if (primaryUrl == null) {

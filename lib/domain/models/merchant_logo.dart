@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../config/brand_logo_config.dart';
+import '../../core/utils/brand_logo_urls.dart';
 
 /// Origin of a cached or resolved [MerchantLogo] record.
 enum MerchantLogoSource {
@@ -57,8 +57,8 @@ class MerchantLogo {
     final cleanDomain = domain?.trim().toLowerCase();
     if (cleanDomain != null &&
         cleanDomain.isNotEmpty &&
-        BrandLogoConfig.hasClientId(clientId)) {
-      return BrandLogoConfig.brandfetchLogoUrl(
+        BrandLogoUrls.hasClientId(clientId)) {
+      return BrandLogoUrls.brandfetchLogoUrl(
         cleanDomain,
         clientId: clientId,
       );
@@ -67,7 +67,7 @@ class MerchantLogo {
       return logoUrl!.trim();
     }
     if (cleanDomain != null && cleanDomain.isNotEmpty) {
-      return BrandLogoConfig.googleFaviconUrl(cleanDomain);
+      return BrandLogoUrls.googleFaviconUrl(cleanDomain);
     }
     return null;
   }
@@ -78,7 +78,7 @@ class MerchantLogo {
     if (notFound) return null;
     final cleanDomain = domain?.trim().toLowerCase();
     if (cleanDomain != null && cleanDomain.isNotEmpty) {
-      return BrandLogoConfig.googleFaviconUrl(cleanDomain);
+      return BrandLogoUrls.googleFaviconUrl(cleanDomain);
     }
     if (fallbackLogoUrl != null && fallbackLogoUrl!.trim().isNotEmpty) {
       return fallbackLogoUrl!.trim();
