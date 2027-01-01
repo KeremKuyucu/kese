@@ -68,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
         toolbarHeight: 48,
         actions: [
           IconButton(
-            tooltip: 'Senkronize Et',
+            tooltip: 'Eşitle',
             icon: syncState.isSyncing
                 ? const SizedBox(
                     width: 20,
@@ -87,12 +87,10 @@ class HomeScreen extends ConsumerWidget {
                       return;
                     }
                     final message = result.succeeded
-                        ? (result.rejectedMessage ??
-                              'Veriler Supabase ile senkronize edildi.')
-                        : (result.errorMessage ?? 'Senkronizasyon başarısız.');
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(message)));
+                        ? (result.rejectedMessage ?? 'Kayıtların eşitlendi.')
+                        : (result.errorMessage ?? 'Kayıtların eşitlenemedi.');
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(message)));
                   },
           ),
           IconButton(
@@ -226,7 +224,10 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text('Ana Sayfa', style: theme.textTheme.headlineLarge),
+                  child: Text(
+                    'Ana Sayfa',
+                    style: theme.textTheme.headlineLarge,
+                  ),
                 ),
                 if (syncState.rejected.isNotEmpty) ...[
                   _RejectedRecordsCard(names: syncState.rejected),

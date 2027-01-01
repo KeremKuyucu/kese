@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide AuthUser, AuthState;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    hide AuthUser, AuthState;
 
+import '../../core/telemetry/telemetry_service.dart';
 import '../../data/providers/repository_providers.dart';
 import '../../data/sync/sync_service.dart';
 import 'auth_service.dart';
@@ -57,10 +61,17 @@ class AuthControllerNotifier extends Notifier<AuthActionState> {
     try {
       await ref.read(authServiceProvider).signInWithGoogle();
       state = const AuthActionState(isLoading: false);
-    } catch (error) {
-      state = AuthActionState(
-        isLoading: false,
-        errorMessage: 'Google ile giriş başlatılamadı: $error',
+    } catch (error, stackTrace) {
+      unawaited(
+        TelemetryService.sendError(
+          event: 'sign_in_failed',
+          error: error,
+          stackTrace: stackTrace,
+        ),
+      );
+      state = const AuthActionState(
+        errorMessage:
+            'Google açılamadı. İnternet bağlantını kontrol edip yeniden dene.',
       );
     }
   }

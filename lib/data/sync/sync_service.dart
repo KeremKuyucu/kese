@@ -291,7 +291,9 @@ class SyncService {
     if (_isOffline(error)) {
       return 'İnternet bağlantısı yok. Değişiklikler cihazda güvenle saklandı.';
     }
-    return 'Senkronizasyon hatası: $error';
+    debugPrint('Sync failed: $error');
+    return 'Kayıtların eşitlenemedi ama telefonunda duruyor. '
+        'Birazdan yeniden dene.';
   }
 }
 
